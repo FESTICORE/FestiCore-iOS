@@ -101,6 +101,7 @@ private extension PrepChecklistView {
     ) {
       Text("\(rows.count)개 중 \(store.detail.checkedCount)개 챙겼어요")
         .festiCoreFont(.baseFootnoteBold)
+        .festiCoreLineBox(.baseFootnoteBold)
         .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
         .frame(
           maxWidth: .infinity,
@@ -162,10 +163,12 @@ private extension PrepChecklistView {
           .accessibilityHidden(true)
         Text("반입 금지 · \(store.detail.title)")
           .festiCoreFont(.baseFootnoteBold)
+          .festiCoreLineBox(.baseFootnoteBold)
           .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
       }
       Text(rules.joined(separator: " · "))
         .festiCoreFont(.baseFootnoteRegular)
+        .festiCoreLineBox(.baseFootnoteRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
     }
     .frame(

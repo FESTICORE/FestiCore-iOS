@@ -14,6 +14,48 @@ import Testing
 /// 라이브 보드 종료 직전 귀가 카드(E)와 종료 후 요약 카드(F)의 부분·잘못된 데이터 처리(#338)
 @MainActor
 struct FestivalLiveBoardEndCardsTests {
+  @Test("귀가 카드의 시각 전용 문자열도 셔틀·막차 줄에 표시한다")
+  func homeRideDisplaysClockTimes() throws {
+    let ride = try #require(model(directions: .init(
+      lastShuttleAt: " 23:40 \n",
+      lastTrainAt: "23:52"
+    )).homeRide(now: at("23:00")))
+    #expect(ride.remain == "막차까지 52분")
+    #expect(ride.shuttle == "마지막 셔틀 23:40")
+    #expect(ride.train == "막차 23:52")
+  }
+
+  @Test("ISO와 시각 전용 문자열을 함께 표시하고 새벽 막차는 다음 날로 계산한다")
+  func homeRideDisplaysMixedTimesAcrossMidnight() throws {
+    let ride = try #require(model(directions: .init(
+      lastShuttleAt: "2026-11-09T00:10:00+09:00",
+      lastTrainAt: "00:20"
+    )).homeRide(now: at("23:50")))
+    #expect(ride.remain == "막차까지 30분")
+    #expect(ride.shuttle == "마지막 셔틀 00:10")
+    #expect(ride.train == "막차 00:20")
+  }
+
+  @Test(
+    "범위를 벗어나거나 비어 있는 시각은 표시하지 않는다",
+    arguments: ["24:00", "23:60", "23", "막차 미정", " \n"]
+  )
+  func homeRideHidesInvalidClockTimes(_ value: String) throws {
+    let ride = try #require(model(directions: .init(
+      lastShuttleAt: value,
+      lastTrainAt: "23:52"
+    )).homeRide(now: at("23:00")))
+    #expect(ride.shuttle == nil)
+    #expect(ride.train == "막차 23:52")
+  }
+
+  @Test("기존 파서가 허용하는 한 자리 시각은 두 자리 표시로 정규화한다")
+  func homeRideNormalizesExistingClockFormat() throws {
+    let ride = try #require(model(directions: .init(lastTrainAt: "9:5")).homeRide(now: at("08:00")))
+    #expect(ride.remain == "막차까지 65분")
+    #expect(ride.train == "막차 09:05")
+  }
+
   @Test("귀가 카드는 빠졌거나 잘못된 시각의 줄을 숨기고 출발편으로 고르지 않으며, 탈 수 있는 편이 없으면 숨긴다")
   func homeRideSkipsMissingOrInvalidTimes() throws {
     let trainOnly = try #require(model(directions: .init(lastTrainAt: "2026-11-08T23:52:00+09:00")).homeRide(now: at("23:00")))

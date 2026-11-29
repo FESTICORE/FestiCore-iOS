@@ -161,7 +161,7 @@ extension BearerProfileView {
         count: nil
       )
       BearerZoneButton(
-        name: store.festivalName ?? "참여 페스티벌",
+        name: store.festivalDisplayTitle,
         isSelected: true
       ) {}
       .allowsHitTesting(false)

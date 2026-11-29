@@ -181,8 +181,8 @@ public enum FestivalActivityWidgetContent {
     let isUpcoming = { (date: Date) -> Bool in
       return date > now && date.timeIntervalSince(now) <= 12 * 3600
     }
-    let shuttleAt = snapshot.lastShuttleAt.flatMap { isUpcoming($0) ? $0 : nil }
-    let trainAt = snapshot.lastTrainAt.flatMap { isUpcoming($0) ? $0 : nil }
+    let shuttleAt = snapshot.resolvedShuttleAt(now: now).flatMap { isUpcoming($0) ? $0 : nil }
+    let trainAt = snapshot.resolvedTrainAt(now: now).flatMap { isUpcoming($0) ? $0 : nil }
     guard let target = shuttleAt ?? trainAt else { return nil }
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")

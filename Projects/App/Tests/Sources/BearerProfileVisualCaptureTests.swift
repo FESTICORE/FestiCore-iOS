@@ -1,12 +1,48 @@
 import BearerDomainInterface
 import ComposableArchitecture
+import FestivalDomainInterface
 import Foundation
 import SwiftUI
 import XCTest
 @testable import Bearer
 
-/// Figma S10 깃발 프로필 등록 A~E(Design 393 다크)를 고정 상태로 렌더한다. 시각 자료 생성용이며 디자인 일치 판정 테스트는 아니다.
+/// Figma S10 깃발 프로필 A~F를 고정 상태로 렌더한다. 시각 자료 생성용이며 디자인 일치 판정 테스트는 아니다.
 extension FestivalS01VisualCaptureTests {
+  func testBearerProfileEditCaptureUsesS10FState() throws {
+    let scenario = try XCTUnwrap(BearerProfileScenario.allCases.first {
+      $0.rawValue == "S10-F-profile-edit"
+    })
+    let state = bearerProfileState(scenario)
+    XCTAssertTrue(state.isEditMode)
+    XCTAssertFalse(state.isNewBearer)
+    XCTAssertFalse(state.isLoading)
+    XCTAssertNil(state.savedProfile)
+    XCTAssertEqual(
+      state.name,
+      "호락호락"
+    )
+    XCTAssertEqual(
+      state.plan.count,
+      3
+    )
+    XCTAssertEqual(
+      state.homeZoneID,
+      "zone-1"
+    )
+    XCTAssertEqual(
+      state.festivalName,
+      "원더리벳 2026"
+    )
+    XCTAssertEqual(
+      state.festivalDateText,
+      "11/20-22"
+    )
+    XCTAssertEqual(
+      state.festivalDisplayTitle,
+      "원더리벳 2026 · 11/20–22"
+    )
+  }
+
   func testCaptureBearerProfileStates() async throws {
     for scenario in BearerProfileScenario.allCases {
       let store = Store(initialState: bearerProfileState(scenario)) {
@@ -17,9 +53,20 @@ extension FestivalS01VisualCaptureTests {
         name: scenario.rawValue,
         size: CGSize(
           width: 393,
-          height: scenario == .saved ? 852 : 1279
+          height: scenario == .saved ? 852 : scenario == .profileEdit ? 1427 : 1279
         )
       )
+      if scenario == .profileEdit {
+        try await capture(
+          BearerProfileView(store: store),
+          name: "S10-F-profile-edit-light",
+          size: CGSize(
+            width: 393,
+            height: 1427
+          ),
+          colorScheme: .light
+        )
+      }
     }
   }
 }
@@ -31,6 +78,7 @@ extension FestivalS01VisualCaptureTests {
     case duplicateName = "S10-C-duplicate-name"
     case uploading = "S10-D-uploading"
     case saved = "S10-E-saved"
+    case profileEdit = "S10-F-profile-edit"
   }
 
   func bearerProfileState(_ scenario: BearerProfileScenario) -> BearerProfileFeature.State {
@@ -56,9 +104,20 @@ extension FestivalS01VisualCaptureTests {
         ],
         homeZoneID: "zone-1"
       ),
-      isNewBearer: true
+      isNewBearer: scenario != .profileEdit,
+      isEditMode: scenario == .profileEdit
     )
     state.festivalName = "원더리벳 2026"
+    if scenario == .profileEdit {
+      let catalog = FestivalCatalogItem(
+        id: state.festivalID,
+        name: "원더리벳 2026",
+        firstDate: "2026-11-20",
+        lastDate: "2026-11-22",
+        packVersion: 1
+      )
+      state.festivalDateText = BearerRegisterFeature.dateText(catalog)
+    }
     state.zones = [
       BearerZone(
         id: "zone-1",
@@ -78,7 +137,7 @@ extension FestivalS01VisualCaptureTests {
       ),
     ]
     switch scenario {
-    case .filled:
+    case .filled, .profileEdit:
       state.uploadedPhotoData = bearerProfilePhotoData
     case .duplicateName:
       state.uploadedPhotoData = bearerProfilePhotoData

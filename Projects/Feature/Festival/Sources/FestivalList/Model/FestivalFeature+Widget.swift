@@ -16,6 +16,8 @@ struct FestivalWidgetContent: Equatable, Sendable {
   let directions: FestivalPackDetail.Directions?
 
   func snapshot(updatedAt: Date) -> FestivalWidgetSnapshot {
+    let shuttleAt = directions?.lastShuttleAt.flatMap(FestivalLiveBoardSchedule.parse)
+    let trainAt = directions?.lastTrainAt.flatMap(FestivalLiveBoardSchedule.parse)
     return FestivalWidgetSnapshot(
       festivalID: festivalID,
       festivalName: festivalName,
@@ -28,10 +30,12 @@ struct FestivalWidgetContent: Equatable, Sendable {
       days: days,
       pinnedFlagSummary: pinnedFlagSummary,
       crewLocationSummary: crewLocationSummary,
-      lastShuttleAt: directions?.lastShuttleAt.flatMap(FestivalLiveBoardSchedule.parse),
+      lastShuttleAt: shuttleAt,
       shuttleStopName: directions?.shuttleStopName,
-      lastTrainAt: directions?.lastTrainAt.flatMap(FestivalLiveBoardSchedule.parse),
-      trainStationName: directions?.transit?.stationName
+      lastTrainAt: trainAt,
+      trainStationName: directions?.transit?.stationName,
+      lastShuttleClock: shuttleAt == nil ? directions?.lastShuttleAt : nil,
+      lastTrainClock: trainAt == nil ? directions?.lastTrainAt : nil
     )
   }
 }

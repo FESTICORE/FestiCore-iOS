@@ -8,12 +8,162 @@
 import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreSharedUI
+import FestivalDomainInterface
 import Foundation
 import Testing
 @testable import Bearer
 
 @MainActor
 struct BearerProfileFeatureTests {
+  @Test("프로필 수정의 잠긴 페스티벌에는 캐시 날짜를 붙이고 이름 원본은 유지한다")
+  func editFestivalLabelIncludesCachedDates() async {
+    let festival = BearerFestival(
+      id: "fst_1",
+      name: "원더리벳 2026",
+      zones: []
+    )
+    let catalog = FestivalCatalogItem(
+      id: "fst_1",
+      name: "원더리벳 2026",
+      firstDate: "2026-11-20",
+      lastDate: "2026-11-22",
+      packVersion: 1
+    )
+    let store = TestStore(initialState: BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true
+    )) {
+      BearerProfileFeature()
+    } withDependencies: {
+      $0.bearerUseCase = BearerUseCaseStub(
+        fetchFestival: { _ in festival },
+        fetchBoard: { _ in throw BearerError.invalidResponse }
+      )
+      $0.festivalCatalogUseCase = MockFestivalCatalogUseCase(cachedFestivals: { [catalog] })
+    }
+
+    await store.send(.view(.onAppear))
+    await store.receive(\.async.load)
+    await store.receive(\.inner.loaded) {
+      $0.festivalName = "원더리벳 2026"
+      $0.festivalDateText = "11/20-22"
+    }
+    #expect(store.state.festivalName == "원더리벳 2026")
+    #expect(store.state.festivalDisplayTitle == "원더리벳 2026 · 11/20–22")
+  }
+
+  @Test("수정 날짜만 en dash로 표시하고 기존 날짜 포맷과 이름은 유지한다")
+  func editFestivalDateFormatting() {
+    let ranges = [
+      ("2026-11-20", "2026-11-22", "11/20-22", "11/20–22"),
+      ("2026-11-30", "2026-12-01", "11/30-12/1", "11/30–12/1"),
+      ("2026-11-20", "2026-11-20", "11/20", "11/20"),
+    ]
+    for range in ranges {
+      let item = FestivalCatalogItem(
+        id: "fst_1",
+        name: "원더리벳 2026",
+        firstDate: range.0,
+        lastDate: range.1,
+        packVersion: 1
+      )
+      let dateText = BearerRegisterFeature.dateText(item)
+      #expect(dateText == range.2)
+      var state = BearerProfileFeature.State(
+        festivalID: "fst_1",
+        flagID: "flg_1",
+        profile: BearerSample.profile,
+        isEditMode: true
+      )
+      state.festivalName = item.name
+      state.festivalDateText = dateText
+      #expect(state.festivalDisplayTitle == "원더리벳 2026 · \(range.3)")
+      #expect(state.festivalName == "원더리벳 2026")
+    }
+    var nonEdit = newState()
+    nonEdit.festivalName = "원더리벳 2026"
+    nonEdit.festivalDateText = "11/20-22"
+    #expect(nonEdit.festivalDisplayTitle == "원더리벳 2026")
+  }
+
+  @Test("수정 화면의 캐시가 없거나 다른 축제거나 실패하면 이름만 보인다")
+  func editFestivalMissingCatalogDates() async {
+    for variant in 0 ... 3 {
+      let festival = BearerFestival(
+        id: "fst_1",
+        name: "원더리벳 2026",
+        zones: []
+      )
+      let store = TestStore(initialState: BearerProfileFeature.State(
+        festivalID: "fst_1",
+        flagID: "flg_1",
+        profile: BearerSample.profile,
+        isEditMode: true
+      )) {
+        BearerProfileFeature()
+      } withDependencies: {
+        $0.bearerUseCase = BearerUseCaseStub(
+          fetchFestival: { _ in festival },
+          fetchBoard: { _ in throw BearerError.invalidResponse }
+        )
+        $0.festivalCatalogUseCase = MockFestivalCatalogUseCase(cachedFestivals: {
+          if variant == 0 { return [] }
+          if variant == 1 { throw BearerError.invalidResponse }
+          return [FestivalCatalogItem(
+            id: variant == 2 ? "another-festival" : "fst_1",
+            name: "다른 축제",
+            firstDate: variant == 2 ? "2026-11-20" : nil,
+            lastDate: variant == 2 ? "2026-11-22" : nil,
+            packVersion: 1
+          )]
+        })
+      }
+      await store.send(.view(.onAppear))
+      await store.receive(\.async.load)
+      await store.receive(\.inner.loaded) {
+        $0.festivalName = "원더리벳 2026"
+      }
+      #expect(store.state.festivalDateText == nil)
+      #expect(store.state.festivalDisplayTitle == "원더리벳 2026")
+    }
+  }
+
+  @Test("다시 불러올 때 축제 실패는 이름과 날짜를 함께 유지하고 날짜 없음은 지운다")
+  func editFestivalReloadKeepsNameAndDateTogether() async {
+    var state = BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true
+    )
+    state.festivalName = "원더리벳 2026"
+    state.festivalDateText = "11/20-22"
+    let store = TestStore(initialState: state) {
+      BearerProfileFeature()
+    }
+    await store.send(.inner(.loaded(
+      nil,
+      nil,
+      "12/1-2"
+    )))
+    #expect(store.state.festivalDisplayTitle == "원더리벳 2026 · 11/20–22")
+    await store.send(.inner(.loaded(
+      nil,
+      BearerFestival(
+        id: "fst_1",
+        name: "원더리벳 새 이름",
+        zones: []
+      ),
+      nil
+    ))) {
+      $0.festivalName = "원더리벳 새 이름"
+      $0.festivalDateText = nil
+    }
+    #expect(store.state.festivalDisplayTitle == "원더리벳 새 이름")
+  }
+
   private func newState() -> BearerProfileFeature.State {
     BearerProfileFeature.State(festivalID: "fst_1", flagID: "flg_1", profile: BearerSample.profile, isNewBearer: true)
   }

@@ -9,6 +9,7 @@ import BearerDomainInterface
 import BearerInterface
 import ComposableArchitecture
 import FestiCoreSharedUI
+import FestivalDomainInterface
 import Foundation
 
 /// Figma S10 A~E 깃발 프로필(처음·입력 완료·이름 중복·사진 업로드 중·저장 완료)
@@ -31,6 +32,19 @@ public struct BearerProfileFeature {
     /// 마이 내 깃발(More D)에서 연 수정(Figma S10 F). 참여 페스티벌을 잠가 보이고, 저장하면 완료 화면 없이 마이로 돌아간다.
     public let isEditMode: Bool
     public var festivalName: String?
+    public var festivalDateText: String?
+    public var festivalDisplayTitle: String {
+      guard let festivalName else { return "참여 페스티벌" }
+      return BearerFestivalOption(
+        id: festivalID,
+        name: festivalName,
+        dateText: isEditMode ? festivalDateText?.replacingOccurrences(
+          of: "-",
+          with: "–"
+        ) : nil,
+        hasPack: true
+      ).title
+    }
     public var zones: [BearerZone] = []
     public var isLoading: Bool
     public var loadFailed = false
@@ -136,7 +150,11 @@ public struct BearerProfileFeature {
 
   @CasePathable
   public enum InnerAction: Equatable {
-    case loaded(BearerBoard?, BearerFestival?)
+    case loaded(
+      BearerBoard?,
+      BearerFestival?,
+      String?
+    )
     case loadFailed
     case photoProgress(Double)
     case photoUploaded(BearerFlagPhoto)
@@ -166,6 +184,7 @@ public struct BearerProfileFeature {
   }
 
   @Dependency(\.bearerUseCase) private var bearerUseCase
+  @Dependency(\.festivalCatalogUseCase) private var catalogUseCase
 
   public var body: some ReducerOf<Self> {
     Reduce { state, action in
@@ -317,18 +336,35 @@ extension BearerProfileFeature {
       let festivalID = state.festivalID
       let flagID = state.flagID
       let needsProfile = state.isLoading
+      let isEditMode = state.isEditMode
       return .run { send in
         async let festival = try? bearerUseCase.fetchFestival(festivalID: festivalID)
+        let dateText: String?
+        if isEditMode,
+           let catalog = try? await catalogUseCase.cachedFestivals(),
+           let item = catalog.first(where: { $0.id == festivalID }) {
+          dateText = BearerRegisterFeature.dateText(item)
+        } else {
+          dateText = nil
+        }
         do {
           let board = try await bearerUseCase.fetchBoard(flagID: flagID)
-          await send(.inner(.loaded(board, await festival)))
+          await send(.inner(.loaded(
+            board,
+            await festival,
+            dateText
+          )))
         } catch {
           // 프로필을 이미 받았으면 공동 기수 수만 못 채운 채로 입력을 계속한다.
           if needsProfile {
             _ = await festival
             await send(.inner(.loadFailed))
           } else {
-            await send(.inner(.loaded(nil, await festival)))
+            await send(.inner(.loaded(
+              nil,
+              await festival,
+              dateText
+            )))
           }
         }
       }
@@ -390,9 +426,10 @@ extension BearerProfileFeature {
     action: InnerAction
   ) -> Effect<Action> {
     switch action {
-    case let .loaded(board, festival):
+    case let .loaded(board, festival, dateText):
       if let festival {
         state.festivalName = festival.name
+        state.festivalDateText = state.isEditMode ? dateText : nil
         state.zones = festival.zones
         state.sets = festival.sets
       }

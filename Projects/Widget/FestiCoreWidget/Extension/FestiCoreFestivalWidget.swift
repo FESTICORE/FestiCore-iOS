@@ -97,7 +97,10 @@ struct FestivalWidgetProvider: TimelineProvider {
       if let opensAt = day.opensAt, opensAt > now, opensAt < horizon { dates.insert(opensAt) }
     }
     // Figma Widget 종료 1시간 전: 셔틀·막차가 떠나면 다음 편이나 기존 줄로 바꾼다.
-    for departure in [snapshot?.lastShuttleAt, snapshot?.lastTrainAt].compactMap({ $0 }) where departure > now && departure < horizon {
+    for departure in snapshot?.departureTimelineDates(
+      from: now,
+      through: horizon
+    ) ?? [] {
       dates.insert(departure)
     }
     if let leaveAt = snapshot?.leaveAt {
