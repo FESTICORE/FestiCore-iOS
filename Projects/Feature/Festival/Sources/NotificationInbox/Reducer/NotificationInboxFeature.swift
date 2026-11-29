@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreSharedUI
 import Foundation
 import UserNotificationDomainInterface
@@ -79,11 +80,16 @@ public struct NotificationInboxFeature {
   }
 
   @Dependency(\.userNotificationUseCase) private var notifications
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
 
   public var body: some ReducerOf<Self> {
     Reduce { state, action in
       switch action {
       case .view(.onAppear):
+        analyticsUseCase.track(.screenView(
+          screen: .notificationInbox,
+          referrer: nil
+        ))
         guard state.load == .idle else { return .none }
         state.load = .loading
         return .send(.async(.fetchPage(before: nil)))

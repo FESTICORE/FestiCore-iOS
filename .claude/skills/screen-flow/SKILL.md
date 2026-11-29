@@ -38,7 +38,7 @@ description: FestiCore 화면 전환을 만들거나 고칠 때 사용한다. TC
 - 화면(Feature)이 `routes`나 다른 화면을 직접 바꾸지 않는다. 자식에 알릴 명령은 자식의 `view` 액션으로 보낸다.
 - 화면 전체를 덮는 목적지(기수 보드 등)만 `presentCover`를 쓴다. 뒤로 가기는 `goBack()`.
 - `destination`을 경로로 투영하는 흐름(`TimetableCoordinator` · `ProfileCoordinator`)은 경로 상태를 따로 저장하지 않고 뒤로 가기를 `destination.dismiss`로 전달한다.
-- 화면별 전환 기준은 `DesignExports/Latest-20261112/transitions.md`에 있다.
+- 화면별 전환은 [화면 전환 결정](../../docs/navigation.md#figma-전환과-다르게-적용한-결정)과 최신 탐색 규칙을 먼저 확인하고 Figma 시안과 대조한다.
 
 ## 앱 루트 흐름
 

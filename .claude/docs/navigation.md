@@ -10,6 +10,15 @@
 
 마이 화면은 `ProfileCoordinator` 안에서 `ProfileFeature`를 한 번만 조립한다. `MainTabCoordinator`의 계정 입력, 팝업, Router 액션은 모두 `.profileCoordinator`를 거치며 로그인·로그아웃 요청 같은 delegate만 부모로 전달한다. 상세 경로는 기존 `ProfileFeature.destination`에서 계산하고 뒤로 가기는 `destination.dismiss`로 처리한다.
 
-가입 약관 웹은 `SignUpFlowCoordinator`가 가입 화면에서 `push`한다. 가입을 마치면 같은 가입 스택에 기수 여부(S14 C) → 깃발 등록(D, 저장 완료 E는 같은 화면 상태)을 이어 `push`한다. 마이에서 여는 기수 설정(S14 D·S13 F~I·S10·S09)은 `ProfileCoordinator` 스택에 `push`한다. 두 스택 모두 `BearerEntryCoordinator.State`를 갖고 경로를 이어 붙여 투영하며, 화면 액션은 `BearerEntryCoordinator`로 넘긴다. 기수 흐름은 전체 화면 덮기를 쓰지 않는다. 화면별 전환 기준은 `DesignExports/Latest-20261112/transitions.md`에 둔다. URL은 앱의 API 호스트와 백엔드 공개 법적 문서 경로 `/api/v1/legal/terms`, `/api/v1/legal/privacy`를 조합한다. 예매 외부 링크와 앱 안의 법적 문서는 서로 다른 전환 정책을 따른다.
+가입 약관 웹은 `SignUpFlowCoordinator`가 가입 화면에서 `push`한다. 가입을 마치면 같은 가입 스택에 기수 여부(S14 C) → 깃발 등록(D, 저장 완료 E는 같은 화면 상태)을 이어 `push`한다. 마이에서 여는 기수 설정(S14 D·S13 F~I·S10·S09)은 `ProfileCoordinator` 스택에 `push`한다. 두 스택 모두 `BearerEntryCoordinator.State`를 갖고 경로를 이어 붙여 투영하며, 화면 액션은 `BearerEntryCoordinator`로 넘긴다. 기수 흐름은 전체 화면 덮기를 쓰지 않는다. Figma 시안과 달리 적용한 화면 전환은 아래에 정리했다. URL은 앱의 API 호스트와 백엔드 공개 법적 문서 경로 `/api/v1/legal/terms`, `/api/v1/legal/privacy`를 조합한다. 예매 외부 링크와 앱 안의 법적 문서는 서로 다른 전환 정책을 따른다.
 
 새 화면 전환은 실제 경로 상태, 자식 액션 전달, 뒤로 가기, 탭바 표시, 계정 변경 시 경로 정리를 테스트한다.
+
+## Figma 전환과 다르게 적용한 결정
+
+- S00 검색은 축제 목록 안의 화면 상태로 유지한다.
+- S01 빈 크루 카드에서 크루 만들기 화면은 전체 화면으로 push한다.
+- S14 첫 진입 로그인과 가입 시트는 계정 상태에 따라 별도로 연다. 로그인 시트에서 이어지는 가입은 기존 시트 전환 정책을 따른다.
+- S14 B에서 기수 여부 C, 등록 D를 한 스택에서 push한다. 저장 완료 E는 등록 화면의 완료 상태로 표시한다.
+- 마이의 기수 등록, 프로필 수정, 초대 코드 인증, 기수 보드는 마이 스택에서 push한다. 코드 인증 과정의 S10 저장 뒤에는 S09 기수 보드로 이어진다.
+- 공연 상세, 정렬, 로그인 안내, 페스티벌 전환처럼 시안에서 시트가 열린 상태를 그린 화면은 앱에서도 시트 정책을 적용한다.

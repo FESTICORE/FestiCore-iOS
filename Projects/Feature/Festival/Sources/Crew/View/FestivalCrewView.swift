@@ -260,6 +260,7 @@ private extension FestivalCrewView {
           Color.clear
             .contentShape(Rectangle())
         }
+        .simultaneousGesture(TapGesture().onEnded { send(.inviteLinkTapped) })
         .accessibilityLabel("초대 링크 공유")
       }
   }

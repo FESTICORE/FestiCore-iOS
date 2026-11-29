@@ -419,6 +419,10 @@ extension TimetableFeature {
       return .send(.delegate(.showChanges))
 
     case .searchTapped:
+      analyticsUseCase.track(.uiAction(
+        action: .timetableSearch,
+        screen: .timetable
+      ))
       return .send(.delegate(.search))
 
     case .enablePackNotifications:
@@ -427,6 +431,10 @@ extension TimetableFeature {
       return .send(.async(.enablePackNotifications))
 
     case .notifyTapped:
+      analyticsUseCase.track(.uiAction(
+        action: .timetableNotify,
+        screen: .timetable
+      ))
       return .send(.delegate(.requestNotification))
 
     case .scheduleRetryTapped:

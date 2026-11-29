@@ -5,6 +5,7 @@
 //  Created by FestiCore on 10/28/26.
 //
 
+import ComposableArchitecture
 import Testing
 @testable import FestiCoreAnalytics
 
@@ -37,6 +38,67 @@ struct AnalyticsConfigurationTests {
       environment: "unknown",
       isTesting: false
     ))
+  }
+
+  @Test func firebaseAllowsCollectionOnlyInConsentingProduction() {
+    let environments: [String?] = ["production", "stage", "unknown", nil]
+    for environment in environments {
+      for consent in [false, true] {
+        for isTesting in [false, true] {
+          let collectionAllowed = FestiCoreAnalyticsConfiguration.collectionAllowed(
+            consent: consent,
+            environment: environment,
+            isTesting: isTesting
+          )
+          let firebaseAllowed = FestiCoreAnalyticsConfiguration.firebaseCollectionAllowed(
+            collectionAllowed: collectionAllowed,
+            environment: environment
+          )
+          #expect(firebaseAllowed == (consent && !isTesting && environment == "production"))
+        }
+      }
+    }
+  }
+
+  @Test func firebaseCollectionAppliesEveryTransitionInOrder() {
+    let calls = LockIsolated<[String]>([])
+    let initialized = LockIsolated(false)
+    let hasOptions = LockIsolated(false)
+    let firebase = FirebaseAnalyticsClient(
+      configure: { enabled in
+        calls.withValue { $0.append("configure:\(enabled)") }
+        if enabled, hasOptions.value, !initialized.value {
+          calls.withValue { $0.append("initialize") }
+          initialized.setValue(true)
+        }
+        return initialized.value
+      },
+      isConfigured: { initialized.value },
+      setCollectionEnabled: { enabled in calls.withValue { $0.append("collection:\(enabled)") } },
+      setAnalyticsConsent: { enabled in calls.withValue { $0.append("consent:\(enabled)") } },
+      clearIdentity: { calls.withValue { $0.append("clear") } },
+      resetAnalyticsData: { calls.withValue { $0.append("reset") } },
+      registerBaseProperties: {},
+      track: { _ in }
+    )
+
+    firebase.applyCollectionPreference(false)
+    firebase.applyCollectionPreference(true)
+    #expect(calls.value == ["configure:false", "configure:true"])
+
+    calls.setValue([])
+    hasOptions.setValue(true)
+    firebase.applyCollectionPreference(false)
+    firebase.applyCollectionPreference(true)
+    #expect(calls.value == ["configure:false", "configure:true", "initialize", "clear", "consent:true", "collection:true"])
+
+    calls.setValue([])
+    firebase.applyCollectionPreference(false)
+    firebase.applyCollectionPreference(true)
+    #expect(calls.value == [
+      "configure:false", "collection:false", "consent:false", "clear", "reset",
+      "configure:true", "clear", "consent:true", "collection:true"
+    ])
   }
 
   @Test func mixpanelStartsOnlyWithNonblankToken() {

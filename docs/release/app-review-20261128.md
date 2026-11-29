@@ -2,14 +2,18 @@
 
 기준: 2026-11-27 23:48 KST 시작, 목표 2026-11-28 KST(자정 경과 후 오늘 제출 준비). 이 문서는 제출 준비 기록이며 실제 업로드·제출·심사 통과 증명이 아니다. 대상은 develop 기반 `feature/figma-design-item-six`다. Claude 교차검토는 주인 승인으로 생략했다(unreviewed-spec override). 11/28 추가 지시로 분석 통합을 포함하며 마감은 11/29 오전 KST다. 메인의 기존 분석 구현은 읽기 전용으로 대조·재사용했고 원본 미커밋 파일은 수정하지 않았다. 운영 배포는 추가 승인되었으나 앱 업로드/심사 제출·신규 자격증명 발급까지 승인된 것으로 보지 않는다.
 
+## 1.0.0 릴리스 후보 갱신
+
+이 문서의 시작 기록과 기존 archive 결과는 11/28 당시의 증거다. 현재 후보는 #674가 병합된 develop에서 시작한 `feature/release-privacy-manifest`다. ASC 1.0.0 편집 화면에서 지원 URL 공란과 빌드 미선택을 확인했다. ASC 개인정보 답변, 심사자 접근 가능 여부, 수동 출시 여부는 별도 확인이 필요하다. 현재 운영 정책 HTML은 2026-10-22 시행본이며 Firebase, Mixpanel, Sentry를 언급하지 않는다. 정책 소유자가 운영 원문과 버전을 확보하고 수정본 및 되돌리기 절차를 확인해야 한다.
+
 ## 제출 전 결정해야 할 항목
 
-- [x] 분석·위젯 코드 aa97ab7을 포함한 새 signed Prod archive와 앱/확장3개 서명 확인. 아래 최종 근거 참조.
+- [x] 통합 후보 `5a03e8eb`에서 배포 서명된 Prod archive와 App Store Connect 규격 IPA를 로컬로 만들었다. 앱과 두 확장, 자체 manifest 및 기존 SDK manifest 32개를 확인했다. 최종 release ref의 서명·업로드 빌드는 별도로 확인한다.
 - [ ] ASC에서 선택할 실제 버전/빌드 대조. 기본 xcconfig 값은 1.0.0 (1)이며 업로드된 빌드 번호를 의미하지 않는다. Fastlane은 업로드 직전 기존 TestFlight 번호와 시각 기반 번호를 비교한다. 임의 번호 변경/업로드하지 않는다.
 - [ ] ASC 앱 개인정보 답변을 아래 실제 수집 대응표와 대조하고 공개 정책 문구 확정. 외부 서비스 이름 누락 자체를 법적 위반/거절로 단정하지 않는다.
 - [ ] 로그인 기능에 접근할 심사용 계정 또는 Apple이 수용할 대체 접근 방법 제공. 새 계정/암호를 만들거나 이 문서에 비밀값을 적지 않는다. Google/Apple 소셜 로그인만으로 심사자가 모든 계정 기능에 접근 가능한지 사업자가 확인한다.
-- [ ] ASC 필수 메타데이터, 연락처, 연령 등급, 콘텐츠 권리, 수출규정 답변, 스크린샷 및 선택 빌드 처리 상태 확인. 현재 프로세스에는 ASC API 인증 환경변수 3개가 없어 API 조회로 확인하지 못했다. 새 로그인/자격증명을 발급하지 않는다.
-- [ ] 실제 기기에서 로그인→닉네임/약관→일정 저장→로그아웃→재로그인→계정 삭제 흐름과 푸시/Live Activity 권한을 최종 확인. 이번 권한에는 실기기 조작/운영 계정 삭제가 포함되지 않는다.
+- [ ] ASC 필수 메타데이터, 콘텐츠 권리, 수출규정 답변, 스크린샷 및 선택 빌드 처리 상태 확인. 편집 화면에서 연령 등급 4+ 및 심사 담당 연락처 입력 여부를 확인했다. 실제 접근 가능한 심사용 계정과 수동 출시 설정은 별도 확인이 필요하다.
+- [ ] 지정 iPhone 12 Pro에서 S11·홈/잠금 위젯·Live Activity 시스템 UI를 확인한다. USB 연결은 감지됐고 페어링이 필요하다. 로그인과 계정 삭제 메뉴 접근을 확인할 때 운영 계정의 삭제는 실행하지 않는다.
 
 ## 코드 및 공개 URL 점검
 
@@ -44,19 +48,25 @@ App Group은 파일로 공유하며 직접 App Group UserDefaults 사용은 발�
 
 ## 분석·진단과 ASC 개인정보 입력 대응표
 
-아래는 코드 aa97ab7의 정적 수집 확인이며 전체verify와 새 signed Prod archive 검증을 완료했다. 기존 ebef6eb archive는 이 변경을 포함하지 않는다. 실제 SDK 대시보드 수신·크래시 보고는 아직 미검증이다.
+아래 표는 현재 후보의 수집 조건이다. 통합 후보 `5a03e8eb`의 서명된 Prod IPA에 자체 및 SDK manifest 34개가 포함됐다. SDK 대시보드의 실제 이벤트·크래시 수신은 미확인이다.
 
 | 서비스 | 수집 조건·기본값 | 데이터·식별·철회 | 환경별 로그·제한 |
 | --- | --- | --- | --- |
-| 공통 | 설정의 ‘분석 및 진단 정보 공유’ 기본 OFF; 동의한 Stage/Prod에서만 수집; XCTest 차단 | 기존 AnalyticsUseCase 재사용; 로그인 내부 사용자 ID/provider, 로그아웃·탈퇴 reset; 동의 철회 시 SDK 수집 중지 | 원시 검색어·닉네임·정밀 위치·축제/set/flag ID는 명시 이벤트에 포함하지 않음 |
-| Firebase GA4 | FirebaseAnalyticsCore(광고 ID 없는 제품), 자동 화면 추적 OFF; IDFV 수집 OFF; 광고 저장/사용자 데이터/개인화 동의 denied | 명시 screen_view·sign_up·ui_action·flag_follow·timetable_action·pack_sync·festival_journey·crew_action·live_activity_action; 화면/고정 행동/결과·플랫폼/버전/환경 및 SDK 기본 세션/참여 메타데이터(실수신 미확인); 로그인 setUserID, 철회·로그아웃 resetAnalyticsData | Stage notice, Prod/미지 환경 error; debug/verbose 미사용; Crashlytics 추가하지 않고 Sentry로 진단 통합 |
+| 공통 | 설정의 ‘분석 및 진단 정보 공유’ 기본 OFF; 동의한 Stage/Prod에서 활성화된 SDK만 수집; XCTest 차단 | 기존 AnalyticsUseCase 재사용; Mixpanel·Sentry의 로그인 내부 사용자 ID/provider, 로그아웃·탈퇴 reset; 동의 철회 시 SDK 수집 중지 | 원시 검색어·닉네임·정밀 위치·축제/set/flag ID는 명시 이벤트에 포함하지 않음 |
+| Firebase GA4 | FirebaseAnalyticsCore(광고 ID 없는 제품), Prod의 동의 이후 초기화 및 전송, Stage는 초기화·전송하지 않음; 자동 화면 추적·IDFV 수집·광고 동의 OFF | 명시 screen_view·sign_up·ui_action·flag_follow·timetable_action·pack_sync·festival_journey·crew_action·live_activity_action; 화면/고정 행동/결과·플랫폼/버전/환경 및 SDK 기본 세션/참여 메타데이터(실수신 미확인); 수동 사용자 ID 설정 없음, 철회·로그아웃 resetAnalyticsData | Stage 설정 notice(수집 비활성), Prod error, 미지 환경 초기화 없음; debug/verbose 미사용; Crashlytics 추가하지 않고 Sentry로 진단 통합 |
 | Mixpanel | 동의 전 초기화하지 않음; 자동 이벤트 OFF; IP 지리정보 OFF | 위 명시 이벤트와 SDK 기본 기기/OS 속성·익명 ID; 로그인 identify 및 provider People 속성; 로그아웃 reset; 철회 optOutTracking | SDK 원시 payload 로그는 모든 환경 OFF; 서버에 이미 수집된 데이터 삭제·보유기간은 별도 운영 정책 확인 |
 | Sentry | 동의 및 유효한 DSN/환경 조건; Stage.local/Prod.local의 기존 DSN 사용 | crash/hang/watchdog·성능 trace 0.2·프로파일·세션·메트릭·고정 행동 breadcrumb; 내부 사용자 ID/provider; 철회 사용자 제거 및 SDK close | Prod debug=false/diagnostic error/앱 error 이상; Stage diagnostic warning/앱 info 이상; 네트워크 로그 제외, 앱 로그 본문 app_log로 치환 |
 | Sentry 민감정보 제한 | sendDefaultPii=false; replay=0 | network tracking/breadcrumb/failed requests OFF; screenshot/view hierarchy OFF | SDK 자체 진단 컨텍스트 전체의 민감정보 부재를 보장하지 않음; 실제 수신 payload 추가 확인 |
 
-SDK manifest는 원본을 보존하고 최종 bundle 포함 여부를 검증한다. 앱 manifest가 연결된 SDK의 수집 선언을 중복할 필요는 없다는 [Apple 지침](https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests)을 따른다. 다만 SDK 기본 manifest만으로 수동 사용자 ID 연결과 실제 앱 수집 전체의 ASC 표기가 완성되는 것은 아니므로 아래 입력표를 별도 대조한다.
+첫 출시에서 추가로 계측하는 `ui_action`은 하단 탭 실제 전환(`tab_live`, `tab_timetable`, `tab_flag`, `tab_my` / `main_tab`), 라이브보드 알림 버튼(`notification_open` / `live_board`), 마이 설정 버튼(`profile_settings` / `profile`)이다. 화면 진입·기능 이용 행동 분석 범주에 포함된다. 이벤트에는 정해진 `action`과 `screen`만 추가하며 기존 동의·철회 및 Sentry 진단 경로를 사용한다.
 
-ASC 입력 후보: GA4·Mixpanel은 Usage Data/Product Interaction 및 Identifiers/User ID·Device ID(실제 SDK payload와 대조), Sentry는 Diagnostics/Crash·Performance·Other Diagnostic Data와 User ID. 목적은 분석·앱 기능/안정성 개선이며 로그인 이후 사용자와 연결될 수 있다. 기본 OFF라고 해서 선택적으로 수집하는 항목을 ASC에서 누락하지 않는다. 광고 목적/브로커 공유는 앱 코드에서 발견하지 못했으나 사업자 설정까지 대조해 Tracking 여부를 최종 확정한다.
+동의를 철회하면 앱에서 이후 명시 이벤트를 차단한다. GA4 재설정은 단말의 분석 데이터와 설치 식별자를 초기화한다. Sentry `close()`는 대기 중인 전송을 요청하며 다시 시작할 때 남은 캐시를 재시도할 수 있다. Mixpanel `optOutTracking()`은 기록된 동의 상태를 바꾸고 배치 시작과 전송 직전에 이를 확인한다. 큐를 폐기하는 경로는 확인되지 않아 재동의 이후 남은 배치를 전송할 수 있다. 이미 시작된 요청의 취소 및 실제 공급자 수신 여부는 세 SDK 모두 미검증이다.
+
+다른 SDK manifest는 원본을 보존한다. FestiCoreAnalytics의 manifest는 Sentry required-reason 선언과 앱의 실제 수집·연결 선언을 함께 담으며 아래 패키징 절차에 따라 최종 번들에서 검증한다. 앱 manifest가 연결된 SDK의 수집 선언을 중복할 필요는 없다는 [Apple 지침](https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests)을 따른다. 다만 SDK 기본 manifest만으로 수동 사용자 ID 연결과 실제 앱 수집 전체의 ASC 표기가 완성되는 것은 아니므로 아래 입력 후보와 실제 ASC 답변을 대조한다.
+
+앱 루트에는 서버에 전달하는 Name, EmailAddress, Photos or Videos, Other User Content, User ID, Device ID, Product Interaction을 선언한다. 모두 사용자 연결 및 앱 기능 목적이다. 광고 추적 목적은 각 항목에서 false이며 루트에서 required-reason 코드를 추가하지 않는다.
+
+SDK의 ASC 입력 후보는 GA4의 Product Interaction과 SDK 기본 설치 식별자, Mixpanel의 Product Interaction·User ID·Device ID, Sentry의 Crash Data·Performance Data·Other Diagnostic Data·User ID다. SDK 기본 식별자와 실제로 전송되는 필드는 수신 payload 및 대시보드에서 대조한다. 목적은 분석·앱 기능/안정성 개선이며 로그인 이후 사용자와 연결될 수 있다. 기본 OFF라고 해서 선택적으로 수집하는 항목을 ASC에서 누락하지 않는다. 광고 목적/브로커 공유는 앱 코드에서 발견하지 못했으나 사업자 설정까지 대조해 Tracking 여부를 최종 확정한다.
 
 SDK 근거: [Firebase 수집 설정](https://firebase.google.com/docs/analytics/ios/configure-data-collection), [Firebase Core 제품](https://github.com/firebase/firebase-ios-sdk/blob/main/FirebaseAnalytics/README.md), [Mixpanel Swift](https://docs.mixpanel.com/docs/tracking-methods/sdks/swift), [Sentry 수집 데이터](https://docs.sentry.io/platforms/apple/data-management/data-collected/).
 
@@ -64,7 +74,7 @@ SDK 근거: [Firebase 수집 설정](https://firebase.google.com/docs/analytics/
 
 게시 URL: https://festicore.up.railway.app/api/v1/legal/privacy
 
-> 선택한 이용자에 한하여 Firebase Analytics와 Mixpanel로 앱 버전·운영체제, 화면 진입·기능 이용 행동과 처리 결과를 분석합니다. 로그인 상태에서는 서비스 내부 사용자 식별자와 로그인 제공자를 연결합니다. 설정의 ‘분석 및 진단 정보 공유’에서 언제든 수집을 끌 수 있으며 로그아웃 시 앱의 분석 식별 상태를 초기화합니다.
+> 선택한 이용자에 한하여 Firebase Analytics와 Mixpanel로 앱 버전·운영체제, 화면 진입·기능 이용 행동과 처리 결과를 분석합니다. Mixpanel에서는 로그인 상태에 서비스 내부 사용자 식별자와 로그인 제공자를 연결할 수 있습니다. 설정의 ‘분석 및 진단 정보 공유’에서 언제든 수집을 끌 수 있으며 로그아웃 시 앱의 분석 식별 상태를 초기화합니다.
 >
 > 같은 선택에 동의하면 Sentry로 오류·앱 멈춤·성능과 관련 실행 정보를 수집하여 안정성을 개선합니다. 내부 사용자 식별자와 고정된 기능 이용 행동이 연결될 수 있습니다. 앱 설정상 화면 캡처·화면 계층·세션 리플레이·자동 네트워크 요청 수집은 사용하지 않습니다.
 
@@ -77,12 +87,12 @@ SDK 근거: [Firebase 수집 설정](https://firebase.google.com/docs/analytics/
 - 이름: 패스티코어 (현재 등록명과 중복/길이 대조 필요)
 - 부제: 페스티벌 일정과 친구를 한곳에
 - 키워드: 페스티벌,축제,공연,타임테이블,일정,크루
-- 설명: 패스티코어에서 페스티벌 정보와 공연 타임테이블을 확인하고 보고 싶은 공연을 일정에 담아 보세요. 깃발과 크루 기능으로 현장에서 친구들과 상태를 공유하고, 준비물과 귀가 정보를 확인할 수 있습니다. 일부 기능은 로그인과 네트워크 연결이 필요하며 축제 정보는 현장 사정에 따라 변경될 수 있습니다.
-- 지원 URL 후보: https://festicore.up.railway.app/api/v1/legal/home (지원 연락처/내용 적합성 최종 확인)
+- 설명: [한국어 Fastlane 초안](../../fastlane/metadata/ko/description.txt)은 [ASC 다운로드 원본](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46284729586)의 마지막 문단만 승인 문장으로 바꿨다. 현재 위치를 쓰는 귀가 도보 시간 계산과 직접 선택한 구역·상태를 쓰는 크루 기능을 구분한다. 실제 ASC 설명은 수정 전이다. 승인된 설명만 적용한 뒤 같은 로케일의 최종 저장값을 다시 확인한다.
+- 지원 URL: 운영자가 공개 약관의 ‘문의 및 효력’에 안내된 서비스 문의 이메일 운영과 한국어 지원 URL 사용을 승인했다. [원본 다운로드](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46284729586)에서 공란을 확인했다. [단일 필드 저장](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46285388720) 뒤 [별도 다운로드](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46287481419)에서 `1.0.0` 한국어 URL과 저장소의 `support_url.txt`가 일치함을 확인했다. [이용약관](https://festicore.up.railway.app/api/v1/legal/terms) · [Apple 지원 URL 기준](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)
 - 개인정보 URL: 위 공개 privacy URL
 - 저작권/검토 연락처: 사업자 확정값 입력, 임의 기재 금지
 
-심사 메모 초안: “앱은 축제 정보, 공연 일정 저장, 깃발 및 크루 기능을 제공합니다. 위치 권한은 귀가 도보 안내 요청 시 사용하며 GPS 좌표를 깃발 위치로 공유하지 않습니다. 계정 관련 기능은 Apple 또는 Google 로그인이 필요합니다. 계정 삭제는 마이 > 설정 > 계정 설정의 회원 탈퇴에서 진행할 수 있습니다. 심사용 접근 정보는 App Review Information의 보안 입력란에 별도로 제공합니다.” 실제 최종 화면 경로와 접근 정보를 제출자가 확인한다.
+심사 메모 초안: “앱은 축제 정보, 공연 일정 저장, 깃발 및 크루 기능을 제공합니다. 위치 권한은 귀가 도보 안내 요청 시 사용합니다. 계정 관련 기능은 Apple 또는 Google 로그인이 필요합니다. 로그인 후 마이 탭 → 오른쪽 위 톱니바퀴(설정) → 계정 → 계정 삭제를 누르면 ‘회원 탈퇴’ 확인 창에서 ‘탈퇴’를 선택할 수 있습니다.” 화면 라벨은 소스와 대조했다. 심사 접근 방법을 확인한 뒤 App Review Information의 보안 입력란에 제공한다.
 
 스크린샷 준비 목록: 축제 목록, 라이브 축제 정보, 타임테이블/내 일정, 깃발, 크루, 준비/귀가 안내. 실제 제품 캡처를 사용하고 샘플 데이터를 실제 행사/접근 권한으로 오인하게 만들지 않는다. 이번 테스트용 캡처는 개발 증거이며 상태 표시줄/탭/네트워크가 고정되어 있어 ASC 등록용 완성본으로 간주하지 않는다. [Apple 스크린샷 규격](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)에 맞는 최종 해상도 세트를 별도 확인한다.
 
@@ -110,9 +120,9 @@ Stage/Prod의 기존 Mixpanel 설정과 GoogleService-Info.plist가 로컬에 �
 
 unsigned Prod archive에서 26개 manifest를 열거했으나 Sentry 원본은 없었다. `otool -L`에는 별도 Sentry 동적 프레임워크가 없고 `nm`으로 `FestiCoreAnalytics.framework/FestiCoreAnalytics` 안의 Sentry 심볼을 확인했다. pinned Sentry 9.34.0의 소스 제품 `SentrySPM`이 이 프레임워크에 정적으로 링크되며, Package.swift의 해당 소스 타깃에는 공식 manifest를 리소스로 전달하는 선언이 없다.
 
-따라서 이미 사용하는 Tuist 모듈 `Sources` 리소스 전달 경로로 **FestiCoreAnalytics.framework/PrivacyInfo.xcprivacy**를 포함한다. 다른 SDK/앱 manifest를 덮어쓰지 않으며 SDK 원본 내용은 수정하지 않는다. 앱의 사용자 연결/추가 수집에 관한 ASC 답변은 SDK 기본 선언과 별도로 위 대응표에 기록한다.
+Tuist 모듈 `Sources` 리소스 경로로 **FestiCoreAnalytics.framework/PrivacyInfo.xcprivacy**를 포함한다. 이 파일은 Sentry 원본 선언과 앱이 추가한 수집 정보를 담는다. 앱은 선택 동의와 로그인 후 내부 사용자 ID를 SDK에 연결하므로 크래시·성능·기타 진단을 사용자 연결로 표시한다. 사용자 ID와 기능 상호작용은 분석 및 앱 기능 목적으로 선언한다. 로그인 제공자는 내부 사용자 ID에 붙는 계정 문맥이다. ASC 답변은 SDK 기본 수집과 앱이 추가한 수집을 함께 대조한다.
 
-원천: [pinned SDK 원본](https://github.com/getsentry/sentry-cocoa/blob/aa91bcf6bd6f383dbc49f38bf785d1d775c4f751/Sources/Resources/PrivacyInfo.xcprivacy), SHA256 `118b16e0e97ffe8b6f1f01b7e04f68e5da764474a4d39d2933b0eeaef3cdc0ca`. 다운로드한 원본과 로컬 SDK 파일의 byte 일치를 확인했다. 업그레이드 시 이 사본을 새 pinned 원본과 비교하고 SDK가 리소스를 전달하도록 수정되면 중복 사본을 제거해야 한다. 분석 추가 전 signed archive의 `Products/Applications/FestiCore.app/Frameworks/FestiCoreAnalytics.framework/PrivacyInfo.xcprivacy`가 위 SHA256과 일치하며 동일 원본은 정확히1개다. 기존26개 manifest는 모두 동일 경로·동일 SHA256으로 보존됐다.
+분석 선언을 보완하기 전 signed archive에서 [고정 Sentry SDK 원본](https://github.com/getsentry/sentry-cocoa/blob/aa91bcf6bd6f383dbc49f38bf785d1d775c4f751/Sources/Resources/PrivacyInfo.xcprivacy) SHA256 `118b16e0e97ffe8b6f1f01b7e04f68e5da764474a4d39d2933b0eeaef3cdc0ca`와 일치하는 사본 1개와 기존 manifest 26개 보존을 확인했다. 이후 후보 archive에서는 원본과의 해시 일치 대신 Sentry의 required-reason API 선언과 앱 수집 범주·목적·사용자 연결 선언이 포함됐는지 확인한다. SDK를 갱신할 때 새 고정 원본과 비교해 SDK 선언 변경을 반영한다. SDK가 자체 manifest를 번들에 전달하기 시작하면 중복된 SDK 선언을 검토하고 앱의 수집·사용자 연결 선언을 유지한다.
 
 ## PR 리뷰 경계
 
@@ -160,12 +170,12 @@ skipped6은 실기기 Live Activity2, 일정picker1, 스크롤 성능2, 위젯 c
 
 ## 최종 분석·위젯 signed Prod archive — aa97ab7
 
-승인된1회 archive 성공(exit0), 소스 파일 해시가 aa97ab7과 동일함을 확인했다. 문서만 후속 갱신하며 새 소스 변경은 없다.
+이전 분석 manifest로 수행한 aa97ab7 archive는 성공했다(exit 0). 새 manifest를 포함하는 릴리스 후보에서 아래 항목을 다시 검증한다.
 
 - 앱/LiveActivity/NotificationService3타깃의 strict 서명, 앱 deep strict 서명, embedded AppStore profile·App Group·application identifier 일치, get-task-allow=false. 기존 프로파일 만료2027-04-09; 신규 발급/키체인 변경 없음.
 - 실제 앱 Info.plist: 기존 Sentry DSN 존재·치환·https 형식 확인, Mixpanel 토큰 존재·치환, GoogleService plist 포함, environment=production, API host=festicore.up.railway.app. 값 자체는 기록하지 않았다.
 - GA 자동 수집/화면 추적/IDFV는 OFF. 기본 선택 동의OFF·광고 동의denied는 코드/테스트와 함께 확인했다. 실제 대시보드 실수신·크래시는 미검증이다.
-- PrivacyInfo 총33개, 모두 plist 파싱 성공. 기존27개의 byte 내용 모두 보존(공유 프레임워크 전환으로 FBLPromises와 GoogleUtilities4개는 표준 Frameworks 경로로 이동). Sentry 원본 SHA256 일치·정확히1개, FirebaseInstallations 원본 포함.
+- 이전 archive의 PrivacyInfo 총33개, 모두 plist 파싱 성공. 기존27개의 byte 내용 모두 보존(공유 프레임워크 전환으로 FBLPromises와 GoogleUtilities4개는 표준 Frameworks 경로로 이동). Sentry 원본 SHA256 일치·정확히1개, FirebaseInstallations 원본 포함.
 - FBLPromises.framework strict 서명 및 FirebaseInstallations의 해당 공유 프레임워크 링크 확인. 테스트 출력34파일에서 중복 구현 경고0이며 모든 제품 실행의 무경고를 보장하지 않는다.
 - 3타깃 버전1.0.0(1). ASC 대조·export·업로드·실제 제출 미실행.
 - 산출물: `/Users/suhwonji/orca/reports/item6-ios-design-20261127/FestiCore-Prod-analytics-widget.xcarchive`; `analytics-widget-archive-verification.json`, `archive-source-link-verification.json`, `archive-analytics-widget.log`.

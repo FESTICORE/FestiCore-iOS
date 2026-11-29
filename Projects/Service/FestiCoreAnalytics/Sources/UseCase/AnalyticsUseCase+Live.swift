@@ -12,7 +12,6 @@ import FestiCoreAnalyticsInterface
 import FestiCoreLogger
 import FestiCoreStorageInterface
 import FirebaseAnalytics
-import FirebaseCore
 import Mixpanel
 @preconcurrency import SentrySwift
 
@@ -33,27 +32,35 @@ extension AnalyticsUseCase: DependencyKey {
   /// 토큰이 없어 Mixpanel을 시작하지 않았으면 `safeMainInstance()`가 nil이라 보내지 않는다.
   /// Sentry도 시작하지 않았으면 호출이 무시된다.
   public static let liveValue = makeLiveValue(
-    firebase: firebaseValue,
-    collectionEnabled: { FestiCoreAnalyticsConfiguration.isCollectionEnabled }
+    firebase: .live,
+    collectionEnabled: { FestiCoreAnalyticsConfiguration.isCollectionEnabled },
+    firebaseCollectionEnabled: { FestiCoreAnalyticsConfiguration.isFirebaseCollectionEnabled }
   )
 
   static func makeLiveValue(
-    firebase: AnalyticsUseCase,
-    collectionEnabled: @escaping @Sendable () -> Bool
+    firebase: FirebaseAnalyticsClient,
+    collectionEnabled: @escaping @Sendable () -> Bool,
+    firebaseCollectionEnabled: @escaping @Sendable () -> Bool,
+    trackMixpanel: @escaping @Sendable (
+      String,
+      Properties
+    ) -> Void = { name, properties in
+      Mixpanel.safeMainInstance()?.track(
+        event: name,
+        properties: properties
+      )
+    }
   ) -> AnalyticsUseCase {
     return AnalyticsUseCase(
     registerBaseProperties: {
       guard collectionEnabled() else { return }
       Mixpanel.safeMainInstance()?.registerSuperProperties(baseSuperProperties())
-      firebase.registerBaseProperties()
+      if firebaseCollectionEnabled(), firebase.isConfigured() {
+        firebase.registerBaseProperties()
+      }
     },
     identify: { userID, method in
       guard !userID.isEmpty, collectionEnabled() else { return }
-      firebase.identify(
-        userID,
-        method
-      )
-
       if let mixpanel = Mixpanel.safeMainInstance() {
         mixpanel.identify(distinctId: userID)
 
@@ -81,8 +88,13 @@ extension AnalyticsUseCase: DependencyKey {
         "Analytics event — name: \(name), property_keys: \(properties.keys.sorted())",
         category: .app
       )
-      Mixpanel.safeMainInstance()?.track(event: name, properties: properties)
-      firebase.track(event)
+      trackMixpanel(
+        name,
+        properties
+      )
+      if firebaseCollectionEnabled(), firebase.isConfigured() {
+        firebase.track(event)
+      }
       monitorInSentry(name: name, properties: properties)
     },
     reset: {
@@ -100,40 +112,6 @@ extension AnalyticsUseCase: DependencyKey {
     }
     )
   }
-
-  private static let firebaseValue = AnalyticsUseCase(
-    registerBaseProperties: {
-      guard FirebaseApp.app() != nil else { return }
-      Analytics.setDefaultEventParameters(baseSuperProperties().mapValues { $0 as Any })
-    },
-    identify: { userID, method in
-      guard FirebaseApp.app() != nil else { return }
-      Analytics.setUserID(userID)
-      Analytics.setUserProperty(
-        method,
-        forName: "login_provider"
-      )
-    },
-    track: { event in
-      guard FirebaseApp.app() != nil else { return }
-      Analytics.logEvent(
-        eventName(event),
-        parameters: firebaseProperties(
-          for: event,
-          fallback: eventProperties(event)
-        )
-      )
-    },
-    reset: {
-      guard FirebaseApp.app() != nil else { return }
-      Analytics.setUserID(nil)
-      Analytics.setUserProperty(
-        nil,
-        forName: "login_provider"
-      )
-      Analytics.resetAnalyticsData()
-    }
-  )
 
   /// 추적한 사용자 동작을 Sentry에도 남긴다. breadcrumb는 이슈 맥락, 카운트는 추이용이다.
   /// 앱 로그를 Sentry Logs로 보내는 일은 `SentryLogSink`가 따로 맡는다.
@@ -208,14 +186,11 @@ extension AnalyticsUseCase: DependencyKey {
     }
   }
 
-  static func firebaseProperties(
-    for event: AnalyticsEvent,
-    fallback properties: Properties
-  ) -> [String: Any] {
-    if case let .screenView(
-      screen,
-      referrer
-    ) = event {
+  static func firebaseProperties(for event: AnalyticsEvent) -> [String: Any] {
+    switch event {
+    case let .signUp(method):
+      return ["method": method.rawValue]
+    case let .screenView(screen, referrer):
       var parameters: [String: Any] = [
         AnalyticsParameterScreenName: screen.rawValue,
         AnalyticsParameterScreenClass: screen.rawValue
@@ -224,9 +199,20 @@ extension AnalyticsUseCase: DependencyKey {
         parameters["referrer_screen"] = referrer.rawValue
       }
       return parameters
-    }
-    return properties.reduce(into: [String: Any]()) { result, pair in
-      result[pair.key] = pair.value
+    case let .uiAction(action, screen):
+      return ["action": action.rawValue, "screen": screen.rawValue]
+    case let .flagFollow(data):
+      return ["is_following": data.isFollowing ? 1 : 0]
+    case let .timetableAction(data):
+      return ["action": data.action.rawValue]
+    case let .packSync(data):
+      return ["result": data.result.rawValue]
+    case let .festivalJourney(data):
+      return ["action": data.action.rawValue]
+    case let .crewAction(data):
+      return ["action": data.action.rawValue, "result": data.result.rawValue]
+    case let .liveActivityAction(data):
+      return ["action": data.action.rawValue, "result": data.result.rawValue]
     }
   }
 }

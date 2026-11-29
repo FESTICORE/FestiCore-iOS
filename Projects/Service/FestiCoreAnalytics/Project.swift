@@ -14,7 +14,7 @@ let project = Project.makeModule(
   name: "FestiCoreAnalytics",
   product: .framework,
   dependencies: [
-    .SPM.firebaseCore,
+    .service(.config),
     .SPM.firebaseAnalyticsCore,
     .core(.logger),
     .core(

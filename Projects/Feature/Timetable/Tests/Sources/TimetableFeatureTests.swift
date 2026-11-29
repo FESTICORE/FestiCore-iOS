@@ -48,6 +48,27 @@ struct TimetableFeatureTests {
     await store.receive(\.inner.notificationUpdated) { $0.notificationStatus = .permissionRequired }
   }
 
+  @Test func tracksSearchAndNotificationIntents() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
+    let store = TestStore(initialState: TimetableFeature.State.sample()) { TimetableFeature() } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    }
+    await store.send(.view(.searchTapped))
+    await store.receive(\.delegate.search)
+    await store.send(.view(.notifyTapped))
+    await store.receive(\.delegate.requestNotification)
+    #expect(analytics.value == [
+      .uiAction(
+        action: .timetableSearch,
+        screen: .timetable
+      ),
+      .uiAction(
+        action: .timetableNotify,
+        screen: .timetable
+      )
+    ])
+  }
+
   @Test func setListSearchAndChangesUseActualPerformances() {
     let days = TimetableFeature.State.sample(variant: .changed).days
     let search = TimetableSetListFeature.State(

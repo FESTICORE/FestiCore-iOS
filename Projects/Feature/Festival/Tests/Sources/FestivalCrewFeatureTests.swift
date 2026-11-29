@@ -11,6 +11,19 @@ import Testing
 struct FestivalCrewFeatureTests {
   private let now = Date(timeIntervalSince1970: 1_000_000)
 
+  @Test func tracksOpeningInviteSheetWithoutAnInviteLink() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
+    let store = TestStore(initialState: state(memberState: "here")) { FestivalCrewFeature() } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    }
+
+    await store.send(.view(.inviteLinkTapped))
+    #expect(analytics.value == [.uiAction(
+      action: .crewInviteLink,
+      screen: .crew
+    )])
+  }
+
   @Test func loadsDetailAndReplacesBoardMembers() async {
     let crew = crew(state: "eating")
     let store = TestStore(initialState: state(memberState: "here")) {
