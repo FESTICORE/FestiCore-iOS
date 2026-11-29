@@ -19,8 +19,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: self-hosted
-    # 준비 15분 + 빌드·업로드 50분 + 내부 배포 45분 + 외부 배포 15분 + 정리 여유
-    timeout-minutes: 135
+    # 준비 15분 + 빌드·업로드 50분 + 내부 배포 45분 + 외부 배포 15분 + dSYM 5분 + 정리 10분
+    timeout-minutes: 140
     permissions:
       contents: read
     env:
@@ -93,6 +93,55 @@ jobs:
           bundle exec fastlane ios distribute_external
           version:"${{ steps.ver.outputs.version }}"
           build_number:"${{ steps.deploy.outputs.build_number }}"
+      - name: Upload dSYMs to Sentry
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        timeout-minutes: 5
+        continue-on-error: true
+        shell: bash
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_ARCHIVE_PATH: ${{ steps.deploy.outputs.archive_path }}
+        run: |
+          for name in SENTRY_AUTH_TOKEN SENTRY_ORG SENTRY_PROJECT; do
+            if [[ -z "${!name}" ]]; then
+              echo "::warning::Sentry dSYM 업로드 건너뜀 ($name 미설정)"
+              exit 0
+            fi
+          done
+
+          if ! command -v sentry-cli >/dev/null; then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (sentry-cli 미설치)"
+            exit 0
+          fi
+
+          if [[ -z "$SENTRY_ARCHIVE_PATH" ]]; then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (archive 경로 없음)"
+            exit 0
+          fi
+          dsym_dir="$SENTRY_ARCHIVE_PATH/dSYMs"
+          if [[ ! -d "$dsym_dir" ]]; then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (archive에 dSYM 없음)"
+            exit 0
+          fi
+          if ! dsym_bundle=$(find "$dsym_dir" -type d -name '*.dSYM' -print -quit 2>/dev/null); then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (dSYM 검색 실패)"
+            exit 0
+          fi
+          if [[ -z "$dsym_bundle" ]]; then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (archive에 dSYM 없음)"
+            exit 0
+          fi
+
+          if sentry-cli debug-files upload --type dsym --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" \
+            --wait-for 30 "$dsym_dir" >/dev/null 2>&1; then
+            echo "Sentry dSYM 업로드 완료"
+          else
+            cli_exit=$?
+            echo "::warning::Sentry dSYM 업로드 실패 (종료 코드 $cli_exit)"
+            exit "$cli_exit"
+          fi
       - name: Clean deploy DerivedData
         if: always()
         run: bash Scripts/clean-ci-derived-data.sh FestiCore-deploy

@@ -291,7 +291,7 @@ def signed_ipa(scheme, configuration, version, build_number, api_key)
   build_attempts = 0
   begin
     build_attempts += 1
-    build_app(
+    ipa = build_app(
       workspace: File.expand_path("FestiCore.xcworkspace"),
       scheme: scheme,
       configuration: configuration,
@@ -302,7 +302,7 @@ def signed_ipa(scheme, configuration, version, build_number, api_key)
       # CI에서는 실행별 DerivedData를 써야 Clean deploy DerivedData 단계가 정리한다. 로컬은 기본 경로.
       derived_data_path: ENV["CI_DERIVED_DATA"],
       xcodebuild_formatter: "",
-      xcargs: "FESTICORE_VERSION=#{version} FESTICORE_BUILD_NUMBER=#{build_number} FESTICORE_APNS_ENVIRONMENT=production#{sentry_arg}#{mixpanel_arg}#{optimization_arg}",
+      xcargs: "FESTICORE_VERSION=#{version} FESTICORE_BUILD_NUMBER=#{build_number} FESTICORE_APNS_ENVIRONMENT=production DEBUG_INFORMATION_FORMAT=dwarf-with-dsym#{sentry_arg}#{mixpanel_arg}#{optimization_arg}",
       export_options: {
         signingStyle: "manual",
         teamID: TEAM_ID,
@@ -318,6 +318,12 @@ def signed_ipa(scheme, configuration, version, build_number, api_key)
     UI.important("archive 실패 (#{build_attempts}/3) — 같은 DerivedData로 재시도")
     retry
   end
+
+  archive_path = lane_context[SharedValues::XCODEBUILD_ARCHIVE].to_s
+  if ENV["GITHUB_OUTPUT"] && !archive_path.empty? && !archive_path.match?(/[\r\n]/)
+    File.open(ENV["GITHUB_OUTPUT"], "a") { |file| file.puts("archive_path=#{archive_path}") }
+  end
+  ipa
 end
 
 # App Store Connect 업로드가 서버 5xx로 끊기면 잠시 뒤 같은 ipa를 다시 올린다.
