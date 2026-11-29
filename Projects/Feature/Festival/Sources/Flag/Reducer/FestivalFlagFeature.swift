@@ -174,6 +174,12 @@ extension FestivalFlagFeature {
       return .send(.directory(.view(.tagSelected(tag))))
 
     case .sortTapped:
+      if !state.directory.isSortMenuPresented {
+        analyticsUseCase.track(.uiAction(
+          action: .flagSort,
+          screen: .festivalFlag
+        ))
+      }
       return .send(.directory(.view(.sortTapped)))
 
     case let .sortSelected(sort):

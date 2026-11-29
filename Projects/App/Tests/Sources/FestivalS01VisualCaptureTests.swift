@@ -287,10 +287,7 @@ final class FestivalS01VisualCaptureTests: XCTestCase {
 
   func testCaptureSetSheetStates() async throws {
     // Figma S03-C 프레임에서 아티스트 사진 영역(20, 162, 353×180)만 잘라 실제 시안 사진으로 렌더한다.
-    let frameURL = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent()
-      .appendingPathComponent("../../../../DesignExports/S00-S05-20261104/S03/S03 - C. 일정 겹침 (Dark).png")
-      .standardizedFileURL
+    let frameURL = try localDesignFrame("S03/S03 - C. 일정 겹침 (Dark).png")
     let artist = try XCTUnwrap(UIImage(contentsOfFile: frameURL.path)?.cgImage?.cropping(to: CGRect(
       x: 20,
       y: 162,
@@ -457,6 +454,18 @@ final class FestivalS01VisualCaptureTests: XCTestCase {
 }
 
 extension FestivalS01VisualCaptureTests {
+  func localDesignFrame(_ relativePath: String) throws -> URL {
+    let url = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .appendingPathComponent("../../../../DesignExports/S00-S05-20261104")
+      .appendingPathComponent(relativePath)
+      .standardizedFileURL
+    guard FileManager.default.fileExists(atPath: url.path) else {
+      throw XCTSkip("시각 캡처용 로컬 DesignExports PNG가 없습니다. \(relativePath)")
+    }
+    return url
+  }
+
   enum FlagDetailScenario: String, CaseIterable {
     case basic = "S05-A-basic"
     case followedToast = "S05-AB-followed-toast"

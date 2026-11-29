@@ -166,10 +166,7 @@ private extension FestivalS01VisualCaptureTests {
 
   /// 시안 S00 전체 프레임의 카드 사진 영역(17, y, 359×140)을 잘라 실제 포스터 대신 쓴다.
   func festivalListPosterURLs() throws -> [String: URL] {
-    let frameURL = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent()
-      .appendingPathComponent("../../../../DesignExports/S00-S05-20261104/S00/S00 페스티벌 목록 - 전체 (Dark).png")
-      .standardizedFileURL
+    let frameURL = try localDesignFrame("S00/S00 페스티벌 목록 - 전체 (Dark).png")
     let frame = try XCTUnwrap(UIImage(contentsOfFile: frameURL.path)?.cgImage)
     let posters: [(id: String, top: CGFloat)] = [
       (

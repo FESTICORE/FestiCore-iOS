@@ -865,6 +865,12 @@ extension FestivalFeature {
       return .none
 
     case .searchOpened:
+      if !state.listInteraction.isSearching {
+        analyticsUseCase.track(.uiAction(
+          action: .festivalSearch,
+          screen: .festivalList
+        ))
+      }
       state.listInteraction.isSearching = true
       return .none
 
@@ -880,6 +886,12 @@ extension FestivalFeature {
         ? refreshFullCatalog() : .none
 
     case let .listFilterChanged(filter):
+      if state.listInteraction.selectedFilter != filter {
+        analyticsUseCase.track(.uiAction(
+          action: .festivalFilter,
+          screen: .festivalList
+        ))
+      }
       state.listInteraction.selectedFilter = filter
       return filter == .booked && state.catalogNextCursor != nil
         ? refreshFullCatalog() : .none

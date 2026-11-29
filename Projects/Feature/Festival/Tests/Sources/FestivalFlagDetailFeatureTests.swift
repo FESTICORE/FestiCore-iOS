@@ -15,9 +15,11 @@ struct FestivalFlagDetailFeatureTests {
   func loadsDetailOnAppear() async {
     let clock = TestClock()
     let detail = Self.detail()
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = makeStore(
       clock: clock,
-      detail: { _ in return detail }
+      detail: { _ in return detail },
+      analytics: analytics
     )
 
     await store.send(.view(.onAppear)) {
@@ -32,6 +34,10 @@ struct FestivalFlagDetailFeatureTests {
     await store.send(.view(.onDisappear)) {
       $0.loadGeneration = 2
     }
+    #expect(analytics.value == [.screenView(
+      screen: .flagDetail,
+      referrer: nil
+    )])
   }
 
   @Test("첫 조회가 실패하면 없는 깃발과 일시 오류를 나눈다")

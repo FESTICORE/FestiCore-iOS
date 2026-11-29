@@ -6,11 +6,14 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestivalDomainInterface
 
 /// Figma S15-② 준비 안내 · 깃발 팔로우. 깃발 탭과 같은 목록·팔로우를 쓰고 단계 이동만 더한다.
 @Reducer
 public struct FestivalPrepFlagsFeature {
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
+
   public init() {}
 
   @ObservableState
@@ -104,6 +107,10 @@ extension FestivalPrepFlagsFeature {
   private func handleViewAction(action: View) -> Effect<Action> {
     switch action {
     case .onAppear:
+      analyticsUseCase.track(.screenView(
+        screen: .prepGuide,
+        referrer: nil
+      ))
       return .send(.flag(.view(.appeared)))
 
     case .onDisappear:

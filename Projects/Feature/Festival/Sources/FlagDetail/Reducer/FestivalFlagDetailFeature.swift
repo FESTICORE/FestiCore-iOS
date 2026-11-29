@@ -227,6 +227,10 @@ extension FestivalFlagDetailFeature {
   ) -> Effect<Action> {
     switch action {
     case .onAppear:
+      analyticsUseCase.track(.screenView(
+        screen: .flagDetail,
+        referrer: nil
+      ))
       state.loadGeneration += 1
       state.now = date.now
       // 받은 상세가 있으면 그대로 두고 새로 불러온다.

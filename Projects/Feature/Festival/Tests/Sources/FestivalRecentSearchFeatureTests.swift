@@ -6,8 +6,10 @@ import Testing
 
 struct FestivalRecentSearchFeatureTests {
   @Test @MainActor func searchStartsWithOnlyRecentKeywordsAndClosesWithoutChangingFilter() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: FestivalFeature.State()) { FestivalFeature() } withDependencies: {
       $0.useServiceBackedFestivalUseCases()
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
     }
 
     await store.send(.view(.searchOpened)) {
@@ -28,6 +30,16 @@ struct FestivalRecentSearchFeatureTests {
       $0.listInteraction.query = ""
     }
     #expect(store.state.listInteraction.selectedFilter == .booked)
+    #expect(analytics.value == [
+      .uiAction(
+        action: .festivalSearch,
+        screen: .festivalList
+      ),
+      .uiAction(
+        action: .festivalFilter,
+        screen: .festivalList
+      )
+    ])
   }
 
   @Test @MainActor func accountChangeResetsSearchAndSelectedFilter() async {

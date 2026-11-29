@@ -2,22 +2,36 @@ name: iOS Deploy
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, 'release/**']
   workflow_dispatch:
     inputs:
       target:
-        description: "TestFlight에 올릴 구성 (prod는 내부 그룹에만 배포)"
+        description: "TestFlight 구성 또는 승인된 release의 App Store 심사 제출"
         type: choice
-        options: [stage, prod]
+        options: [stage, prod, submit_review, download_metadata]
         default: stage
+      version:
+        description: "App Store 메타데이터 조회 또는 심사 제출 버전"
+        type: string
+      expected_sha:
+        description: "메타데이터 조회 또는 심사 제출 커밋의 40자리 SHA"
+        type: string
+      build_number:
+        description: "업로드 확인 기록의 빌드 번호"
+        type: string
+      origin_run_id:
+        description: "성공한 release push의 실행 ID"
+        type: string
 
 # 셀프호스티드 러너가 한 대뿐이라 배포는 항상 직렬로 실행한다.
 concurrency:
   group: ios-deploy
+  queue: max # 대기 중인 release 업로드나 심사 요청이 후속 Stage 실행으로 대체되지 않게 한다.
   cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.event.deleted != true && inputs.target != 'submit_review' && inputs.target != 'download_metadata'
     runs-on: self-hosted
     # 준비 15분 + 빌드·업로드 50분 + 내부 배포 45분 + 외부 배포 15분 + 정리 여유
     timeout-minutes: 135
@@ -39,6 +53,17 @@ jobs:
       FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "600"
     steps:
       - uses: actions/checkout@v4
+      - name: Validate source and route
+        id: candidate
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            git fetch --unshallow --tags origin
+          fi
+          export RELEASE_DIRECTORY="$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf 'RELEASE_DIRECTORY=%s\n' "$RELEASE_DIRECTORY" >> "$GITHUB_ENV"
+          python3 Scripts/release-candidate.py prepare
       - name: Setup iOS runner
         uses: ./.github/actions/setup-ios-runner
         with:
@@ -50,24 +75,22 @@ jobs:
           plist-base64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
       - name: Install Fastlane dependencies
         run: bundle install
-      # 앱 버전은 Project+Environment.swift에서 수동 관리한다. CI는 빌드 번호(날짜형)만 올린다.
-      - name: Read app version
-        id: ver
-        run: |
-          FILE=Plugins/ProjectTemplatePlugin/ProjectDescriptionHelpers/Project+Templete/Project+Environment.swift
-          VERSION=$(sed -nE 's/.*appVersion = "([0-9.]+)".*/\1/p' "$FILE" | head -1)
-          test -n "$VERSION" || { echo "appVersion 추출 실패: $FILE"; exit 1; }
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "앱 버전: $VERSION"
       - name: Deploy to TestFlight
         id: deploy
         timeout-minutes: 50
+        env:
+          ROUTE: ${{ steps.candidate.outputs.route }}
+          VERSION: ${{ steps.candidate.outputs.version }}
         run: |
+          if [[ "$ROUTE" == release ]]; then
+            test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+            exec bundle exec fastlane ios prod_testflight "version:$VERSION" release_candidate:true
+          fi
           set +e
           # develop 푸시는 입력이 없어 Stage(QA)로 올린다.
           LANE=QA
-          [[ "${{ inputs.target }}" == "prod" ]] && LANE=prod_testflight
-          bundle exec fastlane ios "$LANE" version:"${{ steps.ver.outputs.version }}" 2>&1 | tee fastlane-qa.log
+          if [[ "$ROUTE" == prod-manual ]]; then LANE=prod_testflight; fi
+          bundle exec fastlane ios "$LANE" "version:$VERSION" 2>&1 | tee fastlane-qa.log
           DEPLOY_EXIT_CODE=${PIPESTATUS[0]}
           # 컴파일 에러는 fastlane 로그가 아니라 gym의 원본 xcodebuild 로그에 남는다.
           # 컴파일러 크래시는 error: 없이 Stack dump만 남기므로 실패한 명령 줄도 함께 보인다(#641).
@@ -76,23 +99,151 @@ jobs:
             [[ -n "$GYM_LOG" ]] && grep -E "error:|\*\* ARCHIVE FAILED|Stack dump:|While emitting|^[[:space:]]+(SwiftCompile|CompileSwift|Ld) .*\(in target" "$GYM_LOG" | cut -c1-400 | tail -40
           fi
           exit "$DEPLOY_EXIT_CODE"
+      - name: Record validated release upload
+        if: steps.candidate.outputs.route == 'release'
+        env:
+          BUILD_NUMBER: ${{ steps.deploy.outputs.build_number }}
+        run: python3 Scripts/release-candidate.py record
+      - name: Preserve validated release receipt
+        if: steps.candidate.outputs.route == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-receipt-${{ github.run_attempt }}
+          path: ${{ env.RELEASE_DIRECTORY }}/receipt.json
+          if-no-files-found: error
       # Apple 처리 대기는 업로드와 분리해 제한 시간을 따로 둔다. 실패해도 업로드는 이미 끝난 상태다.
       - name: Distribute to internal TestFlight group
         timeout-minutes: 45
-        run: >-
-          bundle exec fastlane ios distribute_internal
-          version:"${{ steps.ver.outputs.version }}"
-          build_number:"${{ steps.deploy.outputs.build_number }}"
-          changelog:"${{ inputs.target == 'prod' && '[운영] ' || '' }}$(git log -1 --pretty=%s)"
-      # 외부 테스트는 Apple 베타 심사를 거친다. 내부 배포가 끝난 빌드만 제출한다.
-      # 운영(prod) 수동 배포는 내부 확인용이라 외부 그룹에 넣지 않는다.
+        env:
+          ROUTE: ${{ steps.candidate.outputs.route }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          BUILD_NUMBER: ${{ steps.deploy.outputs.build_number }}
+        run: |
+          if [[ "$ROUTE" == release ]]; then
+            bundle exec fastlane ios distribute_internal "version:$VERSION" "build_number:$BUILD_NUMBER" \
+              "changelog_file:$RELEASE_DIRECTORY/notes.txt"
+          else
+            PREFIX=
+            if [[ "$ROUTE" == prod-manual ]]; then PREFIX="[운영] "; fi
+            bundle exec fastlane ios distribute_internal "version:$VERSION" "build_number:$BUILD_NUMBER" \
+              "changelog:$PREFIX$(git log -1 --pretty=%s)"
+          fi
+      # 외부 베타 심사는 기존 Stage 경로만 실행한다.
       - name: Distribute to external TestFlight group
-        if: ${{ inputs.target != 'prod' }}
+        if: steps.candidate.outputs.route == 'stage'
         timeout-minutes: 15
-        run: >-
-          bundle exec fastlane ios distribute_external
-          version:"${{ steps.ver.outputs.version }}"
-          build_number:"${{ steps.deploy.outputs.build_number }}"
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+          BUILD_NUMBER: ${{ steps.deploy.outputs.build_number }}
+        run: bundle exec fastlane ios distribute_external "version:$VERSION" "build_number:$BUILD_NUMBER"
       - name: Clean deploy DerivedData
         if: always()
         run: bash Scripts/clean-ci-derived-data.sh FestiCore-deploy
+
+      - name: Remove private release files
+        if: always()
+        run: |
+          if [[ "$RELEASE_DIRECTORY" == "$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]; then
+            rm -rf -- "$RELEASE_DIRECTORY"
+          fi
+
+  submit-review:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'submit_review'
+    runs-on: self-hosted
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      TARGET: ${{ inputs.target }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      EXPECTED_VERSION: ${{ inputs.version }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      ORIGIN_RUN_ID: ${{ inputs.origin_run_id }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release SHA, build and notes
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            git fetch --unshallow --tags origin
+          fi
+          export RELEASE_DIRECTORY="$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf 'RELEASE_DIRECTORY=%s\n' "$RELEASE_DIRECTORY" >> "$GITHUB_ENV"
+          python3 Scripts/release-candidate.py prepare
+          test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGIN_RUN_ID" > "$RELEASE_DIRECTORY/origin.json"
+          gh run download "$ORIGIN_RUN_ID" --name release-receipt-1 --dir "$RELEASE_DIRECTORY"
+          python3 Scripts/release-candidate.py verify
+      - name: Install Fastlane dependencies
+        run: bundle install
+      - name: Submit verified build for App Store review
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+          INITIAL: ${{ steps.candidate.outputs.initial }}
+        run: |
+          bundle exec fastlane ios submit_for_review "version:$EXPECTED_VERSION" "build_number:$BUILD_NUMBER" \
+            "initial:$INITIAL" "changelog_file:$RELEASE_DIRECTORY/notes.txt"
+
+      - name: Remove private release files
+        if: always()
+        run: |
+          if [[ "$RELEASE_DIRECTORY" == "$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]; then
+            rm -rf -- "$RELEASE_DIRECTORY"
+          fi
+
+  download-metadata:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.target == 'download_metadata' &&
+      inputs.expected_sha == github.sha &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/feature/release-privacy-manifest' ||
+      startsWith(github.ref, 'refs/heads/release/'))
+    runs-on: self-hosted
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      EXPECTED_VERSION: ${{ inputs.version }}
+      BUNDLE_FROZEN: "true"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check metadata source and Fastlane
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            test "$GITHUB_REF" = "refs/heads/release/$EXPECTED_VERSION"
+          fi
+          bundle install
+      - name: Download only ASC metadata
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          umask 077
+          directory="$RUNNER_TEMP/festicore-asc-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$directory"
+          before="$(git status --porcelain)"
+          bundle exec ruby fastlane/download_release_metadata.rb "$EXPECTED_VERSION" "$directory"
+          test "$before" = "$(git status --porcelain)"
+      - name: Preserve only approved public text fields
+        uses: actions/upload-artifact@v4
+        with:
+          name: asc-public-metadata
+          path: ${{ runner.temp }}/festicore-asc-metadata-${{ github.run_id }}-${{ github.run_attempt }}/public/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove private snapshot files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/festicore-asc-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

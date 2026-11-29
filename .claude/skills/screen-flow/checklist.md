@@ -15,7 +15,7 @@
 - [ ] 화면 전체를 덮는 목적지만 `presentCover`를 쓰고, 뒤로 가기는 `goBack()`(destination 투영 흐름은 `destination.dismiss`)이다
 - [ ] 기능 밖으로 나가는 이동은 Coordinator `delegate`로 부모가 정한다
 - [ ] 계정이 바뀌면 닫아야 하는 화면은 `clearAccountData()`에서 경로를 정리한다
-- [ ] 전환 방향이 `DesignExports/Latest-20261112/transitions.md`의 화면별 기준과 맞는다
+- [ ] 전환 방향을 [화면 전환 결정](../../docs/navigation.md#figma-전환과-다르게-적용한-결정)과 최신 탐색 규칙에 맞추고, 나머지 연결을 Figma 시안과 대조했다
 
 ## 테스트 · 실행
 

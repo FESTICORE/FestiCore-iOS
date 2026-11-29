@@ -97,6 +97,7 @@ public struct FestivalCrewFeature {
     case backTapped
     case menuTapped
     case gatherTapped
+    case inviteLinkTapped
     case stateTapped(FestivalCrewState)
     case gatherResponseTapped(FestivalCrewGatherResponse)
     case retryTapped
@@ -253,6 +254,12 @@ private extension FestivalCrewFeature {
       ))
       guard state.crew == nil else { return .none }
       return .send(.async(.load))
+    case .inviteLinkTapped:
+      analyticsUseCase.track(.uiAction(
+        action: .crewInviteLink,
+        screen: .crew
+      ))
+      return .none
     case .retryTapped:
       state.load = .loading
       return .send(.async(.load))

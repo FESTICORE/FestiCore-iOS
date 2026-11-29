@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestivalDomainInterface
 import Testing
 @testable import Festival
@@ -120,6 +121,7 @@ struct FestivalCatalogPaginationTests {
     let store = TestStore(initialState: FestivalFeature.State()) { FestivalFeature() } withDependencies: {
       $0.useServiceBackedFestivalUseCases()
       $0.festivalCatalogUseCase = MockFestivalCatalogUseCase(refreshFestivals: { [first, booked] })
+      $0.analyticsUseCase.track = { _ in }
     }
 
     await store.send(.view(.listFilterChanged(.booked))) {

@@ -30,6 +30,7 @@ public enum AnalyticsButton: String, Sendable, CaseIterable {
   case timetableDaySelect = "timetable_day_select"
   case crewCreate = "crew_create"
   case crewJoin = "crew_join"
+  case crewInviteLink = "crew_invite_link"
   case crewStateShare = "crew_state_share"
   case crewGather = "crew_gather"
   case notificationOpen = "notification_open"

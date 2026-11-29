@@ -10,8 +10,6 @@ import Foundation
 import ComposableArchitecture
 import FestiCoreLogger
 import FestiCoreStorageInterface
-import FirebaseAnalytics
-import FirebaseCore
 import Mixpanel
 import SentrySwift
 
@@ -24,6 +22,20 @@ public enum FestiCoreAnalyticsConfiguration {
       environment: Bundle.main.infoDictionary?["FestiCoreEnvironment"] as? String,
       isTesting: ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     )
+  }
+
+  static var isFirebaseCollectionEnabled: Bool {
+    return firebaseCollectionAllowed(
+      collectionAllowed: isCollectionEnabled,
+      environment: Bundle.main.infoDictionary?["FestiCoreEnvironment"] as? String
+    )
+  }
+
+  static func firebaseCollectionAllowed(
+    collectionAllowed: Bool,
+    environment: String?
+  ) -> Bool {
+    return collectionAllowed && environment == "production"
   }
 
   static func collectionAllowed(
@@ -42,19 +54,10 @@ public enum FestiCoreAnalyticsConfiguration {
 
   static func applyCollectionPreference() {
     let enabled = isCollectionEnabled
-    if FirebaseApp.app() != nil {
-      Analytics.setConsent([
-        .analyticsStorage: enabled ? .granted : .denied,
-        .adStorage: .denied,
-        .adUserData: .denied,
-        .adPersonalization: .denied
-      ])
-      Analytics.setAnalyticsCollectionEnabled(enabled)
-      if !enabled {
-        Analytics.setUserID(nil)
-        Analytics.resetAnalyticsData()
-      }
-    }
+    FirebaseAnalyticsClient.live.applyCollectionPreference(firebaseCollectionAllowed(
+      collectionAllowed: enabled,
+      environment: Bundle.main.infoDictionary?["FestiCoreEnvironment"] as? String
+    ))
     if enabled {
       if Mixpanel.safeMainInstance() == nil {
         MixpanelConfiguration.configure(infoDictionary: Bundle.main.infoDictionary ?? [:])

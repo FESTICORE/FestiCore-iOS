@@ -11,29 +11,48 @@ import Testing
 @testable import FestiCoreAnalytics
 
 struct AnalyticsUseCaseTests {
-  @Test func consentGatesFirebaseEventsAndIdentityButResetAlwaysRuns() {
-    let enabled = LockIsolated(true)
+  @Test func firebaseEventsRequireConsentProductionAndInitialization() {
+    let collectionEnabled = LockIsolated(true)
+    let firebaseCollectionEnabled = LockIsolated(false)
+    let configured = LockIsolated(false)
     let calls = LockIsolated<[String]>([])
-    let firebase = AnalyticsUseCase(
+    let firebase = FirebaseAnalyticsClient(
+      configure: { _ in false },
+      isConfigured: { configured.value },
+      setCollectionEnabled: { _ in },
+      setAnalyticsConsent: { _ in },
+      clearIdentity: { calls.withValue { $0.append("clear") } },
+      resetAnalyticsData: { calls.withValue { $0.append("reset") } },
       registerBaseProperties: { calls.withValue { $0.append("base") } },
-      identify: { id, method in calls.withValue { $0.append("identify:\(id):\(method ?? "")") } },
-      track: { event in calls.withValue { $0.append(AnalyticsUseCase.eventName(event)) } },
-      reset: { calls.withValue { $0.append("reset") } }
+      track: { event in calls.withValue { $0.append(AnalyticsUseCase.eventName(event)) } }
     )
     let live = AnalyticsUseCase.makeLiveValue(
       firebase: firebase,
-      collectionEnabled: { enabled.value }
+      collectionEnabled: { collectionEnabled.value },
+      firebaseCollectionEnabled: { firebaseCollectionEnabled.value }
     )
+    configured.setValue(true)
+    live.registerBaseProperties()
+    live.track(.signUp(method: .google))
+    firebaseCollectionEnabled.setValue(true)
+    configured.setValue(false)
+    live.registerBaseProperties()
+    live.track(.signUp(method: .google))
+    live.reset()
+    #expect(calls.value.isEmpty)
+
+    configured.setValue(true)
     live.registerBaseProperties()
     live.identify(
-      "test-user",
-      "apple"
+      "test-user@example.invalid",
+      "free text"
     )
     live.track(.screenView(
       screen: .profile,
       referrer: nil
     ))
-    enabled.setValue(false)
+    collectionEnabled.setValue(false)
+    firebaseCollectionEnabled.setValue(false)
     live.registerBaseProperties()
     live.identify(
       "blocked-user",
@@ -41,7 +60,7 @@ struct AnalyticsUseCaseTests {
     )
     live.track(.signUp(method: .google))
     live.reset()
-    #expect(calls.value == ["base", "identify:test-user:apple", "screen_view", "reset"])
+    #expect(calls.value == ["base", "screen_view", "clear", "reset"])
   }
 
   @Test func firebaseScreenEventUsesGA4ScreenParameters() {
@@ -49,13 +68,75 @@ struct AnalyticsUseCaseTests {
       screen: .profile,
       referrer: nil
     )
-    let parameters = AnalyticsUseCase.firebaseProperties(
-      for: event,
-      fallback: AnalyticsUseCase.eventProperties(event)
-    )
+    let parameters = AnalyticsUseCase.firebaseProperties(for: event)
     #expect(parameters["screen_name"] as? String == "profile")
     #expect(parameters["screen_class"] as? String == "profile")
     #expect(parameters["screen"] == nil)
+    #expect(parameters["referrer_screen"] == nil)
+  }
+
+  @Test func firebaseMapsOnlyTheAllowedScalarsForEveryEvent() {
+    let cases: [(event: AnalyticsEvent, name: String, expected: [String: AnyHashable])] = [
+      (.signUp(method: .apple), "sign_up", ["method": "apple"]),
+      (
+        .screenView(
+          screen: .liveBoard,
+          referrer: .festivalList
+        ),
+        "screen_view",
+        ["screen_name": "live_board", "screen_class": "live_board", "referrer_screen": "festival_list"]
+      ),
+      (
+        .uiAction(
+          action: .profileLogout,
+          screen: .profile
+        ),
+        "ui_action",
+        ["action": "profile_logout", "screen": "profile"]
+      ),
+      (
+        .flagFollow(.init(
+          flagID: "private-flag",
+          isFollowing: true
+        )),
+        "flag_follow",
+        ["is_following": 1]
+      ),
+      (
+        .flagFollow(.init(
+          flagID: "private-flag",
+          isFollowing: false
+        )),
+        "flag_follow",
+        ["is_following": 0]
+      ),
+      (
+        .timetableAction(.init(
+          action: .setOpen,
+          festivalID: "private-festival",
+          setID: "private-set"
+        )),
+        "timetable_action",
+        ["action": "set_open"]
+      ),
+      (
+        .packSync(.init(
+          festivalID: "private-festival",
+          result: .updated
+        )),
+        "pack_sync",
+        ["result": "updated"]
+      ),
+      (.festivalJourney(.init(action: .searchSubmitted)), "festival_journey", ["action": "search_submitted"]),
+      (.crewAction(.init(action: .joined)), "crew_action", ["action": "joined", "result": "success"]),
+      (.liveActivityAction(.init(action: .started)), "live_activity_action", ["action": "started", "result": "success"])
+    ]
+    for testCase in cases {
+      #expect(AnalyticsUseCase.eventName(testCase.event) == testCase.name)
+      let parameters = AnalyticsUseCase.firebaseProperties(for: testCase.event)
+      #expect(parameters.values.allSatisfy { $0 is String || $0 is Int })
+      #expect(parameters.compactMapValues { $0 as? AnyHashable } == testCase.expected)
+    }
   }
 
   @Test func eventNamesAreSnakeCase() {

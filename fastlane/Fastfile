@@ -1,8 +1,14 @@
 default_platform(:ios)
 require "shellwords"
+require "digest"
+require "json"
+require "open3"
+require "tmpdir"
+require "uri"
 
 APP_NAME = "FestiCore"
 BUNDLE_ID = "io.festiCore.co"
+APP_STORE_ID = "6825643987"
 LIVE_ACTIVITY_BUNDLE_ID = "#{BUNDLE_ID}.LiveActivity"
 APP_GROUP_ID = "group.#{BUNDLE_ID}"
 LIVE_ACTIVITY_TARGET = "FestiCoreLiveActivityExtension"
@@ -225,11 +231,13 @@ def find_beta_group(app, name, internal:)
 end
 
 # 테스터에게 보이는 "테스트할 사항"을 한국어로 넣는다.
-def update_test_notes(build, notes)
+def update_test_notes(build, notes, exact: false)
   # pilot과 같은 규칙(이모지·'<' 제거, 4000바이트)으로 정리해야 Apple이 거부하지 않는다.
   # 이 레인은 upload_to_testflight를 부르지 않아 pilot이 로드되지 않으므로 직접 불러온다.
   require "pilot"
-  notes = Pilot::BuildManager.sanitize_changelog(notes.dup)
+  sanitized = Pilot::BuildManager.sanitize_changelog(notes.dup)
+  UI.user_error!("릴리스 노트가 TestFlight 요구사항과 다릅니다.") if exact && sanitized != notes
+  notes = sanitized
   localization = build.get_beta_build_localizations.find { |candidate| candidate.locale == "ko" }
   if localization
     Spaceship::ConnectAPI.patch_beta_build_localizations(localization_id: localization.id, attributes: { whatsNew: notes })
@@ -238,7 +246,7 @@ def update_test_notes(build, notes)
   end
 end
 
-def signed_ipa(scheme, configuration, version, build_number, api_key)
+def signed_ipa(scheme, configuration, version, build_number, api_key, output_directory: "fastlane/output", private_release: false)
   sentry_dsn = ENV["FESTICORE_SENTRY_DSN"]
   sentry_arg = sentry_dsn.to_s.empty? ? "" : " FESTICORE_SENTRY_DSN=#{Shellwords.escape(sentry_dsn)}"
   mixpanel_token = ENV["FESTICORE_MIXPANEL_TOKEN"]
@@ -287,6 +295,15 @@ def signed_ipa(scheme, configuration, version, build_number, api_key)
     code_sign_identity: "Apple Distribution",
     profile_name: "match AppStore #{NOTIFICATION_SERVICE_BUNDLE_ID}"
   )
+  private_paths = if private_release
+                    {
+                      archive_path: File.join(output_directory, "#{APP_NAME}.xcarchive"),
+                      buildlog_path: File.join(output_directory, "logs"),
+                      suppress_xcode_output: true
+                    }
+                  else
+                    {}
+                  end
   # Xcode 26 + pointfree 매크로의 clean-archive 레이스는 같은 DerivedData로 재시도하면 통과한다.
   build_attempts = 0
   begin
@@ -296,8 +313,9 @@ def signed_ipa(scheme, configuration, version, build_number, api_key)
       scheme: scheme,
       configuration: configuration,
       export_method: "app-store",
-      output_directory: "fastlane/output",
+      output_directory: output_directory,
       output_name: "#{APP_NAME}.ipa",
+      **private_paths,
       clean: false,
       # CI에서는 실행별 DerivedData를 써야 Clean deploy DerivedData 단계가 정리한다. 로컬은 기본 경로.
       derived_data_path: ENV["CI_DERIVED_DATA"],
@@ -318,6 +336,71 @@ def signed_ipa(scheme, configuration, version, build_number, api_key)
     UI.important("archive 실패 (#{build_attempts}/3) — 같은 DerivedData로 재시도")
     retry
   end
+end
+
+def release_read!(*arguments, input: "")
+  output, _, status = Open3.capture3(*arguments, stdin_data: input)
+  UI.user_error!("릴리스 패키지 검증 명령 실패: #{File.basename(arguments.first)}") unless status.success?
+  output
+end
+
+def release_plist!(path, input: "")
+  JSON.parse(release_read!("/usr/bin/plutil", "-convert", "json", "-o", "-", path, input: input))
+end
+
+def verify_release_app!(app, version, build_number)
+  UI.user_error!("릴리스 앱 번들이 없습니다.") unless File.directory?(app)
+  release_read!("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
+  extensions = Dir.glob(File.join(app, "PlugIns", "*.appex"))
+  expected = [BUNDLE_ID, LIVE_ACTIVITY_BUNDLE_ID, NOTIFICATION_SERVICE_BUNDLE_ID]
+  actual = ([app] + extensions).map do |bundle|
+    release_read!("/usr/bin/codesign", "--verify", "--strict", bundle)
+    info = release_plist!(File.join(bundle, "Info.plist"))
+    identifier = info.fetch("CFBundleIdentifier")
+    UI.user_error!("번들 버전/빌드가 일치하지 않습니다.") unless
+      info["CFBundleShortVersionString"] == version && info["CFBundleVersion"].to_s == build_number
+
+    profile = release_read!("/usr/bin/security", "cms", "-D", "-i", File.join(bundle, "embedded.mobileprovision"))
+    entitlement_output = release_read!("/usr/bin/plutil", "-extract", "Entitlements", "xml1", "-o", "-", "-", input: profile)
+    entitlements = release_plist!("-", input: entitlement_output)
+    distribution_id = "#{TEAM_ID}.#{identifier}"
+    unless entitlements["application-identifier"] == distribution_id &&
+           entitlements["get-task-allow"] == false &&
+           [nil, "production"].include?(entitlements["aps-environment"])
+      UI.user_error!("App Store 배포 프로파일이 일치하지 않습니다.")
+    end
+    identifier
+  end
+  UI.user_error!("앱 및 두 확장 번들 ID가 일치하지 않습니다.") unless actual.first == BUNDLE_ID && actual.sort == expected.sort
+
+  info = release_plist!(File.join(app, "Info.plist"))
+  UI.user_error!("운영 환경 또는 수출규정 plist가 일치하지 않습니다.") unless
+    info["FestiCoreEnvironment"] == "production" && info["ITSAppUsesNonExemptEncryption"] == false
+  {
+    "FestiCoreSentryDSN" => "FESTICORE_SENTRY_DSN",
+    "FestiCoreMixpanelToken" => "FESTICORE_MIXPANEL_TOKEN"
+  }.each do |plist_key, environment_key|
+    value = ENV.fetch(environment_key, "")
+    UI.user_error!("운영 분석·오류 수집 설정 누락 또는 불일치: #{plist_key}") if value.empty? || info[plist_key] != value
+  end
+  {
+    "PrivacyInfo.xcprivacy" => "Projects/App/Resources/PrivacyInfo.xcprivacy",
+    "Frameworks/FestiCoreAnalytics.framework/PrivacyInfo.xcprivacy" =>
+      "Projects/Service/FestiCoreAnalytics/Sources/PrivacyInfo.xcprivacy"
+  }.each do |bundle_path, source_path|
+    UI.user_error!("릴리스 개인정보 선언 누락 또는 불일치: #{bundle_path}") unless
+      release_plist!(File.join(app, bundle_path)) == release_plist!(File.join(PROJECT_ROOT, source_path))
+  end
+  UI.success("Prod #{version} (#{build_number}) 앱 및 두 확장 서명, SDK 설정과 자체 개인정보 선언 확인")
+end
+
+def verify_release_package!(ipa, archive, version, build_number, directory)
+  verify_release_app!(File.join(archive, "Products", "Applications", "#{APP_NAME}.app"), version, build_number)
+  Dir.mktmpdir("ipa-", directory) do |expanded|
+    release_read!("/usr/bin/ditto", "-x", "-k", ipa, expanded)
+    verify_release_app!(File.join(expanded, "Payload", "#{APP_NAME}.app"), version, build_number)
+  end
+  File.write(File.join(directory, "ipa.sha256"), Digest::SHA256.file(ipa).hexdigest + "\n")
 end
 
 # App Store Connect 업로드가 서버 5xx로 끊기면 잠시 뒤 같은 ipa를 다시 올린다.
@@ -437,11 +520,21 @@ platform :ios do
     UI.user_error!("version 옵션 또는 FESTICORE_VERSION이 필요합니다.") if version.to_s.empty?
     api_key = connect_api_key
     build_number = next_build_number(api_key, version)
-    ipa = signed_ipa(PROD_SCHEME, "Prod", version, build_number, api_key)
-    upload_stage_build(
-      api_key: api_key,
-      ipa: ipa
-    )
+    if options[:release_candidate]
+      directory = ENV.fetch("RELEASE_DIRECTORY")
+      require_environment!("FESTICORE_SENTRY_DSN", "FESTICORE_MIXPANEL_TOKEN")
+      app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+      UI.user_error!("FESTICORE 앱 ID가 일치하지 않습니다.") unless app&.id == APP_STORE_ID
+      ipa = signed_ipa(
+        PROD_SCHEME, "Prod", version, build_number, api_key, output_directory: directory, private_release: true
+      )
+      archive = Actions.lane_context.fetch(Actions::SharedValues::XCODEBUILD_ARCHIVE)
+      verify_release_package!(ipa, archive, version, build_number, directory)
+      upload_to_testflight(api_key: api_key, ipa: ipa, skip_waiting_for_build_processing: true)
+    else
+      ipa = signed_ipa(PROD_SCHEME, "Prod", version, build_number, api_key)
+      upload_stage_build(api_key: api_key, ipa: ipa)
+    end
     File.open(ENV["GITHUB_OUTPUT"], "a") { |file| file.puts("build_number=#{build_number}") } if ENV["GITHUB_OUTPUT"]
   end
 
@@ -456,7 +549,9 @@ platform :ios do
     group = find_beta_group(app, TESTFLIGHT_GROUP, internal: true)
 
     build = wait_for_internal_testing(app, version, build_number, timeout: 40 * 60)
-    update_test_notes(build, options[:changelog] || "FestiCore QA 빌드 #{build_number}")
+    notes_file = options[:changelog_file]
+    notes = notes_file ? File.read(notes_file, encoding: "UTF-8") : options[:changelog] || "FestiCore QA 빌드 #{build_number}"
+    update_test_notes(build, notes, exact: !notes_file.nil?)
     if group.has_access_to_all_builds
       UI.success("#{TESTFLIGHT_GROUP} 그룹은 모든 빌드를 자동으로 받습니다: #{version} (#{build_number})")
       next
@@ -562,23 +657,83 @@ platform :ios do
 
   desc "지정한 App Store 버전과 빌드를 심사 제출"
   lane :submit_for_review do |options|
-    release_credentials!
-    require_environment!("APP_STORE_CONNECT_TEAM_ID")
-    version = options[:version]
-    UI.user_error!("version 옵션이 필요합니다.") if version.to_s.empty?
-    build_number = options[:build_number]
-    UI.user_error!("build_number 옵션이 필요합니다.") if build_number.to_s.empty?
+    version = options[:version].to_s
+    build_number = options[:build_number].to_s
+    UI.user_error!("버전과 정확한 빌드 번호가 필요합니다.") unless
+      version.match?(/\A(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\z/) && build_number.match?(/\A[1-9]\d*\z/)
+    require_environment!("APP_STORE_CONNECT_API_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_API_KEY_CONTENT")
+    api_key = connect_api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    UI.user_error!("FESTICORE 앱 ID가 일치하지 않습니다.") unless app&.id == APP_STORE_ID
+    platform = Spaceship::ConnectAPI::Platform::IOS
+    editable = app.get_edit_app_store_version(platform: platform)
+    UI.user_error!("지정한 심사 준비 iOS 버전 또는 수동 공개 설정을 확인하세요.") unless
+      editable&.version_string == version && editable.release_type == "MANUAL" &&
+      editable.app_version_state == "PREPARE_FOR_SUBMISSION"
+    UI.user_error!("ASC 콘텐츠 권리 답변을 확인하세요.") if app.content_rights_declaration.to_s.empty?
+    localizations = editable.get_app_store_version_localizations
+    valid_support_urls = !localizations.empty? && localizations.all? do |item|
+      uri = URI.parse(item.support_url.to_s)
+      uri.is_a?(URI::HTTPS) && !uri.host.to_s.empty? && uri.userinfo.nil?
+    rescue URI::InvalidURIError
+      false
+    end
+    UI.user_error!("모든 편집 버전 로케일의 HTTPS 지원 URL을 확인하세요.") unless valid_support_urls
+
+    draft = app.get_ready_review_submission(platform: platform, includes: "items")
+    if app.get_in_progress_review_submission(platform: platform) || (draft && !Array(draft.items).empty?)
+      UI.user_error!("진행 중인 심사 또는 기존 제출 항목을 확인하세요.")
+    end
+
+    builds = Spaceship::ConnectAPI::Build.all(
+      app_id: app.id, version: version, build_number: build_number, platform: platform
+    )
+    build = builds.first
+    UI.user_error!("정확한 빌드의 처리 완료, 수출규정 답변 및 만료 상태를 확인하세요.") unless
+      builds.one? && build.version == build_number && build.app_version == version &&
+      build.processing_state == "VALID" && build.expired == false && build.uses_non_exempt_encryption == false
+
+    versions = app.get_app_store_versions(filter: { platform: platform })
+    initial = options[:initial]
+    if initial == true || initial == "true"
+      UI.user_error!("ASC에서 최초 iOS 버전이 확인되지 않았습니다.") unless versions.map(&:id) == [editable.id]
+    elsif initial == false || initial == "false"
+      published = app.get_live_app_store_version(platform: platform)
+      UI.user_error!("이전 공개 iOS 버전이 확인되지 않았습니다.") unless published && published.id != editable.id
+      UI.user_error!("릴리스 노트를 적용할 한국어 단일 로케일을 확인하세요.") unless localizations.map(&:locale) == ["ko"]
+      notes = File.read(options.fetch(:changelog_file), encoding: "UTF-8")
+      localizations.first.update(attributes: { whatsNew: notes })
+      localized = editable.get_app_store_version_localizations.find { |item| item.locale == "ko" }
+      UI.user_error!("ASC 새소식 재조회가 릴리스 노트와 다릅니다.") unless localized&.whats_new == notes
+    else
+      UI.user_error!("릴리스 노트 기준을 확인하세요.")
+    end
+
     upload_to_app_store(
-      api_key: connect_api_key,
+      api_key: api_key,
+      app_identifier: BUNDLE_ID,
       app_version: version,
       build_number: build_number,
-      team_id: ENV.fetch("APP_STORE_CONNECT_TEAM_ID"),
+      skip_app_version_update: true,
       skip_binary_upload: true,
       skip_metadata: true,
       skip_screenshots: true,
+      precheck_include_in_app_purchases: false,
       submit_for_review: true,
       automatic_release: false
     )
+    confirmed = 6.times.find do
+      current = Spaceship::ConnectAPI::AppStoreVersion.get(app_store_version_id: editable.id)
+      if %w[WAITING_FOR_REVIEW IN_REVIEW].include?(current.app_version_state) &&
+         current.get_build&.id == build.id && current.release_type == "MANUAL"
+        UI.success("App Store #{version} (#{build_number}) 심사 상태: #{current.app_version_state}")
+        true
+      else
+        sleep(10)
+        false
+      end
+    end
+    UI.user_error!("ASC 심사·빌드 상태 재조회 필요: 다시 제출하지 마세요.") unless confirmed
   end
 
   desc "Attendance tdd_ci에 대응하는 PR 시뮬레이터 검증"

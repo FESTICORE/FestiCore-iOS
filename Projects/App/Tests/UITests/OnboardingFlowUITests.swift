@@ -18,7 +18,7 @@ final class OnboardingFlowUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  func testPagingKeepsTopActionsAndMovesIndicator() {
+  func testPagingKeepsTopActionsAndMovesIndicator() throws {
     let app = launchOnboarding()
     let skip = app.buttons["onboarding.skip"]
     let indicator = app.descendants(matching: .any)["onboarding.pageIndicator"]
@@ -30,25 +30,45 @@ final class OnboardingFlowUITests: XCTestCase {
       "1 / 4 페이지"
     )
 
-    // 권한 팝업이 닫힌 직후에도 페이지 영역(그림)에 직접 스와이프한다.
-    let page = app.buttons["onboarding.next"].firstMatch
-    XCTAssertTrue(page.waitForExistence(timeout: 5))
-    // 스플래시에서 온보딩으로 서서히 바뀌는 동안 들어간 스와이프는 무시될 수 있어, 넘어갈 때까지 다시 민다.
-    var movedToSecondPage = false
-    for _ in 0..<3 where !movedToSecondPage {
-      page.swipeLeft()
-      movedToSecondPage = waitForLabel(
+    // 그림 영역을 충분히 가로질러 페이지를 넘긴다.
+    for _ in 0..<3 {
+      guard indicator.label == "1 / 4 페이지" else { break }
+      let page = try visiblePage(in: app)
+      let start = page.coordinate(withNormalizedOffset: CGVector(
+        dx: 0.9,
+        dy: 0.5
+      ))
+      let end = page.coordinate(withNormalizedOffset: CGVector(
+        dx: 0.1,
+        dy: 0.5
+      ))
+      start.press(
+        forDuration: 0.05,
+        thenDragTo: end,
+        withVelocity: .fast,
+        thenHoldForDuration: 0
+      )
+      if waitForLabel(
         indicator,
         "2 / 4 페이지"
-      )
+      ) { break }
     }
-    XCTAssertTrue(movedToSecondPage)
-    // 그림을 눌러도 다음 페이지로 넘어간다.
-    page.tap()
-    XCTAssertTrue(waitForLabel(
+    XCTAssertEqual(
+      indicator.label,
+      "2 / 4 페이지",
+      "그림 영역을 스와이프한 뒤 두 번째 페이지 표시가 나타나야 한다."
+    )
+
+    // 이동 완료 후 새 페이지의 그림을 눌러도 넘어간다.
+    try visiblePage(in: app).tap()
+    let movedToThirdPage = waitForLabel(
       indicator,
       "3 / 4 페이지"
-    ))
+    )
+    XCTAssertTrue(
+      movedToThirdPage,
+      "현재 그림을 누른 뒤 세 번째 페이지 표시가 나타나야 한다. 현재: \(indicator.label)"
+    )
 
     // 넘긴 뒤에도 건너뛰기와 점은 같은 자리에 있다.
     XCTAssertEqual(
@@ -100,6 +120,28 @@ final class OnboardingFlowUITests: XCTestCase {
       app: app,
       deniedNotifications: Self.hasDeniedNotifications
     )
+  }
+
+  private func visiblePage(in app: XCUIApplication) throws -> XCUIElement {
+    let buttons = app.buttons.matching(identifier: "onboarding.next")
+    let visiblePage = NSPredicate { _, _ in
+      buttons.allElementsBoundByIndex.contains { $0.isHittable && app.frame.contains($0.frame) }
+    }
+    let ready = XCTNSPredicateExpectation(
+      predicate: visiblePage,
+      object: nil
+    )
+    XCTAssertEqual(
+      XCTWaiter.wait(
+        for: [ready],
+        timeout: 5
+      ),
+      .completed,
+      "앱 프레임 \(app.frame) 안에서 터치할 수 있는 온보딩 그림 프레임을 찾지 못했다."
+    )
+    return try XCTUnwrap(buttons.allElementsBoundByIndex.first {
+      $0.isHittable && app.frame.contains($0.frame)
+    })
   }
 
   private func waitForLabel(

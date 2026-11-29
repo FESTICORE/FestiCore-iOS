@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreSharedUI
 import FestiCoreUtility
 import Foundation
@@ -8,6 +9,21 @@ import UserNotificationDomainInterface
 
 @MainActor
 struct NotificationInboxFeatureTests {
+  @Test func tracksInboxAppearanceWithoutRouteProperties() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
+    var state = NotificationInboxFeature.State()
+    state.load = .loaded
+    let store = TestStore(initialState: state) { NotificationInboxFeature() } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    }
+
+    await store.send(.view(.onAppear))
+    #expect(analytics.value == [.screenView(
+      screen: .notificationInbox,
+      referrer: nil
+    )])
+  }
+
   @Test("서울 자정 기준으로 오늘과 어제를 나눈다")
   func sectionsUseSeoulCalendar() throws {
     let now = try #require(AppDateFormat.calendar.date(from:

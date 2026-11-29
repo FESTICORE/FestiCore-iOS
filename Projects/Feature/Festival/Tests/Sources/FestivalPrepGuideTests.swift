@@ -108,8 +108,8 @@ struct FestivalPrepGuideTests {
     await store.receive(.delegate(.later))
   }
 
-  @Test("준비 가이드의 깃발 단계는 festival_flag 화면 조회를 보내지 않는다")
-  func flagsStepSkipsScreenView() async {
+  @Test("준비 가이드의 깃발 단계는 prep_guide 화면 조회를 한 번 보낸다")
+  func flagsStepTracksPrepGuideScreenView() async {
     let analytics = LockIsolated<[AnalyticsEvent]>([])
     let snapshot = FestivalLiveBoardSnapshot(
       festivalID: "festival",
@@ -128,7 +128,10 @@ struct FestivalPrepGuideTests {
     await store.send(.view(.onAppear))
     await store.receive(\.flag.view.appeared)
     await store.receive(\.flag.inner.loaded)
-    #expect(analytics.value.isEmpty)
+    #expect(analytics.value == [.screenView(
+      screen: .prepGuide,
+      referrer: nil
+    )])
   }
 
   @Test("깃발 팔로우에 로그인이 필요하면 부모에게 로그인을 요청한다")
