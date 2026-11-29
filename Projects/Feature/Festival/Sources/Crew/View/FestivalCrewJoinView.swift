@@ -9,6 +9,7 @@ import SwiftUI
 @ViewAction(for: FestivalCrewJoinFeature.self)
 public struct FestivalCrewJoinView: View {
   @Bindable public var store: StoreOf<FestivalCrewJoinFeature>
+  @Dependency(\.date) private var date
 
   public init(store: StoreOf<FestivalCrewJoinFeature>) {
     self.store = store
@@ -67,7 +68,7 @@ private extension FestivalCrewJoinView {
       if let invite = store.invite {
         invitation(
           invite,
-          blocker: store.state.blocker(now: .now)
+          blocker: store.state.blocker(now: date.now)
         )
       }
     }
@@ -134,6 +135,15 @@ private extension FestivalCrewJoinView {
       Text(invite.crewName)
         .festiCoreFont(.pointTitle)
         .festiCoreLineBox(.pointTitle)
+        // Point/Title의 intrinsic 초과 높이만 보정하며 긴 이름의 줄바꿈은 유지한다.
+        .padding(
+          .vertical,
+          -max(
+            0,
+            FestiCoreTextStyle.pointTitle.resolvedFont.lineHeight
+              - FestiCoreTextStyle.pointTitle.size * FestiCoreTextStyle.pointTitle.lineHeight
+          ) / 2
+        )
         .foregroundStyle(isBlocked
           ? FestiCoreSemanticColor.labelAssistive.color
           : FestiCoreSemanticColor.labelNormal.color)
@@ -273,7 +283,7 @@ private extension FestivalCrewJoinView {
       detailRow(
         "페스티벌",
         value: invite.festivalName ?? "",
-        showsDivider: true
+        showsDivider: false
       )
       detailRow(
         "인원",
@@ -283,7 +293,7 @@ private extension FestivalCrewJoinView {
       detailRow(
         "초대 만료",
         value: isExpired ? "\(expiry) · 만료" : expiry,
-        showsDivider: false
+        showsDivider: true
       )
     }
     .padding(
@@ -311,8 +321,8 @@ private extension FestivalCrewJoinView {
         .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
         .lineLimit(1)
     }
-    .frame(height: showsDivider ? Metric.rowHeight : Metric.lastRowHeight)
-    .overlay(alignment: .bottom) {
+    .frame(height: showsDivider ? Metric.rowHeight : Metric.firstRowHeight)
+    .overlay(alignment: .top) {
       if showsDivider {
         Rectangle()
           .fill(FestiCoreSemanticColor.lineNormal.color)
@@ -354,7 +364,7 @@ private extension FestivalCrewJoinView {
   /// 참여할 수 없는 초대(S08 B·C)는 닫기 하나만 둔다.
   var footer: some View {
     return HStack(spacing: FestiCoreSpacing.paddingP8) {
-      if store.load == .loaded, store.state.blocker(now: .now) != nil {
+      if store.load == .loaded, store.state.blocker(now: date.now) != nil {
         FCButton("닫기") { send(.cancelTapped) }
           .isFullWidth(true)
       } else {
@@ -392,14 +402,14 @@ private extension FestivalCrewJoinView {
     static let badgeSize: CGFloat = 72
     static let iconSize: CGFloat = 24
     static let rowHeight: CGFloat = 55
-    static let lastRowHeight: CGFloat = 54
+    static let firstRowHeight: CGFloat = 54
     static let inlineSpacing: CGFloat = 6
     static let inlineIconTop: CGFloat = 1
     static let cardBorder: CGFloat = 1
     static let noticeIconSize: CGFloat = 16
     static let skeletonHeight: CGFloat = 154
     static let footerTopPadding: CGFloat = 13
-    static let footerBottomPadding: CGFloat = 1
+    static let footerBottomPadding: CGFloat = 8
     static let avatarSize: CGFloat = 52
     static let avatarOverlap: CGFloat = 14
     static let avatarBorder: CGFloat = 3

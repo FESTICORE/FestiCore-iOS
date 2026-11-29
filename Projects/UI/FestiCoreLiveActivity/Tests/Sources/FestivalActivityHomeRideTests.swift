@@ -102,6 +102,110 @@ struct FestivalActivityHomeRideTests {
       calendar: Self.calendar
     ) == nil)
   }
+
+  @Test func rawClocksResolveEachFestivalDayAndAfterMidnight() throws {
+    let snapshot = try Self.clockSnapshot()
+    for day in [21, 22] {
+      let now = try Self.date("2026-11-\(day)T22:58:00+09:00")
+      #expect(snapshot.resolvedShuttleAt(now: now) == (try Self.date("2026-11-\(day)T23:40:00+09:00")))
+      #expect(snapshot.resolvedTrainAt(now: now) == (try Self.date("2026-11-\(day + 1)T00:20:00+09:00")))
+    }
+    let midnight = try Self.date("2026-11-23T00:05:00+09:00")
+    let ride = try #require(FestivalActivityWidgetContent.homeRide(
+      snapshot: snapshot,
+      festivalID: "festival",
+      now: midnight,
+      calendar: Self.calendar
+    ))
+    #expect(ride.label == "막차")
+    #expect(ride.detail == "00:20 킨텍스역")
+    #expect(snapshot.resolvedShuttleAt(now: midnight) == (try Self.date("2026-11-22T23:40:00+09:00")))
+    #expect(snapshot.resolvedTrainAt(now: try Self.date("2026-11-23T20:00:00+09:00")) == nil)
+  }
+
+  @Test func earlyClockRollsOnlyAtEveningAndTimelineIncludesRollover() throws {
+    let snapshot = try Self.clockSnapshot(train: "01:00")
+    let afternoon = try Self.date("2026-11-21T16:30:00+09:00")
+    #expect(snapshot.resolvedTrainAt(now: afternoon) == (try Self.date("2026-11-21T01:00:00+09:00")))
+    #expect(snapshot.resolvedTrainAt(now: try Self.date("2026-11-21T18:30:00+09:00")) == (try Self.date("2026-11-22T01:00:00+09:00")))
+    let trainOnly = try Self.clockSnapshot(
+      shuttle: nil,
+      train: "01:00"
+    )
+    #expect(FestivalActivityWidgetContent.homeRide(
+      snapshot: trainOnly,
+      festivalID: "festival",
+      now: afternoon,
+      calendar: Self.calendar
+    ) == nil)
+    #expect(trainOnly.departureTimelineDates(
+      from: try Self.date("2026-11-21T17:30:00+09:00"),
+      through: try Self.date("2026-11-21T18:30:00+09:00")
+    ) == [try Self.date("2026-11-21T18:00:00+09:00")])
+  }
+
+  @Test func timelineResolvesDeparturesOnBothSidesOfServiceCutoff() throws {
+    let snapshot = try Self.clockSnapshot(
+      shuttle: "06:10",
+      train: "06:10"
+    )
+    let now = try Self.date("2026-11-22T05:30:00+09:00")
+    #expect(snapshot.resolvedShuttleAt(now: now) == (try Self.date("2026-11-21T06:10:00+09:00")))
+    #expect(snapshot.departureTimelineDates(
+      from: now,
+      through: try Self.date("2026-11-22T06:30:00+09:00")
+    ) == [
+      try Self.date("2026-11-22T06:00:00+09:00"),
+      try Self.date("2026-11-22T06:10:00+09:00"),
+    ])
+    #expect(snapshot.departureTimelineDates(
+      from: now,
+      through: now
+    ).isEmpty)
+  }
+
+  @Test func clockValidationTrimmingAndISODatePriority() throws {
+    let now = try Self.date("2026-11-21T08:00:00+09:00")
+    for invalid in ["", "25:00", "12:60", "text", "12:20:30", ":12"] {
+      let snapshot = try Self.clockSnapshot(shuttle: invalid)
+      #expect(snapshot.resolvedShuttleAt(now: now) == nil)
+    }
+    let padded = try Self.clockSnapshot(shuttle: " 9:5 ")
+    #expect(padded.resolvedShuttleAt(now: now) == (try Self.date("2026-11-21T09:05:00+09:00")))
+    let iso = try Self.snapshot()
+    #expect(iso.resolvedShuttleAt(now: now) == iso.lastShuttleAt)
+    let outsideFestival = try Self.date("2027-01-01T00:00:00+09:00")
+    #expect(iso.resolvedShuttleAt(now: outsideFestival) == iso.lastShuttleAt)
+  }
+
+  @Test func rawClockRequiresAuthoritativeFestivalDayEvidence() throws {
+    let now = try Self.date("2026-11-21T20:00:00+09:00")
+    let unknown = try Self.clockSnapshot(
+      firstDay: nil,
+      lastDay: nil
+    )
+    #expect(unknown.resolvedShuttleAt(now: now) == nil)
+    let explicitDays = try Self.clockSnapshot(days: [.init(
+      date: try Self.date("2026-11-22T00:00:00+09:00"),
+      opensAt: nil
+    )])
+    #expect(explicitDays.resolvedShuttleAt(now: now) == nil)
+    let latePerformance = FestivalWidgetSnapshot.Performance(
+      id: "last",
+      artist: "가수",
+      stageName: "메인",
+      startsAt: try Self.date("2026-11-22T00:30:00+09:00"),
+      endsAt: try Self.date("2026-11-22T01:30:00+09:00"),
+      isSaved: true
+    )
+    let performanceDays = try Self.clockSnapshot(
+      firstDay: nil,
+      lastDay: nil,
+      performances: [latePerformance]
+    )
+    #expect(performanceDays.resolvedShuttleAt(now: now) != nil)
+    #expect(performanceDays.resolvedShuttleAt(now: try Self.date("2026-11-22T20:00:00+09:00")) == nil)
+  }
 }
 
 private extension FestivalActivityHomeRideTests {
@@ -133,6 +237,32 @@ private extension FestivalActivityHomeRideTests {
       shuttleStopName: shuttleStopName,
       lastTrainAt: try lastTrainAt.map(date),
       trainStationName: trainStationName
+    )
+  }
+}
+
+private extension FestivalActivityHomeRideTests {
+  static func clockSnapshot(
+    shuttle: String? = "23:40",
+    train: String? = "00:20",
+    firstDay: String? = "2026-11-21T00:00:00+09:00",
+    lastDay: String? = "2026-11-22T00:00:00+09:00",
+    days: [FestivalWidgetSnapshot.Day]? = nil,
+    performances: [FestivalWidgetSnapshot.Performance] = []
+  ) throws -> FestivalWidgetSnapshot {
+    return FestivalWidgetSnapshot(
+      festivalID: "festival",
+      festivalName: "축제",
+      firstDay: try firstDay.map(date),
+      lastDay: try lastDay.map(date),
+      updatedAt: try date("2026-11-21T09:00:00+09:00"),
+      hasPack: true,
+      performances: performances,
+      days: days,
+      shuttleStopName: "정문",
+      trainStationName: "킨텍스역",
+      lastShuttleClock: shuttle,
+      lastTrainClock: train
     )
   }
 }

@@ -6,7 +6,7 @@ import XCTest
 @testable import Bearer
 
 /// 깃발 프로필(S10)의 '오늘 계획' 고르기를 고정 상태로 렌더한다(다크 393).
-/// Figma에 이 화면이 따로 없어 내 일정 고르기(S15-1) 구성으로 그린다. 시각 자료 생성용이다.
+/// 별도 Figma 프레임이 없는 보조 화면이다. S10-F는 프로필 수정 화면이므로 이 캡처에 F 번호를 쓰지 않는다.
 extension FestivalS01VisualCaptureTests {
   func testCaptureBearerPlanPick() async throws {
     let sets = [
@@ -40,7 +40,7 @@ extension FestivalS01VisualCaptureTests {
     }
     try await capture(
       BearerPlanPickView(store: store),
-      name: "S10-F-plan-pick",
+      name: "S10-supplement-plan-pick",
       size: CGSize(
         width: 393,
         height: 852

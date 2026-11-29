@@ -245,6 +245,37 @@ struct FestivalFeatureStateTests {
     #expect(state.widgetSnapshotContent?.lastShuttleAt == nil)
   }
 
+  @Test func widgetSnapshotPreservesClockChangesWithoutComparisonChurn() throws {
+    var state = FestivalFeature.State(selectedFestivalID: "festival")
+    state.catalog = [.init(
+      id: "festival",
+      name: "축제",
+      packVersion: 1
+    )]
+    state.homeDetails = .loaded(
+      "festival",
+      FestivalPackDetail.Directions(
+        lastShuttleAt: "23:40",
+        lastTrainAt: "00:20"
+      )
+    )
+    let original = try #require(state.widgetSnapshotContent)
+    #expect(original == state.widgetSnapshotContent)
+    #expect(original.updatedAt == .distantPast)
+    #expect(original.lastShuttleClock == "23:40")
+    #expect(original.lastTrainClock == "00:20")
+    #expect(original.lastShuttleAt == nil)
+    #expect(original.lastTrainAt == nil)
+    state.homeDetails = .loaded(
+      "festival",
+      FestivalPackDetail.Directions(
+        lastShuttleAt: "23:50",
+        lastTrainAt: "00:20"
+      )
+    )
+    #expect(original != state.widgetSnapshotContent)
+  }
+
   @Test func widgetContentUsesRealScheduleAndClearsSavedStateOnLogout() throws {
     var state = FestivalFeature.State(selectedFestivalID: "festival")
     state.catalog = [.init(

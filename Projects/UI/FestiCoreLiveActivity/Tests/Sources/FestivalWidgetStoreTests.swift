@@ -68,6 +68,8 @@ struct FestivalWidgetStoreTests {
       Issue.record("이전 버전 스냅샷을 읽지 못했다")
       return
     }
+    #expect(legacy.lastShuttleClock == nil)
+    #expect(legacy.lastTrainClock == nil)
     #expect(legacy.lastShuttleAt == nil)
     #expect(legacy.shuttleStopName == nil)
     #expect(legacy.lastTrainAt == nil)
@@ -84,12 +86,19 @@ struct FestivalWidgetStoreTests {
       lastShuttleAt: Date(timeIntervalSince1970: 200),
       shuttleStopName: "정문",
       lastTrainAt: Date(timeIntervalSince1970: 300),
-      trainStationName: "킨텍스역"
+      trainStationName: "킨텍스역",
+      lastShuttleClock: "23:40",
+      lastTrainClock: "00:20"
     )
     try JSONEncoder().encode(snapshot).write(to: url)
 
     #expect(FestivalWidgetStore.loadResult(at: url) == .loaded(snapshot))
-    #expect(snapshot.withUpdatedAt(Date(timeIntervalSince1970: 400)).trainStationName == "킨텍스역")
+    let updated = snapshot.withUpdatedAt(Date(timeIntervalSince1970: 400))
+    #expect(updated.trainStationName == "킨텍스역")
+    #expect(updated.lastShuttleClock == "23:40")
+    #expect(updated.lastTrainClock == "00:20")
+    #expect(updated.withUpdatedAt(snapshot.updatedAt) == snapshot)
+    #expect(snapshot.resolvedShuttleAt(now: .distantFuture) == snapshot.lastShuttleAt)
   }
 
   private func makeDirectory() throws -> URL {

@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreDesignKit
 import FestivalDomainInterface
 import Foundation
 import SwiftUI
@@ -6,22 +7,405 @@ import XCTest
 @testable import Festival
 
 /// Figma S07 크루·S08 크루 참여 확인을 고정 상태로 렌더한다. 시안(Coloring · Light, 375×812)과 같은 라이트 모드로 그린다.
-/// 시각 자료 생성용이며 디자인 일치 판정 테스트는 아니다.
+/// S08은 최신 .fig의 393×852와 고정 시각을 사용하고 기하 회귀도 검증한다.
 extension FestivalS01VisualCaptureTests {
+  func testCrewJoinReferenceFixtureMatchesLatestFigma() {
+    let invite = crewInviteFixture
+    XCTAssertEqual(
+      invite.crewName,
+      "락린이들"
+    )
+    XCTAssertEqual(
+      invite.festivalName,
+      "원더리벳 2026"
+    )
+    XCTAssertEqual(
+      invite.memberCount,
+      4
+    )
+    XCTAssertEqual(
+      invite.memberPreview.map(\.nickname),
+      ["민지", "로이", "준"]
+    )
+    XCTAssertEqual(
+      invite.expiresAt,
+      Date(timeIntervalSince1970: 1_795_253_400)
+    )
+    var state = FestivalCrewJoinFeature.State(
+      code: invite.code,
+      hasSession: true
+    )
+    state.invite = invite
+    XCTAssertNil(state.blocker(now: Date(timeIntervalSince1970: 1_795_248_000)))
+  }
+
+  func testCrewJoinReferenceGeometryInBothThemes() async throws {
+    for scheme in [ColorScheme.light, .dark] {
+      let name = "S08-A-reference-\(scheme == .light ? "light" : "dark")"
+      try await captureCrewJoinReference(
+        name: name,
+        now: Date(timeIntervalSince1970: 1_795_248_000),
+        scheme: scheme
+      )
+      let pixels = try crewJoinPixels(name: name)
+      let line = crewJoinRGB(
+        .lineNormal,
+        scheme: scheme
+      )
+      let card = crewJoinRGB(
+        .backgroundElevated,
+        scheme: scheme
+      )
+      // Local .fig 461:22124 / 462:22209: rows54/55/55; compare geometry after 1x resampling.
+      for origin in [309, 364] {
+        let samples = (origin - 4...origin + 4).map { y in
+          let projection = crewJoinProjection(
+            pixels,
+            x: 150,
+            y: y,
+            background: card,
+            foreground: line
+          )
+          let positive = max(
+            0,
+            projection
+          )
+          let weight = min(
+            1,
+            positive
+          )
+          return (
+            y: y,
+            weight: weight
+          )
+        }
+        let weight = samples.reduce(0.0) { $0 + $1.weight }
+        XCTAssertGreaterThanOrEqual(
+          weight,
+          0.6,
+          "Missing divider near \(origin): \(name)"
+        )
+        guard weight > 0 else { continue }
+        let center = samples.reduce(0.0) { $0 + (Double($1.y) + 0.5) * $1.weight } / weight
+        XCTAssertLessThanOrEqual(
+          weight,
+          1.6,
+          "Divider width: \(name)"
+        )
+        XCTAssertEqual(
+          center,
+          Double(origin) + 0.5,
+          accuracy: 0.6,
+          "Divider position: \(name)"
+        )
+        print("S08_DIVIDER \(name) origin=\(origin) weight=\(weight) center=\(center)")
+      }
+      let background = crewJoinRGB(
+        .backgroundNormal,
+        scheme: scheme
+      )
+      let primary = crewJoinRGB(
+        .primaryNormal,
+        scheme: scheme
+      )
+      // x110 is inside the join button's leading padding, clear of its centered title.
+      let buttonRows = (750...817).filter { y in
+        return crewJoinProjection(
+          pixels,
+          x: 110,
+          y: y,
+          background: background,
+          foreground: primary
+        ) > 0.5
+      }
+      XCTAssertEqual(
+        buttonRows.first,
+        758,
+        "Footer top: \(name)"
+      )
+      XCTAssertEqual(
+        buttonRows.last,
+        809,
+        "Footer bottom: \(name)"
+      )
+      XCTAssertEqual(
+        buttonRows.count,
+        52,
+        "Footer height: \(name)"
+      )
+      for y in [760, 804] {
+        assertCrewJoinPixel(
+          pixels,
+          x: 110,
+          y: y,
+          rgb: primary,
+          name: name
+        )
+      }
+      for y in [752, 814] {
+        assertCrewJoinPixel(
+          pixels,
+          x: 110,
+          y: y,
+          rgb: background,
+          name: name
+        )
+      }
+      // x150 has no notice text above y455; stop the edge scan before the text.
+      let noticeFill = crewJoinCompositedRGB(
+        .fillStrong,
+        over: background,
+        scheme: scheme
+      )
+      let noticeRows = (438...452).filter { y in
+        return crewJoinProjection(
+          pixels,
+          x: 150,
+          y: y,
+          background: background,
+          foreground: noticeFill
+        ) > 0.5
+      }
+      XCTAssertEqual(
+        noticeRows.first,
+        443,
+        "Notice top: \(name)"
+      )
+      print("S08_EDGES \(name) button=\(buttonRows) notice=\(noticeRows)")
+    }
+  }
+
+  // Green regression, not red evidence: the current wall clock is already after expiry.
+  func testCrewJoinExpiredReferenceUsesInjectedClock() async throws {
+    let now = Date(timeIntervalSince1970: 1_795_255_200)
+    var state = FestivalCrewJoinFeature.State(
+      code: "K7P2QX",
+      hasSession: true
+    )
+    state.invite = crewInviteFixture
+    XCTAssertEqual(
+      state.blocker(now: now),
+      .expired
+    )
+    let name = "S08-B-expired-reference-light"
+    try await captureCrewJoinReference(
+      name: name,
+      now: now,
+      scheme: .light
+    )
+    let pixels = try crewJoinPixels(name: name)
+    // Expired footer is one full-width close button; normal has a ghost cancel here.
+    assertCrewJoinPixel(
+      pixels,
+      x: 30,
+      y: 784,
+      rgb: crewJoinRGB(
+        .primaryNormal,
+        scheme: .light
+      ),
+      name: name
+    )
+  }
+
+  func testCaptureCrewJoinLongNames() async throws {
+    let fixture = crewInviteFixture
+    for (
+      kind,
+      name
+    ) in [("korean", String(
+      repeating: "뻠",
+      count: 12
+    )), ("latin", String(
+      repeating: "W",
+      count: 12
+    ))] {
+      XCTAssertEqual(
+        name.count,
+        FestivalCrew.maxNameLength
+      )
+      let invite = FestivalCrewInvite(
+        code: fixture.code,
+        crewName: name,
+        festivalID: fixture.festivalID,
+        festivalName: fixture.festivalName,
+        inviterNickname: fixture.inviterNickname,
+        memberCount: fixture.memberCount,
+        expiresAt: fixture.expiresAt,
+        memberPreview: fixture.memberPreview
+      )
+      for width: CGFloat in [393, 375] {
+        for scheme in [ColorScheme.light, .dark] {
+          try await captureCrewJoinReference(
+            name: "S08-A-long-\(kind)-\(Int(width))-\(scheme == .light ? "light" : "dark")",
+            now: Date(timeIntervalSince1970: 1_795_248_000),
+            scheme: scheme,
+            invite: invite,
+            width: width
+          )
+        }
+      }
+    }
+  }
+
+  private func captureCrewJoinReference(
+    name: String,
+    now: Date,
+    scheme: ColorScheme,
+    invite: FestivalCrewInvite? = nil,
+    width: CGFloat = 393
+  ) async throws {
+    try await withDependencies {
+      $0.date = .constant(now)
+    } operation: {
+      var state = FestivalCrewJoinFeature.State(
+        code: "K7P2QX",
+        hasSession: true
+      )
+      state.invite = invite ?? crewInviteFixture
+      state.load = .loaded
+      let view = FestivalCrewJoinView(store: Store(initialState: state) {
+        EmptyReducer<FestivalCrewJoinFeature.State, FestivalCrewJoinFeature.Action>()
+      })
+      try await capture(
+        view,
+        name: name,
+        size: CGSize(
+          width: width,
+          height: 852
+        ),
+        topInset: 59,
+        colorScheme: scheme
+      )
+    }
+  }
+
+  private func crewJoinPixels(name: String) throws -> [UInt8] {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("FestiCore-S01-Visual/\(name).png")
+    let image = try XCTUnwrap(UIImage(contentsOfFile: url.path)?.cgImage)
+    XCTAssertEqual(
+      image.width,
+      393
+    )
+    XCTAssertEqual(
+      image.height,
+      852
+    )
+    var pixels = [UInt8](
+      repeating: 0,
+      count: image.width * image.height * 4
+    )
+    try pixels.withUnsafeMutableBytes { buffer in
+      let context = try XCTUnwrap(CGContext(
+        data: buffer.baseAddress,
+        width: image.width,
+        height: image.height,
+        bitsPerComponent: 8,
+        bytesPerRow: image.width * 4,
+        space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big
+        .rawValue
+      ))
+      context.draw(
+        image,
+        in: CGRect(
+          x: 0,
+          y: 0,
+          width: image.width,
+          height: image.height
+        )
+      )
+    }
+    return pixels
+  }
+
+  private func crewJoinRGB(
+    _ color: FestiCoreSemanticColor,
+    scheme: ColorScheme
+  ) -> [Int] {
+    let resolved = color.uiColor
+      .resolvedColor(with: UITraitCollection(userInterfaceStyle: scheme == .light ? .light : .dark))
+    var red: CGFloat = 0
+    var green: CGFloat = 0
+    var blue: CGFloat = 0
+    var alpha: CGFloat = 0
+    resolved.getRed(
+      &red,
+      green: &green,
+      blue: &blue,
+      alpha: &alpha
+    )
+    return [red, green, blue].map { Int(($0 * 255).rounded()) }
+  }
+
+  private func crewJoinProjection(
+    _ pixels: [UInt8],
+    x: Int,
+    y: Int,
+    background: [Int],
+    foreground: [Int]
+  ) -> Double {
+    let vector = (0..<3).map { Double(foreground[$0] - background[$0]) }
+    let denominator = vector.reduce(0.0) { $0 + $1 * $1 }
+    guard denominator > 0 else { return 0 }
+    return (0..<3).reduce(0.0) {
+      $0 + (Double(pixels[(y * 393 + x) * 4 + $1]) - Double(background[$1])) * vector[$1]
+    } / denominator
+  }
+
+  private func crewJoinCompositedRGB(
+    _ color: FestiCoreSemanticColor,
+    over background: [Int],
+    scheme: ColorScheme
+  ) -> [Int] {
+    let resolved = color.uiColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: scheme == .light ? .light : .dark))
+    var red: CGFloat = 0
+    var green: CGFloat = 0
+    var blue: CGFloat = 0
+    var alpha: CGFloat = 0
+    resolved.getRed(
+      &red,
+      green: &green,
+      blue: &blue,
+      alpha: &alpha
+    )
+    return [red, green, blue].enumerated().map { index, channel in
+      Int((channel * 255 * alpha + CGFloat(background[index]) * (1 - alpha)).rounded())
+    }
+  }
+
+  private func assertCrewJoinPixel(
+    _ pixels: [UInt8],
+    x: Int,
+    y: Int,
+    rgb: [Int],
+    name: String
+  ) {
+    let actual = (0..<3).map { Int(pixels[(y * 393 + x) * 4 + $0]) }
+    print("S08_PIXEL \(name) \(x),\(y) actual=\(actual) expected=\(rgb)")
+    for channel in 0..<3 {
+      XCTAssertEqual(
+        Double(actual[channel]),
+        Double(rgb[channel]),
+        accuracy: 2,
+        "\(name) pixel \(x),\(y)"
+      )
+    }
+  }
+
   func testCaptureCrewStates() async throws {
     for scenario in CrewScenario.allCases {
       let view: AnyView
       switch scenario {
       case .join:
-        var state = FestivalCrewJoinFeature.State(
-          code: "K7P2QX",
-          hasSession: true
-        )
-        state.invite = crewInviteFixture
-        state.load = .loaded
-        view = AnyView(FestivalCrewJoinView(store: Store(initialState: state) {
-          EmptyReducer<FestivalCrewJoinFeature.State, FestivalCrewJoinFeature.Action>()
-        }))
+        for scheme in [ColorScheme.light, .dark] {
+          try await captureCrewJoinReference(
+            name: scheme == .light ? scenario.rawValue : "\(scenario.rawValue)-dark",
+            now: Date(timeIntervalSince1970: 1_795_248_000),
+            scheme: scheme
+          )
+        }
+        continue
       case .createName:
         // 크루 만들기는 Figma 시안이 없어 S07·S08과 같은 구성(상단 뒤로·아래 고정 버튼)으로 그린다(확인용).
         var state = FestivalCrewCreateFeature.State(festivalID: "festival")
@@ -86,13 +470,13 @@ extension FestivalS01VisualCaptureTests {
   var crewInviteFixture: FestivalCrewInvite {
     return FestivalCrewInvite(
       code: "K7P2QX",
-      crewName: "펜타 크루",
-      festivalID: "fst_penta",
-      festivalName: "펜타포트 락 페스티벌 2026",
+      crewName: "락린이들",
+      festivalID: "fst_wonder",
+      festivalName: "원더리벳 2026",
       inviterNickname: "민지",
       memberCount: 4,
-      // 시안의 8/8(토) 23:59 KST
-      expiresAt: Date(timeIntervalSince1970: 1_786_201_140),
+      // 최신 .fig: 11/21(토) 18:30 KST. API는 먼저 들어온 3명만 공개한다.
+      expiresAt: Date(timeIntervalSince1970: 1_795_253_400),
       memberPreview: [
         .init(
           nickname: "민지",
@@ -115,7 +499,10 @@ extension FestivalS01VisualCaptureTests {
     // 마지막 날 종료 8/8 03:00 KST의 24시간 뒤가 시안의 "8/9(일) 03:00까지"다.
     let festival = try JSONDecoder().decode(
       FestivalPackDocument.self,
-      from: Data(#"{"id":"fst_penta","name":"펜타포트 락 페스티벌 2026","days":[{"date":"2026-08-07","endsAt":"2026-08-07T18:00:00.000Z"}],"zones":[{"id":"zone_slam","name":"슬램 존"},{"id":"zone_fnb","name":"F&B"},{"id":"zone_toilet","name":"화장실 앞"},{"id":"zone_gate","name":"입구"}]}"#.utf8)
+      from: Data(
+        #"{"id":"fst_penta","name":"펜타포트 락 페스티벌 2026","days":[{"date":"2026-08-07","endsAt":"2026-08-07T18:00:00.000Z"}],"zones":[{"id":"zone_slam","name":"슬램 존"},{"id":"zone_fnb","name":"F&B"},{"id":"zone_toilet","name":"화장실 앞"},{"id":"zone_gate","name":"입구"}]}"#
+      .utf8
+      )
     )
     let members = [
       FestivalLiveBoardSnapshot.Crew.Member(

@@ -70,8 +70,14 @@ struct FestivalLiveBoardScreenModel {
             walkMinutes: homeWalkMinutes,
             now: now
           ) else { return nil }
-    let shuttleAt = validTime(directions.lastShuttleAt)
-    let trainAt = validTime(directions.lastTrainAt)
+    let shuttleAt = FestivalHomeDeparture.departureDate(
+      directions.lastShuttleAt,
+      now: now
+    )
+    let trainAt = FestivalHomeDeparture.departureDate(
+      directions.lastTrainAt,
+      now: now
+    )
     let shuttleStation = directions.shuttleStopName.map { " · \($0)" } ?? ""
     let trainStation = directions.transit?.stationName.map { " · \($0)" } ?? ""
     let shuttleWalk = walkText(homeWalkMinutes.shuttleStop)
@@ -110,8 +116,7 @@ struct FestivalLiveBoardScreenModel {
     )
   }
 
-  private func timeText(_ value: String) -> String {
-    guard let date = FestivalLiveBoardSchedule.parse(value) else { return value }
+  private func timeText(_ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.dateFormat = "HH:mm"
     formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
@@ -120,15 +125,5 @@ struct FestivalLiveBoardScreenModel {
 
   private func walkText(_ minutes: Int?) -> String {
     return minutes.map { " (도보 \($0)분)" } ?? ""
-  }
-
-  private func validTime(_ value: String?) -> String? {
-    guard let value = nonempty(value), FestivalLiveBoardSchedule.parse(value) != nil else { return nil }
-    return value
-  }
-
-  private func nonempty(_ value: String?) -> String? {
-    guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
-    return value
   }
 }

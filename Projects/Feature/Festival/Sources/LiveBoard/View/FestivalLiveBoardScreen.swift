@@ -246,12 +246,12 @@ private extension FestivalLiveBoardScreen {
             width: 16,
             height: 16
           )
-          .foregroundStyle(FestiCoreSemanticColor.primaryOnPrimary.color)
+          .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
           .frame(
             width: 40,
             height: 40
           )
-          .background(FestiCoreSemanticColor.primaryNormal.color)
+          .background(FestiCoreSemanticColor.accentPointLime.color)
           .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r12))
           .accessibilityHidden(true)
         VStack(
@@ -285,6 +285,11 @@ private extension FestivalLiveBoardScreen {
       .padding(FestiCoreSpacing.paddingP16)
       .background(FestiCoreSemanticColor.backgroundElevated.color)
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r20))
+      .shadow(
+        color: FestiCoreSemanticColor.staticBlack.color.opacity(0.12),
+        radius: 12,
+        y: 8
+      )
     }
     .buttonStyle(.plain)
     .accessibilityHint("알림함으로 이동합니다")

@@ -53,6 +53,175 @@ final class FestivalS01VisualCaptureTests: XCTestCase {
     }
   }
 
+  /// 2026-11-25 Light 원본의 프레임 크기. 시각 자료이며 디자인 일치 assertion은 아니다.
+  func testCaptureLiveBoardLightReferenceStates() async throws {
+    for scenario in Scenario.allCases {
+      let state = try fixture(scenario)
+      let store = Store(initialState: state) {
+        EmptyReducer<FestivalFeature.State, FestivalFeature.Action>()
+      } withDependencies: {
+        $0.festivalLiveBoardUseCase = FestivalLiveBoardUseCaseImpl()
+      }
+      let height: CGFloat
+      switch scenario {
+      case .basic, .bearer: height = 1823
+      case .notification, .switcher, .hideGuide: height = 852
+      case .beforeOpening: height = 1660
+      case .loggedOut: height = 1339
+      case .empty: height = 1623
+      case .finalHour: height = 2069
+      case .ended: height = 1426
+      case .offline: height = 1859
+      case .flagsDisabled: height = 1203
+      }
+      try await capture(
+        FestivalLiveBoardRouteView(store: store)
+          .safeAreaInset(edge: .bottom) {
+            // 이 두 overlay의 탭바 차이는 제품 차이가 아닌 캡처 제약으로 보고한다.
+            if scenario != .switcher, scenario != .hideGuide {
+              FCTabBar(selection: .constant(.live))
+            }
+          },
+        name: "\(scenario.rawValue)-light-reference-size",
+        size: CGSize(
+          width: 393,
+          height: height
+        ),
+        colorScheme: .light
+      )
+    }
+  }
+
+  func testNotificationBannerAccentColorsInBothThemes() async throws {
+    for scheme in [ColorScheme.light, .dark] {
+      let state = try fixture(.notification)
+      let store = Store(initialState: state) {
+        EmptyReducer<FestivalFeature.State, FestivalFeature.Action>()
+      } withDependencies: {
+        $0.festivalLiveBoardUseCase = FestivalLiveBoardUseCaseImpl()
+      }
+      let name = "S01-A3-color-regression-\(scheme == .light ? "light" : "dark")"
+      try await capture(
+        FestivalLiveBoardRouteView(store: store),
+        name: name,
+        size: CGSize(
+          width: 393,
+          height: 852
+        ),
+        colorScheme: scheme
+      )
+      let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("FestiCore-S01-Visual/\(name).png")
+      let image = try XCTUnwrap(UIImage(contentsOfFile: url.path)?.cgImage)
+      XCTAssertEqual(
+        image.width,
+        393
+      )
+      XCTAssertEqual(
+        image.height,
+        852
+      )
+      var pixels = [UInt8](
+        repeating: 0,
+        count: image.width * image.height * 4
+      )
+      try pixels.withUnsafeMutableBytes { buffer in
+        let context = try XCTUnwrap(CGContext(
+          data: buffer.baseAddress,
+          width: image.width,
+          height: image.height,
+          bitsPerComponent: 8,
+          bytesPerRow: image.width * 4,
+          space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ))
+        context.draw(
+          image,
+          in: CGRect(
+            x: 0,
+            y: 0,
+            width: image.width,
+            height: image.height
+          )
+        )
+      }
+      var channels = [0, 0, 0]
+      for y in 146..<150 {
+        for x in 38..<42 {
+          for channel in 0..<3 {
+            channels[channel] += Int(pixels[(y * image.width + x) * 4 + channel])
+          }
+        }
+      }
+      channels = channels.map { $0 / 16 }
+      print("S01_BANNER_RGB \(name) \(channels)")
+      let expectedChannels = [198, 255, 52]
+      for channel in 0..<3 {
+        XCTAssertEqual(
+          Double(channels[channel]),
+          Double(expectedChannels[channel]),
+          accuracy: 8,
+          "배너 아이콘 바탕은 Light/Dark 모두 원본 라임색: \(name)"
+        )
+      }
+      let hasInk = (151..<167).contains { y in
+        return (44..<60).contains { x in
+          let offset = (y * image.width + x) * 4
+          return pixels[offset] < 45 && pixels[offset + 1] < 45 && pixels[offset + 2] < 45 && pixels[offset + 3] > 240
+        }
+      }
+      XCTAssertTrue(
+        hasInk,
+        "배너 아이콘은 고정 ink색: \(name)"
+      )
+      if scheme == .light {
+        var shadowTotal = 0
+        var backgroundTotal = 0
+        for y in 0..<8 {
+          for x in 8..<12 {
+            for channel in 0..<3 {
+              shadowTotal += Int(pixels[((180 + y) * image.width + x) * 4 + channel])
+              backgroundTotal += Int(pixels[((100 + y) * image.width + x) * 4 + channel])
+            }
+          }
+        }
+        let darkening = Double(backgroundTotal - shadowTotal) / 96
+        print("S01_BANNER_SHADOW background=\(Double(backgroundTotal) / 96) shadow=\(Double(shadowTotal) / 96) delta=\(darkening)")
+        XCTAssertGreaterThanOrEqual(
+          darkening,
+          2,
+          "Figma A3 배너 왼쪽 바깥에 그림자가 보여야 한다"
+        )
+      }
+    }
+  }
+
+  func testEndedFlagTileKeepsTitleSpace() {
+    let statuses: [FestivalLiveBoardPresentation.FlagStatus?] = [.ended, .active, .resting, nil]
+    for status in statuses {
+      let flag = FestivalLiveBoardPresentation.Flag(
+        id: "width-regression",
+        name: "호락호락",
+        status: status,
+        zone: nil,
+        tags: "떼창",
+        meta: "",
+        time: nil,
+        thumbnailURL: nil
+      )
+      let host = UIHostingController(rootView: FestivalLiveBoardFlagTile(flag: flag))
+      let size = host.sizeThatFits(in: CGSize(
+        width: 393,
+        height: 400
+      ))
+      XCTAssertEqual(
+        size.width,
+        status == .ended ? 184 : 156,
+        accuracy: 0.5
+      )
+    }
+  }
+
   func testCaptureNotificationStates() async throws {
     for editing in [false, true] {
       var state = NotificationInboxFeature.State()

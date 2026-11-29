@@ -63,6 +63,9 @@ public struct FestivalWidgetSnapshot: Codable, Equatable, Sendable {
   /// 막차 시각과 가까운 역(`킨텍스역`). 이전 버전 스냅샷에는 없다.
   public let lastTrainAt: Date?
   public let trainStationName: String?
+  /// 날짜 없는 한국 시각. 비교용 스냅샷에서는 현재 시각으로 날짜를 붙이지 않는다.
+  public let lastShuttleClock: String?
+  public let lastTrainClock: String?
 
   public init(
     festivalID: String,
@@ -80,7 +83,9 @@ public struct FestivalWidgetSnapshot: Codable, Equatable, Sendable {
     lastShuttleAt: Date? = nil,
     shuttleStopName: String? = nil,
     lastTrainAt: Date? = nil,
-    trainStationName: String? = nil
+    trainStationName: String? = nil,
+    lastShuttleClock: String? = nil,
+    lastTrainClock: String? = nil
   ) {
     self.festivalID = festivalID
     self.festivalName = festivalName
@@ -98,6 +103,8 @@ public struct FestivalWidgetSnapshot: Codable, Equatable, Sendable {
     self.shuttleStopName = shuttleStopName
     self.lastTrainAt = lastTrainAt
     self.trainStationName = trainStationName
+    self.lastShuttleClock = lastShuttleClock
+    self.lastTrainClock = lastTrainClock
   }
 
   public func withUpdatedAt(_ date: Date) -> Self {
@@ -117,7 +124,145 @@ public struct FestivalWidgetSnapshot: Codable, Equatable, Sendable {
       lastShuttleAt: lastShuttleAt,
       shuttleStopName: shuttleStopName,
       lastTrainAt: lastTrainAt,
-      trainStationName: trainStationName
+      trainStationName: trainStationName,
+      lastShuttleClock: lastShuttleClock,
+      lastTrainClock: lastTrainClock
+    )
+  }
+}
+
+public extension FestivalWidgetSnapshot {
+  func resolvedShuttleAt(now: Date) -> Date? {
+    return lastShuttleAt ?? departureDate(
+      lastShuttleClock,
+      now: now
+    )
+  }
+
+  func resolvedTrainAt(now: Date) -> Date? {
+    return lastTrainAt ?? departureDate(
+      lastTrainClock,
+      now: now
+    )
+  }
+
+  /// 출발 시각과 한국 시각의 운행일 전환 경계에서 위젯을 다시 계산한다.
+  func departureTimelineDates(
+    from now: Date,
+    through horizon: Date
+  ) -> [Date] {
+    guard horizon > now else { return [] }
+    var evaluations: Set<Date> = [now, horizon]
+    var boundaries: Set<Date> = []
+    let calendar = Self.departureCalendar
+    if lastShuttleClock != nil || lastTrainClock != nil {
+      var day = calendar.startOfDay(for: now)
+      while day <= horizon {
+        for hour in [6, 18] {
+          if let boundary = calendar.date(
+            bySettingHour: hour,
+            minute: 0,
+            second: 0,
+            of: day
+          ), boundary > now, boundary <= horizon {
+            evaluations.insert(boundary)
+            boundaries.insert(boundary)
+          }
+        }
+        guard let nextDay = calendar.date(
+          byAdding: .day,
+          value: 1,
+          to: day
+        ), nextDay > day else { break }
+        day = nextDay
+      }
+    }
+    for evaluation in evaluations {
+      for departure in [resolvedShuttleAt(now: evaluation), resolvedTrainAt(now: evaluation)].compactMap({ $0 })
+        where departure > now && departure <= horizon {
+        boundaries.insert(departure)
+      }
+    }
+    return boundaries.sorted()
+  }
+}
+
+private extension FestivalWidgetSnapshot {
+  static var departureCalendar: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .gmt
+    return calendar
+  }
+
+  static func serviceDay(
+    for date: Date,
+    calendar: Calendar
+  ) -> Date {
+    let day = calendar.startOfDay(for: date)
+    guard calendar.component(
+      .hour,
+      from: date
+    ) < 6 else { return day }
+    return calendar.date(
+      byAdding: .day,
+      value: -1,
+      to: day
+    ) ?? day
+  }
+
+  func containsServiceDay(
+    _ day: Date,
+    calendar: Calendar
+  ) -> Bool {
+    if let days, !days.isEmpty {
+      return days.contains { calendar.startOfDay(for: $0.date) == day }
+    }
+    if !performances.isEmpty {
+      return performances.contains { Self.serviceDay(
+        for: $0.startsAt,
+        calendar: calendar
+      ) == day }
+    }
+    guard let firstDay, let lastDay else { return false }
+    return day >= calendar.startOfDay(for: firstDay) && day <= calendar.startOfDay(for: lastDay)
+  }
+
+  func departureDate(
+    _ clock: String?,
+    now: Date
+  ) -> Date? {
+    guard let clock = clock?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+    let parts = clock.split(
+      separator: ":",
+      omittingEmptySubsequences: false
+    )
+    guard parts.count == 2,
+          let hour = Int(parts[0]), (0...23).contains(hour),
+          let minute = Int(parts[1]), (0...59).contains(minute) else { return nil }
+    let calendar = Self.departureCalendar
+    let serviceDay = Self.serviceDay(
+      for: now,
+      calendar: calendar
+    )
+    guard containsServiceDay(
+      serviceDay,
+      calendar: calendar
+    ) else { return nil }
+    let currentHour = calendar.component(
+      .hour,
+      from: now
+    )
+    let dayOffset = hour < 6 && (currentHour < 6 || currentHour >= 18) ? 1 : 0
+    guard let departureDay = calendar.date(
+      byAdding: .day,
+      value: dayOffset,
+      to: serviceDay
+    ) else { return nil }
+    return calendar.date(
+      bySettingHour: hour,
+      minute: minute,
+      second: 0,
+      of: departureDay
     )
   }
 }
