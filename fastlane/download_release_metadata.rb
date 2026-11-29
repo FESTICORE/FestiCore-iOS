@@ -46,7 +46,6 @@ module ReleaseMetadata
   end
 
   def self.export_public(raw, destination, files)
-    raise VerificationError, "ASC primary category missing" if files.fetch("primary_category.txt").to_s.empty?
     files.each do |path, value|
       source = File.join(raw, path)
       raise VerificationError, "ASC metadata file mismatch" unless File.file?(source) && !File.symlink?(source) &&
@@ -63,6 +62,7 @@ module ReleaseMetadata
     {
       release_type: version.release_type,
       selected_build: version.build&.version,
+      primary_category_present: !files.fetch("primary_category.txt").to_s.strip.empty?,
       support_url_present: files.filter_map { |path, value|
         locale = path.delete_suffix("/support_url.txt") if path.end_with?("/support_url.txt")
         [locale, !value.to_s.strip.empty?] if locale
@@ -94,11 +94,9 @@ module ReleaseMetadata
     files
   end
 
-  def self.run(version, directory)
+  def self.editable_app(version)
     raise VerificationError, "Invalid requested version" unless VERSION.match?(version)
     raise VerificationError, "Fastlane version mismatch" unless Gem.loaded_specs.fetch("fastlane").version.to_s == "2.231.1"
-    directory = File.realpath(directory)
-    gemfile = File.realpath("Gemfile")
     key = {
       key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
       issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
@@ -113,6 +111,15 @@ module ReleaseMetadata
     editable = app.get_edit_app_store_version(platform: platform)
     latest = app.get_latest_app_store_version(platform: platform)
     raise VerificationError, "ASC editable version mismatch" unless editable&.version_string == version && latest&.id == editable.id
+
+    [app, editable, key]
+  end
+
+  def self.run(version, directory)
+    directory = File.realpath(directory)
+    gemfile = File.realpath("Gemfile")
+    app, editable, key = editable_app(version)
+    platform = Spaceship::ConnectAPI::Platform::IOS
     live = app.get_live_app_store_version(platform: platform)
     edit_info = app.fetch_edit_app_info
     live_info = app.fetch_live_app_info if live

@@ -671,6 +671,8 @@ platform :ios do
       editable&.version_string == version && editable.release_type == "MANUAL" &&
       editable.app_version_state == "PREPARE_FOR_SUBMISSION"
     UI.user_error!("ASC 콘텐츠 권리 답변을 확인하세요.") if app.content_rights_declaration.to_s.empty?
+    primary_category_id = app.fetch_edit_app_info&.primary_category&.id
+    UI.user_error!("ASC 기본 카테고리를 확인하세요.") if primary_category_id.to_s.strip.empty?
     localizations = editable.get_app_store_version_localizations
     valid_support_urls = !localizations.empty? && localizations.all? do |item|
       uri = URI.parse(item.support_url.to_s)

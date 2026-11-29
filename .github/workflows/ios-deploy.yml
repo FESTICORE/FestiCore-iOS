@@ -8,7 +8,7 @@ on:
       target:
         description: "TestFlight 구성 또는 승인된 release의 App Store 심사 제출"
         type: choice
-        options: [stage, prod, submit_review, download_metadata]
+        options: [stage, prod, submit_review, download_metadata, set_support_url]
         default: stage
       version:
         description: "App Store 메타데이터 조회 또는 심사 제출 버전"
@@ -20,7 +20,7 @@ on:
         description: "업로드 확인 기록의 빌드 번호"
         type: string
       origin_run_id:
-        description: "성공한 release push의 실행 ID"
+        description: "심사 제출용 release push 또는 지원 URL 변경 전 읽기 실행 ID"
         type: string
 
 # 셀프호스티드 러너가 한 대뿐이라 배포는 항상 직렬로 실행한다.
@@ -31,7 +31,9 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event.deleted != true && inputs.target != 'submit_review' && inputs.target != 'download_metadata'
+    if: >-
+      github.event.deleted != true && (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'stage' || inputs.target == 'prod')))
     runs-on: self-hosted
     # 준비 15분 + 빌드·업로드 50분 + 내부 배포 45분 + 외부 배포 15분 + 정리 여유
     timeout-minutes: 135
@@ -247,3 +249,77 @@ jobs:
       - name: Remove private snapshot files
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/festicore-asc-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+
+  # 최초 iOS 한국어 지원 URL의 1회 적용 및 재조회에만 사용한다.
+  set-support-url:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.target == 'set_support_url' &&
+      inputs.expected_sha == github.sha && inputs.version == '1.0.0' && github.run_attempt == 1 &&
+      github.ref == 'refs/heads/feature/release-privacy-manifest'
+    runs-on: self-hosted
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BUNDLE_FROZEN: "true"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify pinned source and prior metadata snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORIGIN_RUN_ID: ${{ inputs.origin_run_id }}
+        run: |
+          set -o pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          [[ "$ORIGIN_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          umask 077
+          directory="$RUNNER_TEMP/festicore-asc-support-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$directory"
+          origin="repos/$GITHUB_REPOSITORY/actions/runs/$ORIGIN_RUN_ID"
+          gh api "$origin" | jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+            .head_sha == $sha and .head_repository.full_name == $repo and .head_branch == $branch and
+            .event == "workflow_dispatch" and .path == ".github/workflows/ios-deploy.yml" and
+            .run_attempt == 1 and .status == "completed" and .conclusion == "success"
+          ' >/dev/null
+          gh api "$origin/jobs" | jq -e '
+            [.jobs[] | select(.name == "download-metadata" and .conclusion == "success")] | length == 1
+          ' >/dev/null
+          gh run download "$ORIGIN_RUN_ID" --name asc-public-metadata --dir "$directory/before"
+          jq -e '
+            .app_id == "6825643987" and .bundle_id == "io.festiCore.co" and .editable_version == "1.0.0" and
+            .editable_state == "PREPARE_FOR_SUBMISSION" and (.edit_readiness.support_url_present | keys == ["ko"])
+          ' "$directory/before/versions.json" >/dev/null
+          before="$directory/before/edit/1.0.0/ko/support_url.txt"
+          test -f "$before"
+          if [[ -n "$(tr -d '[:space:]' < "$before")" ]]; then
+            cmp -s "$before" fastlane/metadata/ko/support_url.txt
+          fi
+          bundle install
+      - name: Verify or set only Korean support URL
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          umask 077
+          directory="$RUNNER_TEMP/festicore-asc-support-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          bundle exec ruby fastlane/set_korean_support_url.rb "$EXPECTED_VERSION" "$directory"
+      - name: Preserve only confirmed support URL
+        uses: actions/upload-artifact@v4
+        with:
+          name: asc-korean-support-url
+          path: ${{ runner.temp }}/festicore-asc-support-${{ github.run_id }}-${{ github.run_attempt }}/receipt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove support receipt staging files
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/festicore-asc-support-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
