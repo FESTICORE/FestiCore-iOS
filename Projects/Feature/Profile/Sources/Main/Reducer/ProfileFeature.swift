@@ -349,6 +349,10 @@ extension ProfileFeature {
       return .none
 
     case .settingsTapped:
+      analyticsUseCase.track(.uiAction(
+        action: .profileSettings,
+        screen: .profile
+      ))
       state.destination = .settings(.init(
         profile: state.profile,
         hasSession: state.hasSession,

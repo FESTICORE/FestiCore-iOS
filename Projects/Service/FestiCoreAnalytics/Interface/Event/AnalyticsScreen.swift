@@ -11,6 +11,8 @@ public enum AnalyticsScreen: String, Sendable, CaseIterable {
   case splash
   case login
   case signUp = "sign_up"
+  /// 하단 탭의 ui_action에서 쓰는 공통 진입면.
+  case mainTab = "main_tab"
   case festivalList = "festival_list"
   case festivalFlag = "festival_flag"
   case flagDetail = "flag_detail"

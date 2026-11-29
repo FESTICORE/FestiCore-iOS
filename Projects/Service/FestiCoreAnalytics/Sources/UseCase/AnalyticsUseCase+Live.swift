@@ -40,7 +40,16 @@ extension AnalyticsUseCase: DependencyKey {
   static func makeLiveValue(
     firebase: FirebaseAnalyticsClient,
     collectionEnabled: @escaping @Sendable () -> Bool,
-    firebaseCollectionEnabled: @escaping @Sendable () -> Bool
+    firebaseCollectionEnabled: @escaping @Sendable () -> Bool,
+    trackMixpanel: @escaping @Sendable (
+      String,
+      Properties
+    ) -> Void = { name, properties in
+      Mixpanel.safeMainInstance()?.track(
+        event: name,
+        properties: properties
+      )
+    }
   ) -> AnalyticsUseCase {
     return AnalyticsUseCase(
     registerBaseProperties: {
@@ -79,7 +88,10 @@ extension AnalyticsUseCase: DependencyKey {
         "Analytics event — name: \(name), property_keys: \(properties.keys.sorted())",
         category: .app
       )
-      Mixpanel.safeMainInstance()?.track(event: name, properties: properties)
+      trackMixpanel(
+        name,
+        properties
+      )
       if firebaseCollectionEnabled(), firebase.isConfigured() {
         firebase.track(event)
       }

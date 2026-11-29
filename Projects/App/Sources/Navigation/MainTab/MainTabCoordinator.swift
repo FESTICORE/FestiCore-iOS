@@ -9,6 +9,7 @@ import AuthDomainInterface
 import ComposableArchitecture
 import FeatureAssembly
 import FestivalDomainInterface
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import Foundation
@@ -18,6 +19,7 @@ import UIKit
 @Reducer
 struct MainTabCoordinator {
   typealias Tab = FCTabBar.Tab
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.festivalBookedStore) private var bookedStore
   @Dependency(\.date.now) var now
   @Dependency(\.openURL) private var openURL
@@ -217,7 +219,18 @@ struct MainTabCoordinator {
   ) -> Effect<Action> {
     switch action {
     case let .tabTapped(tab):
-      return .send(tab == state.selectedTab ? .tabReselected(tab) : .selectTab(tab))
+      guard tab != state.selectedTab else { return .send(.tabReselected(tab)) }
+      let action: AnalyticsButton = switch tab {
+      case .live: .tabLive
+      case .timetable: .tabTimetable
+      case .flag: .tabFlag
+      case .my: .tabMy
+      }
+      analyticsUseCase.track(.uiAction(
+        action: action,
+        screen: .mainTab
+      ))
+      return .send(.selectTab(tab))
 
     case let .selectTab(tab):
       return handleSelectTab(

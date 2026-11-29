@@ -15,8 +15,11 @@ struct ProfileRoutingTests {
       Issue.record("앱 Info.plist에 약관 기준 주소가 없어요")
       return
     }
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: ProfileCoordinator.State()) {
       ProfileCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
     }
 
     await store.send(.router(.routeAction(
@@ -29,6 +32,10 @@ struct ProfileRoutingTests {
     #expect(store.state.profileRoutes.count == 2)
     #expect(store.state.profileRoutes[1].isPush)
     #expect(store.state.profileRoutes[1].screen.is(\.settings))
+    #expect(analytics.value == [.uiAction(
+      action: .profileSettings,
+      screen: .profile
+    )])
 
     await store.send(.router(.routeAction(
       id: 1,

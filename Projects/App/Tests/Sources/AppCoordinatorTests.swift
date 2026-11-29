@@ -1593,10 +1593,12 @@ struct AppCoordinatorTests {
   }
 
   @Test func tappingTabSwitchesAndRemembersPreviousTab() async {
+    let analytics = LockIsolated<[AnalyticsCall]>([])
     let store = TestStore(initialState: MainTabCoordinator.State()) {
       MainTabCoordinator()
     } withDependencies: {
       $0.useAppCoordinatorFestivalUseCases()
+      $0.analyticsUseCase = .recording(analytics)
     }
     await store.send(.tabTapped(.timetable))
     await store.receive(\.selectTab) {
@@ -1608,12 +1610,21 @@ struct AppCoordinatorTests {
     await store.receive(\.timetableCoordinator.timetable)
     await store.send(.tabTapped(.timetable))
     await store.receive(\.tabReselected)
+    #expect(analytics.value == [.track(.uiAction(
+      action: .tabTimetable,
+      screen: .mainTab
+    ))])
   }
 
   @Test func returningToFestivalTabReloadsPackCache() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: MainTabCoordinator.State(selectedTab: .my)) {
       MainTabCoordinator()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in
+        guard case .uiAction = event else { return }
+        analytics.withValue { $0.append(event) }
+      }
       $0.festivalPackUseCase = MockFestivalPackUseCase(cachedPacks: { [] })
       $0.festivalImageUseCase = MockFestivalImageUseCase(
         imageURL: { _ in nil }, startPrefetch: { _ in }, stopPrefetch: {}
@@ -1627,6 +1638,7 @@ struct AppCoordinatorTests {
     }
     await store.receive(\.festival.reloadCachedPacks)
     await store.finish()
+    #expect(analytics.value.isEmpty)
   }
 
   @Test func deletingPackInProfileReloadsFestivalList() async {
@@ -2179,10 +2191,12 @@ struct AppCoordinatorTests {
   }
 
   @Test func flagTabFollowsSelectedFestival() async {
+    let analytics = LockIsolated<[AnalyticsCall]>([])
     var state = MainTabCoordinator.State()
     state.festivalState.routes.push(.liveBoard(.init(selectedFestivalID: "festival-a")))
     let store = TestStore(initialState: state) { MainTabCoordinator() } withDependencies: {
       $0.useAppCoordinatorFestivalUseCases()
+      $0.analyticsUseCase = .recording(analytics)
     }
 
     await store.send(.tabTapped(.flag))
@@ -2191,6 +2205,10 @@ struct AppCoordinatorTests {
       $0.flagState.festivalID = "festival-a"
       $0.flagState.generation = 1
     }
+    #expect(analytics.value == [.track(.uiAction(
+      action: .tabFlag,
+      screen: .mainTab
+    ))])
   }
 
   @Test func flagTabUsesSelectedFestivalPackZoneNames() async throws {
@@ -2201,6 +2219,7 @@ struct AppCoordinatorTests {
     state.festivalState.routes.push(.liveBoard(festival))
     let store = TestStore(initialState: state) { MainTabCoordinator() } withDependencies: {
       $0.useAppCoordinatorFestivalUseCases()
+      $0.analyticsUseCase = .recording()
     }
 
     await store.send(.tabTapped(.flag))

@@ -1106,6 +1106,10 @@ extension FestivalFeature {
       )))
 
     case .notificationTapped:
+      analyticsUseCase.track(.uiAction(
+        action: .notificationOpen,
+        screen: .liveBoard
+      ))
       return .send(.delegate(state.hasSession ? .notificationInboxRequested : .loginRequested))
 
     case .findFlagsTapped:

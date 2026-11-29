@@ -219,7 +219,10 @@ struct ProfileFeatureTests {
 
   @Test("설정 버튼은 현재 계정 상태로 설정 홈을 열고 뒤로 가면 마이로 돌아온다")
   func settingsTapOpensSettingsHome() async {
-    let store = TestStore(initialState: signedInState()) { ProfileFeature() }
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
+    let store = TestStore(initialState: signedInState()) { ProfileFeature() } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    }
 
     await store.send(.view(.settingsTapped)) {
       $0.destination = .settings(.init(hasSession: true))
@@ -227,6 +230,10 @@ struct ProfileFeatureTests {
     await store.send(.destination(.presented(.settings(.delegate(.backRequested))))) {
       $0.destination = nil
     }
+    #expect(analytics.value == [.uiAction(
+      action: .profileSettings,
+      screen: .profile
+    )])
   }
 
   @Test("설정 홈이 열려 있으면 계정 상태 변경을 설정 홈으로 전달한다")

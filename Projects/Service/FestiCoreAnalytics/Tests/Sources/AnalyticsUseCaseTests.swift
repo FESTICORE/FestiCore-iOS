@@ -11,6 +11,68 @@ import Testing
 @testable import FestiCoreAnalytics
 
 struct AnalyticsUseCaseTests {
+  @Test func releaseUIActionsSendOncePerProviderOnlyWithConsent() {
+    let cases: [(action: AnalyticsButton, screen: AnalyticsScreen, actionValue: String, screenValue: String)] = [
+      (.tabLive, .mainTab, "tab_live", "main_tab"),
+      (.tabTimetable, .mainTab, "tab_timetable", "main_tab"),
+      (.tabFlag, .mainTab, "tab_flag", "main_tab"),
+      (.tabMy, .mainTab, "tab_my", "main_tab"),
+      (.notificationOpen, .liveBoard, "notification_open", "live_board"),
+      (.profileSettings, .profile, "profile_settings", "profile"),
+    ]
+    let consent = LockIsolated(false)
+    let firebaseEvents = LockIsolated<[AnalyticsEvent]>([])
+    let mixpanelEvents = LockIsolated<[String]>([])
+    let mixpanelProperties = LockIsolated<[[String: String]]>([])
+    let firebase = FirebaseAnalyticsClient(
+      configure: { _ in true },
+      isConfigured: { true },
+      setCollectionEnabled: { _ in },
+      setAnalyticsConsent: { _ in },
+      clearIdentity: {},
+      resetAnalyticsData: {},
+      registerBaseProperties: {},
+      track: { event in firebaseEvents.withValue { $0.append(event) } }
+    )
+    let live = AnalyticsUseCase.makeLiveValue(
+      firebase: firebase,
+      collectionEnabled: { consent.value },
+      firebaseCollectionEnabled: { consent.value },
+      trackMixpanel: { name, properties in
+        mixpanelEvents.withValue { $0.append(name) }
+        mixpanelProperties.withValue { $0.append(properties.mapValues { ($0 as? String) ?? "<non-string>" }) }
+      }
+    )
+
+    let events = cases.map { item in
+      AnalyticsEvent.uiAction(
+        action: item.action,
+        screen: item.screen
+      )
+    }
+    events.forEach(live.track)
+    #expect(firebaseEvents.value.isEmpty)
+    #expect(mixpanelEvents.value.isEmpty)
+
+    consent.setValue(true)
+    events.forEach(live.track)
+
+    consent.setValue(false)
+    events.forEach(live.track)
+    #expect(firebaseEvents.value == events)
+    #expect(mixpanelEvents.value == events.map { _ in "ui_action" })
+    #expect(mixpanelProperties.value == cases.map { ["action": $0.actionValue, "screen": $0.screenValue] })
+    for index in events.indices {
+      let event = events[index]
+      let item = cases[index]
+      #expect(AnalyticsUseCase.eventName(event) == "ui_action")
+      let properties = AnalyticsUseCase.firebaseProperties(for: event)
+      #expect(properties.count == 2)
+      #expect(properties["action"] as? String == item.actionValue)
+      #expect(properties["screen"] as? String == item.screenValue)
+    }
+  }
+
   @Test func firebaseEventsRequireConsentProductionAndInitialization() {
     let collectionEnabled = LockIsolated(true)
     let firebaseCollectionEnabled = LockIsolated(false)

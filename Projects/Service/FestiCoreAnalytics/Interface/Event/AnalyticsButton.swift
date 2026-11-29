@@ -12,6 +12,11 @@ public enum AnalyticsButton: String, Sendable, CaseIterable {
   case loginGoogle = "login_google"
   case loginApple = "login_apple"
   case loginRetry = "login_retry"
+  // 하단 탭
+  case tabLive = "tab_live"
+  case tabTimetable = "tab_timetable"
+  case tabFlag = "tab_flag"
+  case tabMy = "tab_my"
   // 페스티벌 목록
   case festivalLiveActivity = "festival_live_activity"
   case festivalSearch = "festival_search"
@@ -37,6 +42,7 @@ public enum AnalyticsButton: String, Sendable, CaseIterable {
   case prepGuideNext = "prep_guide_next"
   case prepGuideSkip = "prep_guide_skip"
   // 프로필
+  case profileSettings = "profile_settings"
   case profileLogout = "profile_logout"
   case profileWithdraw = "profile_withdraw"
 }

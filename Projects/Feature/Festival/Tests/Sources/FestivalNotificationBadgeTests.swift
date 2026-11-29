@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import Testing
 import Foundation
 import UserNotificationDomainInterface
@@ -8,11 +9,13 @@ import UserNotificationDomainInterface
 struct FestivalNotificationBadgeTests {
   @Test("종 버튼은 로그인 상태에서만 알림함을 요청하고 로그아웃은 배지를 지운다")
   func notificationEntryAndAccountChange() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     var state = FestivalFeature.State()
     state.hasSession = true
     state.notificationUnreadCount = 3
     let store = TestStore(initialState: state) { FestivalFeature() } withDependencies: {
       $0.useServiceBackedFestivalUseCases()
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
     }
 
     await store.send(.view(.notificationTapped))
@@ -24,6 +27,11 @@ struct FestivalNotificationBadgeTests {
     }
     await store.send(.view(.notificationTapped))
     await store.receive(.delegate(.loginRequested))
+    let tap = AnalyticsEvent.uiAction(
+      action: .notificationOpen,
+      screen: .liveBoard
+    )
+    #expect(analytics.value == [tap, tap])
   }
 
   @Test("이전 계정의 늦은 배지 응답은 버린다")

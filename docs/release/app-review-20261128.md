@@ -58,6 +58,10 @@ App Group은 파일로 공유하며 직접 App Group UserDefaults 사용은 발�
 | Sentry | 동의 및 유효한 DSN/환경 조건; Stage.local/Prod.local의 기존 DSN 사용 | crash/hang/watchdog·성능 trace 0.2·프로파일·세션·메트릭·고정 행동 breadcrumb; 내부 사용자 ID/provider; 철회 사용자 제거 및 SDK close | Prod debug=false/diagnostic error/앱 error 이상; Stage diagnostic warning/앱 info 이상; 네트워크 로그 제외, 앱 로그 본문 app_log로 치환 |
 | Sentry 민감정보 제한 | sendDefaultPii=false; replay=0 | network tracking/breadcrumb/failed requests OFF; screenshot/view hierarchy OFF | SDK 자체 진단 컨텍스트 전체의 민감정보 부재를 보장하지 않음; 실제 수신 payload 추가 확인 |
 
+첫 출시에서 추가로 계측하는 `ui_action`은 하단 탭 실제 전환(`tab_live`, `tab_timetable`, `tab_flag`, `tab_my` / `main_tab`), 라이브보드 알림 버튼(`notification_open` / `live_board`), 마이 설정 버튼(`profile_settings` / `profile`)이다. 화면 진입·기능 이용 행동 분석 범주에 포함된다. 이벤트에는 정해진 `action`과 `screen`만 추가하며 기존 동의·철회 및 Sentry 진단 경로를 사용한다.
+
+동의를 철회하면 앱에서 이후 명시 이벤트를 차단한다. GA4 재설정은 단말의 분석 데이터와 설치 식별자를 초기화한다. Sentry `close()`는 대기 중인 전송을 요청하며 다시 시작할 때 남은 캐시를 재시도할 수 있다. Mixpanel `optOutTracking()`은 기록된 동의 상태를 바꾸고 배치 시작과 전송 직전에 이를 확인한다. 큐를 폐기하는 경로는 확인되지 않아 재동의 이후 남은 배치를 전송할 수 있다. 이미 시작된 요청의 취소 및 실제 공급자 수신 여부는 세 SDK 모두 미검증이다.
+
 다른 SDK manifest는 원본을 보존한다. FestiCoreAnalytics의 manifest는 Sentry required-reason 선언과 앱의 실제 수집·연결 선언을 함께 담으며 아래 패키징 절차에 따라 최종 번들에서 검증한다. 앱 manifest가 연결된 SDK의 수집 선언을 중복할 필요는 없다는 [Apple 지침](https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests)을 따른다. 다만 SDK 기본 manifest만으로 수동 사용자 ID 연결과 실제 앱 수집 전체의 ASC 표기가 완성되는 것은 아니므로 아래 입력 후보와 실제 ASC 답변을 대조한다.
 
 앱 루트에는 서버에 전달하는 Name, EmailAddress, Photos or Videos, Other User Content, User ID, Device ID, Product Interaction을 선언한다. 모두 사용자 연결 및 앱 기능 목적이다. 광고 추적 목적은 각 항목에서 false이며 루트에서 required-reason 코드를 추가하지 않는다.
@@ -83,8 +87,8 @@ SDK 근거: [Firebase 수집 설정](https://firebase.google.com/docs/analytics/
 - 이름: 패스티코어 (현재 등록명과 중복/길이 대조 필요)
 - 부제: 페스티벌 일정과 친구를 한곳에
 - 키워드: 페스티벌,축제,공연,타임테이블,일정,크루
-- 설명: 패스티코어에서 페스티벌 정보와 공연 타임테이블을 확인하고 보고 싶은 공연을 일정에 담아 보세요. 깃발과 크루 기능으로 현장에서 친구들과 상태를 공유하고, 준비물과 귀가 정보를 확인할 수 있습니다. 일부 기능은 로그인과 네트워크 연결이 필요하며 축제 정보는 현장 사정에 따라 변경될 수 있습니다.
-- 지원 URL: 운영자가 공개 약관의 ‘문의 및 효력’에 안내된 서비스 문의 이메일 운영과 한국어 지원 URL 사용을 승인했다. 기존 Dia 화면에서는 공란이었고 Fastlane에서 현재 저장값과 적용 결과를 각각 확인한다. [이용약관](https://festicore.up.railway.app/api/v1/legal/terms) · [Apple 지원 URL 기준](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)
+- 설명: [한국어 Fastlane 초안](../../fastlane/metadata/ko/description.txt)은 [ASC 다운로드 원본](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46284729586)의 마지막 문단만 승인 문장으로 바꿨다. 현재 위치를 쓰는 귀가 도보 시간 계산과 직접 선택한 구역·상태를 쓰는 크루 기능을 구분한다. 실제 ASC 설명은 수정 전이다. 승인된 설명만 적용한 뒤 같은 로케일의 최종 저장값을 다시 확인한다.
+- 지원 URL: 운영자가 공개 약관의 ‘문의 및 효력’에 안내된 서비스 문의 이메일 운영과 한국어 지원 URL 사용을 승인했다. [원본 다운로드](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46284729586)에서 공란을 확인했다. [단일 필드 저장](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46285388720) 뒤 [별도 다운로드](https://github.com/FESTICORE/FestiCore-iOS/actions/runs/46287481419)에서 `1.0.0` 한국어 URL과 저장소의 `support_url.txt`가 일치함을 확인했다. [이용약관](https://festicore.up.railway.app/api/v1/legal/terms) · [Apple 지원 URL 기준](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)
 - 개인정보 URL: 위 공개 privacy URL
 - 저작권/검토 연락처: 사업자 확정값 입력, 임의 기재 금지
 
