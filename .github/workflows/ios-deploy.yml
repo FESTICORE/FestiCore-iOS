@@ -121,7 +121,15 @@ jobs:
             exit 0
           fi
           dsym_dir="$SENTRY_ARCHIVE_PATH/dSYMs"
-          if [[ ! -d "$dsym_dir" ]] || [[ -z "$(find "$dsym_dir" -type d -name '*.dSYM' -print -quit)" ]]; then
+          if [[ ! -d "$dsym_dir" ]]; then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (archive에 dSYM 없음)"
+            exit 0
+          fi
+          if ! dsym_bundle=$(find "$dsym_dir" -type d -name '*.dSYM' -print -quit 2>/dev/null); then
+            echo "::warning::Sentry dSYM 업로드 건너뜀 (dSYM 검색 실패)"
+            exit 0
+          fi
+          if [[ -z "$dsym_bundle" ]]; then
             echo "::warning::Sentry dSYM 업로드 건너뜀 (archive에 dSYM 없음)"
             exit 0
           fi
