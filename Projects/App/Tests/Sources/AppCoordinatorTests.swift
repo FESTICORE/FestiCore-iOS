@@ -230,10 +230,12 @@ struct AppCoordinatorTests {
   }
 
   @Test func skippingLaunchLoginOpensHomeOnlyForThisLaunch() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: AppCoordinator.State.home(launchLoginHome())) {
       AppCoordinator()
     } withDependencies: {
       $0.useAppCoordinatorFestivalUseCases()
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.festivalCatalogService = EmptyFestivalCatalogService()
       $0.authUseCase = UnauthenticatedAuthUseCase()
       $0.authService = StubAuthService(
@@ -254,6 +256,11 @@ struct AppCoordinatorTests {
     await store.receive(\.view.deeplinkReceived)
     await store.receive(\.scope.home.session.inner.profileLoaded)
     #expect(!store.state.isLaunchLoginPresented)
+    let guestEvent = AnalyticsEvent.uiAction(
+      action: .launchGuestContinue,
+      screen: .login
+    )
+    #expect(analytics.value.filter { $0 == guestEvent }.count == 1)
 
     // 건너뛰기를 저장하지 않으므로 다음 실행에서도 로그아웃 상태면 다시 첫 진입 화면이 뜬다.
     let relaunched = TestStore(initialState: AppCoordinator.State()) {
@@ -279,6 +286,22 @@ struct AppCoordinatorTests {
     await relaunched.receive(\.inner.sessionChecked) {
       $0 = .home(launchLoginHome())
     }
+  }
+
+  @Test func contextualLoginCloseDoesNotTrackLaunchGuestContinuation() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
+    var state = AuthCoordinator.State()
+    state.presentation = .login
+    let store = TestStore(initialState: state) { AuthCoordinator() } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    }
+
+    await store.send(.login(.view(.closeTapped)))
+    await store.receive(\.login.delegate.closeRequested) {
+      $0.presentation = nil
+      $0.generation = 1
+    }
+    #expect(analytics.value.isEmpty)
   }
 
   @Test func launchLoginSuccessClosesScreenAndOpensSignUpForNewAccount() async {
@@ -509,6 +532,7 @@ struct AppCoordinatorTests {
       AppCoordinator()
     } withDependencies: {
       $0.defaultInMemoryStorage = storage
+      $0.analyticsUseCase.track = { _ in }
       $0.useAppCoordinatorFestivalUseCases()
       $0.festivalCatalogService = EmptyFestivalCatalogService()
       $0.authUseCase = UnauthenticatedAuthUseCase()

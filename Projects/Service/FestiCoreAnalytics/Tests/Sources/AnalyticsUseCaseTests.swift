@@ -19,6 +19,13 @@ struct AnalyticsUseCaseTests {
       (.tabMy, .mainTab, "tab_my", "main_tab"),
       (.notificationOpen, .liveBoard, "notification_open", "live_board"),
       (.profileSettings, .profile, "profile_settings", "profile"),
+      (.launchGuestContinue, .login, "launch_guest_continue", "login"),
+      (.flagDiscovery, .liveBoard, "flag_discovery", "live_board"),
+      (.timetableSchedulePick, .timetable, "timetable_schedule_pick", "timetable"),
+      (.timetableScheduleRetry, .timetable, "timetable_schedule_retry", "timetable"),
+      (.crewCreate, .liveBoard, "crew_create", "live_board"),
+      (.notificationRowOpen, .notificationInbox, "notification_row_open", "notification_inbox"),
+      (.notificationPreferenceChange, .notificationSettings, "notification_preference_change", "notification_settings"),
     ]
     let consent = LockIsolated(false)
     let firebaseEvents = LockIsolated<[AnalyticsEvent]>([])
@@ -71,6 +78,21 @@ struct AnalyticsUseCaseTests {
       #expect(properties["action"] as? String == item.actionValue)
       #expect(properties["screen"] as? String == item.screenValue)
     }
+  }
+
+  @Test func newUIActionsKeepSentryBreadcrumbsWithoutAddingInteractionMetrics() {
+    let breadcrumbOnly: Set<AnalyticsButton> = [
+      .launchGuestContinue, .flagDiscovery, .timetableSchedulePick, .timetableScheduleRetry,
+      .crewCreate, .notificationRowOpen, .notificationPreferenceChange,
+    ]
+    for action in AnalyticsButton.allCases {
+      let event = AnalyticsEvent.uiAction(
+        action: action,
+        screen: .liveBoard
+      )
+      #expect(AnalyticsUseCase.includesSentryInteractionMetric(event) == !breadcrumbOnly.contains(action))
+    }
+    #expect(AnalyticsUseCase.includesSentryInteractionMetric(.signUp(method: .apple)))
   }
 
   @Test func firebaseEventsRequireConsentProductionAndInitialization() {

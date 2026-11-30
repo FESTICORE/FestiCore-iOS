@@ -1054,6 +1054,10 @@ extension FestivalFeature {
       return .send(.delegate(.crewRequested(crewID: crew.id)))
 
     case .findFlagTapped:
+      analyticsUseCase.track(.uiAction(
+        action: .flagDiscovery,
+        screen: .liveBoard
+      ))
       return .send(.delegate(.flagDirectoryRequested))
 
     case .homeRideAppeared:

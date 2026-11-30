@@ -159,15 +159,37 @@ struct FestivalNotificationInboxRoutingTests {
 
   @Test("알림의 축제가 카탈로그에 있으면 알림함을 닫고 보드로 돌아간다")
   func catalogFestivalClosesInbox() {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     var state = FestivalCoordinator.State()
     var board = FestivalFeature.State(selectedFestivalID: "fst")
     board.catalog = [FestivalCatalogItem(id: "fst", name: "축제", packVersion: 0)]
     state.routes.push(.liveBoard(board))
     state.routes.push(.notificationInbox(.init()))
 
-    _ = FestivalCoordinator().handleRoute(state: &state, action: .router(.routeAction(
-      id: 2, action: .notificationInbox(.delegate(.rowOpened(festivalID: "fst", markReadID: nil)))
-    )))
+    let row = FestivalCoordinator.Action.router(.routeAction(
+      id: 2,
+      action: .notificationInbox(.delegate(.rowOpened(
+        festivalID: "fst",
+        markReadID: nil
+      )))
+    ))
+    withDependencies {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    } operation: {
+      let coordinator = FestivalCoordinator()
+      _ = coordinator.handleRoute(
+        state: &state,
+        action: row
+      )
+      _ = coordinator.handleRoute(
+        state: &state,
+        action: row
+      )
+    }
+    #expect(analytics.value == [.uiAction(
+      action: .notificationRowOpen,
+      screen: .notificationInbox
+    )])
 
     #expect(state.routes.count == 2)
     #expect(state.routes.last?.screen.liveBoard?.selectedFestivalID == "fst")
@@ -175,15 +197,31 @@ struct FestivalNotificationInboxRoutingTests {
 
   @Test("카탈로그에 없는 축제의 알림은 알림함에 남는다")
   func unknownFestivalKeepsInbox() {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     var state = FestivalCoordinator.State()
     var board = FestivalFeature.State(selectedFestivalID: "fst")
     board.catalog = [FestivalCatalogItem(id: "fst", name: "축제", packVersion: 0)]
     state.routes.push(.liveBoard(board))
     state.routes.push(.notificationInbox(.init()))
 
-    _ = FestivalCoordinator().handleRoute(state: &state, action: .router(.routeAction(
-      id: 2, action: .notificationInbox(.delegate(.rowOpened(festivalID: "missing", markReadID: nil)))
-    )))
+    withDependencies {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
+    } operation: {
+      let coordinator = FestivalCoordinator()
+      for festivalID in ["missing", nil] as [String?] {
+        _ = coordinator.handleRoute(
+          state: &state,
+          action: .router(.routeAction(
+            id: 2,
+            action: .notificationInbox(.delegate(.rowOpened(
+              festivalID: festivalID,
+              markReadID: nil
+            )))
+          ))
+        )
+      }
+    }
+    #expect(analytics.value.isEmpty)
 
     #expect(state.routes.count == 3)
     #expect(state.routes.last?.screen.is(\.notificationInbox) == true)

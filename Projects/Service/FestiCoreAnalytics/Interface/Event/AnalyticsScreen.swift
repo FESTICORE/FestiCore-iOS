@@ -20,6 +20,7 @@ public enum AnalyticsScreen: String, Sendable, CaseIterable {
   case timetable
   case crew
   case notificationInbox = "notification_inbox"
+  case notificationSettings = "notification_settings"
   case zoneMap = "zone_map"
   case prepGuide = "prep_guide"
   case profile

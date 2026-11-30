@@ -7,6 +7,7 @@
 
 import ComposableArchitecture
 import FestivalDomainInterface
+import FestiCoreAnalyticsInterface
 import Foundation
 import UIKit
 
@@ -98,6 +99,7 @@ public struct NotificationSettingsFeature {
   }
 
   @Dependency(\.festivalNotificationSettingsUseCase) private var notificationSettingsUseCase
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
 
   public var body: some ReducerOf<Self> {
     Reduce { state, action in
@@ -146,6 +148,10 @@ extension NotificationSettingsFeature {
       guard !state.isDeviceNotificationOff, let previous = state.settings, previous[kind] != isOn else {
         return .none
       }
+      analyticsUseCase.track(.uiAction(
+        action: .notificationPreferenceChange,
+        screen: .notificationSettings
+      ))
       var updated = previous
       updated[kind] = isOn
       state.settings = updated
