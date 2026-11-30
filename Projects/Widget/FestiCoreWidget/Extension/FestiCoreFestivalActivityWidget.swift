@@ -96,6 +96,9 @@ private extension FestiCoreFestivalActivityWidget {
           maxHeight: 108
         )
         .background(FestiCoreSemanticColor.staticLime.color)
+        .overlay(alignment: .topTrailing) {
+          lockScreenSparkles
+        }
       nextPanel(
         festivalID: festivalID,
         state: state,
@@ -143,8 +146,13 @@ private extension FestiCoreFestivalActivityWidget {
             size: 9
           ))
           .tracking(0.9)
+          .lineLimit(1)
         Spacer(minLength: FestiCoreSpacing.marginM4)
       }
+      .padding(
+        .trailing,
+        Metric.eyebrowSparkleClearance
+      )
       Text(headline(
         for: state,
         festivalID: festivalID,
@@ -155,6 +163,10 @@ private extension FestiCoreFestivalActivityWidget {
         .opacity(isStale ? 0.4 : 1)
         .minimumScaleFactor(0.7)
         .lineLimit(1)
+        .padding(
+          .trailing,
+          Metric.headlineSparkleClearance
+        )
       companionLines(
         for: state,
         festivalID: festivalID
@@ -170,6 +182,41 @@ private extension FestiCoreFestivalActivityWidget {
       maxWidth: .infinity,
       alignment: .leading
     )
+  }
+
+  var lockScreenSparkles: some View {
+    ZStack(alignment: .topTrailing) {
+      WidgetSparkle()
+        .fill(WidgetPalette.black)
+        .frame(
+          width: Metric.largeSparkleSize,
+          height: Metric.largeSparkleSize
+        )
+        .padding(
+          .top,
+          FestiCoreSpacing.paddingP12
+        )
+        .padding(
+          .trailing,
+          FestiCoreSpacing.paddingP16
+        )
+      WidgetSparkle()
+        .fill(WidgetPalette.black)
+        .frame(
+          width: Metric.smallSparkleSize,
+          height: Metric.smallSparkleSize
+        )
+        .padding(
+          .top,
+          Metric.smallSparkleTop
+        )
+        .padding(
+          .trailing,
+          Metric.smallSparkleTrailing
+        )
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 
   @ViewBuilder
@@ -756,6 +803,13 @@ private extension FestiCoreFestivalActivityWidget {
 
 private extension FestiCoreFestivalActivityWidget {
   enum Metric {
+    static let largeSparkleSize: CGFloat = 24
+    static let smallSparkleSize: CGFloat = 10
+    static let smallSparkleTop: CGFloat = 40
+    static let smallSparkleTrailing: CGFloat = 44
+    static let eyebrowSparkleClearance = largeSparkleSize + FestiCoreSpacing.marginM4
+    static let headlineSparkleClearance =
+      smallSparkleTrailing + smallSparkleSize + FestiCoreSpacing.marginM4 - FestiCoreSpacing.paddingP16
     static let compactLeadingWidth: CGFloat = 72
     static let compactTrailingWidth: CGFloat = 56
     static let minimalSize: CGFloat = 22

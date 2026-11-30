@@ -12,7 +12,7 @@
 ![Architecture](https://img.shields.io/badge/Architecture-TCA-purple.svg)
 ![Tuist](https://img.shields.io/badge/Tuist-4.214.1-blue.svg)
 
-[아키텍처](#아키텍처) · [빠른 시작](#빠른-시작) · [개발 명령어](#개발-명령어) · [개발 가이드](#개발-가이드)
+[아키텍처](#아키텍처) · [빠른 시작](#빠른-시작) · [개발 명령어](#개발-명령어) · [테스트와 CI](#테스트와-ci) · [배포와 App Review](#배포와-app-review) · [개발 가이드](#개발-가이드)
 
 </div>
 
@@ -20,17 +20,22 @@
 
 FestiCore는 축제 목록, 공연 시간표와 현장 정보를 한곳에서 확인하는 iOS 앱입니다.
 
-주요 기능:
+### 주요 기능
 
 - 첫 설치 온보딩과 축제 목록·검색
 - 축제 팩 다운로드·갱신과 오프라인 열람
-- 라이브 보드, 알림함, 공연 시간표
+- 라이브 보드, 알림함, 공연 시간표와 내 일정 저장
+- 깃발 보드와 크루 참여
 - 마이페이지와 공지·법적 문서
 - ActivityKit 기반 Live Activity와 WidgetKit 확장
 
 ## 스크린샷
 
-제품 화면 캡처는 화면이 완성되고 실제 기기에서 확인한 뒤 추가합니다.
+| 공연 시간표 | 깃발 보드 | 가는 길 |
+| :---: | :---: | :---: |
+| <img width="220" alt="공연 시간표 시뮬레이터 캡처" src="docs/release/assets/20261127/S02-A-basic-after.png"> | <img width="220" alt="깃발 보드 시뮬레이터 캡처" src="docs/release/assets/20261127/S09-I-scheduled-after.png"> | <img width="220" alt="가는 길 시뮬레이터 캡처" src="docs/release/assets/20261127/S11-directions-after.png"> |
+
+2026년 11월 27일 시뮬레이터의 고정 테스트 상태에서 캡처했습니다. [디자인 검증 기록](docs/release/design-verification-20261127.md)
 
 ## 아키텍처
 
@@ -71,7 +76,7 @@ Projects/
 │   ├── APIEndpoint/              # API 경로·인증 정책
 │   ├── ServiceAssembly/           # 서비스 의존성 조립
 │   ├── FestiCoreAuth/             # 인증 세션과 토큰 갱신
-│   ├── FestiCoreAnalytics/        # Mixpanel·Sentry 초기화
+│   ├── FestiCoreAnalytics/        # 분석·진단 SDK 연결
 │   ├── FestiCoreConfig/           # Firebase 앱 설정
 │   ├── FestiCoreDevice/           # 기기·Live Activity 등록
 │   ├── FestiCoreFestivalCatalog/  # 축제 목록과 로컬 캐시
@@ -108,7 +113,7 @@ flowchart TD
     Features --> DomainInterface["*Domain / Interface"]
     Features --> UI[UI modules]
     Domains --> DomainInterface
-    Domains --> Repositories["S00 catalog · pack repositories"]
+    Domains --> Repositories["Catalog · pack repositories"]
     Repositories --> Services["FestivalCatalog · Pack services"]
     ServiceAssembly --> Services
     ServiceAssembly --> CoreAssembly
@@ -119,22 +124,21 @@ flowchart TD
 
 - `FeatureAssembly`는 Auth·Bearer·Festival·Onboarding·Profile·Timetable·Web과 도메인 구현(공지·내 알림함 포함), `ServiceAssembly`를 연결합니다.
 - 화면은 필요한 도메인·서비스의 Interface를 직접 의존하고, `ServiceAssembly`와 `CoreAssembly`가 라이브 구현을 조립합니다.
-- S00 축제 목록·팩 UseCase는 Repository Interface를 사용하고, 구현은 축제 목록·팩 서비스에 캐시와 통신을 위임합니다.
+- 축제 목록·팩 UseCase는 Repository Interface를 사용하고, 구현은 축제 목록·팩 서비스에 캐시와 통신을 위임합니다.
 - App은 Feature·Service·Core 조립 모듈과 앱에서 직접 사용하는 UI·설정 모듈을 참조합니다. 위젯과 알림 서비스는 앱에 포함되는 별도 타깃입니다.
+
+### 의존성 주입
+
+화면은 Point-Free Dependencies로 UseCase와 클라이언트를 참조합니다. 앱·확장과 테스트가 각 실행 환경에 맞는 구현을 주입합니다. [의존성 주입 규칙](.claude/docs/dependency-injection.md)
 
 ### 모듈 그래프
 
-`./make graph`와 `./make graph:prod`는 현재 Tuist 모듈의 전체·제품 의존성 그래프를 생성합니다. 그림과 생성 방법은 [아키텍처 그림](docs/architecture/README.md)을 참고하세요.
+~~~bash
+./make graph       # 전체 모듈 의존성 그래프
+./make graph:prod  # 제품 모듈 의존성 그래프
+~~~
 
-### S00–S05 진행 상태
-
-| 범위 | 현재 확인된 상태 |
-| --- | --- |
-| S00 | 축제 목록·검색과 북마크 결과 토스트 코드가 있습니다. 디자인 대조와 실기기 검증은 진행 중입니다. |
-| S01 | 라이브 보드 알림함과 내 알림 API 연결 코드가 있습니다. 화면별 디자인 일치와 실기기 검증은 완료로 표시하지 않습니다. |
-| S02–S05 | 이 브랜치에서 화면별 디자인 일치와 실기기 검증 완료를 확인하지 않았습니다. |
-
-현재 Auth 모듈 도식은 [Mermaid](docs/architecture/module-graph.mmd)와 [SVG](docs/architecture/module-graph.svg)를 참고하세요.
+현재 모듈 도식과 생성 방법을 확인할 수 있습니다. [아키텍처 그림](docs/architecture/README.md) · [Mermaid](docs/architecture/module-graph.mmd) · [SVG](docs/architecture/module-graph.svg)
 
 ## 기술 스택
 
@@ -145,33 +149,41 @@ flowchart TD
 | 프로젝트 | Tuist 4.214.1, Mise |
 | 의존성 주입 | Point-Free Dependencies |
 | 네트워크·저장소 | Alamofire, Keychain |
-| 디자인·이미지 | FestiCoreDesignKit, Pretendard, Kingfisher 패키지 |
+| 디자인·이미지 | FestiCoreDesignKit, Pretendard, SDWebImageSwiftUI, Kingfisher |
 | Live Activity | ActivityKit, WidgetKit |
-| 진단 | FestiCoreLogger, Mixpanel·Sentry 설정 |
+| 분석·진단 | Firebase Analytics(GA4), Mixpanel, Sentry, FestiCoreLogger |
 | 테스트 | Swift Testing, Tuist Test Insights |
 
-지원 환경: iOS 18.0 이상, iPhone, Xcode 27.1. 화면 변경 시 iPhone Duo의 접힌 상태와 펼친 상태를 모두 확인합니다.
+지원 환경은 iOS 18.0 이상의 iPhone입니다. 화면 변경 시 iPhone Duo의 접힌 상태와 펼친 상태를 모두 확인합니다.
 
 ## 빌드 환경
 
 | 구성 | 용도 | 스킴 |
 | --- | --- | --- |
-| Stage | 로컬 개발과 CI 테스트 | `FestiCore-Stage` |
-| Prod | 배포 구성 | `FestiCore-Prod` |
+| Stage | 로컬 개발, CI 테스트와 Stage TestFlight | `FestiCore-Stage` |
+| Prod | 운영 TestFlight와 App Store 심사 후보 | `FestiCore-Prod` |
 
 환경별 값은 `Config/Stage.xcconfig`와 `Config/Prod.xcconfig`에서 관리합니다. 설치와 설정 방법은 [개발 환경](docs/development.md)에 있습니다.
 
 ## 빠른 시작
 
-[빠른 시작 가이드](docs/quick-start.md)에서 도구 설치, 워크스페이스 생성, Xcode 실행 순서를 확인하세요.
+### 요구사항
+
+- Xcode 27.1과 iPhone Duo 시뮬레이터에서 사용할 iOS 런타임
+- Mise
+- 팀에서 발급한 `GoogleService-Info.plist`
+
+### 설치
 
 ~~~bash
 git clone https://github.com/FESTICORE/FestiCore-iOS.git
 cd FestiCore-iOS
 cp /path/to/GoogleService-Info.plist Projects/App/Resources/GoogleService-Info.plist
-./make setup --no-open
+./make setup --no-open  # 도구 설치와 워크스페이스 생성
 open FestiCore.xcworkspace
 ~~~
+
+Xcode에서 `FestiCore-Stage` 스킴과 iPhone Duo 시뮬레이터를 선택합니다. [빠른 시작 가이드](docs/quick-start.md)
 
 ## 개발 명령어
 
@@ -183,11 +195,32 @@ open FestiCore.xcworkspace
 ./make module Feature NewFeature  # 새 Feature 모듈 생성 예시
 ~~~
 
-Festival 모듈의 파일을 추가하거나 이동한 뒤에는 `./make generate`로 워크스페이스를 다시 생성합니다. `./make build`는 Stage 시뮬레이터 빌드, `./make test`는 Stage 테스트 플랜 전체 실행입니다. 전체 명령과 모듈 이름 규칙은 [개발 환경](docs/development.md)을 따릅니다.
+모듈의 파일을 추가하거나 이동한 뒤에는 워크스페이스를 다시 생성합니다. 전체 명령은 `./make help`로 확인합니다. [개발 환경](docs/development.md)
 
 ## 테스트와 CI
 
-`FestiCore-Stage` 테스트 플랜은 PR에서 테스트 샤드와 커버리지 결과를 수집합니다. develop은 분산 테스트를 실행합니다. 검사 단계와 결과 확인 방법은 [테스트와 CI](docs/testing-ci.md)에 정리했습니다.
+| 워크플로 | 검증 |
+| --- | --- |
+| [PR Test Coverage](.github/workflows/ios-pr.yml) | Stage 테스트를 두 샤드로 나눠 실행하고 커버리지와 번들 결과를 PR에 보고 |
+| [develop tests](.github/workflows/ios-develop-sharded-tests.yml) | develop의 분산 테스트 |
+
+실행 상세, Tuist 결과 조회와 건너뛴 테스트 범위를 확인할 수 있습니다. [테스트와 CI 가이드](docs/testing-ci.md)
+
+## 배포와 App Review
+
+| 실행 경로 | 동작 |
+| --- | --- |
+| `develop` push | Fastlane `QA`로 Stage TestFlight에 업로드하고 내부·외부 베타 배포 경로를 실행 |
+| `release/X.Y.Z` push | 릴리스 브랜치·앱 버전·Prod 설정·릴리스 노트를 검증하고 `prod_testflight`로 업로드 및 내부 배포 |
+| 수동 `stage` | 일반 브랜치에서 Stage TestFlight 업로드 및 내부·외부 베타 배포 |
+| 수동 `prod` | 일반 브랜치에서 Prod TestFlight 업로드 및 내부 배포 |
+| 수동 `submit_review` | 같은 릴리스 브랜치에서 원본 업로드를 확인한 뒤 `submit_for_review` 실행 |
+
+`docs/release/notes/X.Y.Z.md`는 `base` 줄과 릴리스 노트로 구성합니다. 최초 릴리스는 `initial`, 후속 릴리스는 이전 공개 버전의 태그나 커밋 SHA를 `base`에 적습니다. 릴리스 업로드와 `submit_review`는 GitHub Actions 실행의 첫 번째 시도에만 허용됩니다. 업로드는 후보 SHA·버전·빌드 번호·노트 해시를 영수증에 남깁니다.
+
+자동 심사는 App Privacy와 심사 조건을 확인한 승인 SHA 및 공개 정책 해시가 해당 릴리스와 일치할 때 진행합니다. 자동·수동 심사 모두 App Store Connect에서 같은 버전이 제출 준비 중(`PREPARE_FOR_SUBMISSION`)이어야 하며, 수동 출시(`MANUAL`), 콘텐츠 권리, 기본 카테고리, HTTPS 지원 URL과 수출 규정 답변이 준비돼 있어야 합니다. 후속 릴리스는 이전 공개 버전과 한국어(`ko`) 단일 로케일이 필요합니다. 제출 레인은 진행 중인 심사나 기존 제출 항목을 확인하고 정확한 처리 완료 빌드만 선택합니다. Apple 승인 후 운영자가 공개합니다.
+
+수동 복구 전에는 App Store Connect에서 기존 심사 상태와 선택 빌드를 먼저 확인합니다. 첫 번째 시도에서 성공으로 완료된 원본 릴리스 실행의 `expected_sha`, `version`, `build_number`, `origin_run_id`를 같은 릴리스 브랜치의 새 `submit_review` 실행에 지정합니다. [iOS Deploy](.github/workflows/ios-deploy.yml) · [Fastlane](fastlane/Fastfile) · [릴리스 노트 예시](docs/release/notes/1.0.0.md)
 
 ## 개발 가이드
 
@@ -197,11 +230,13 @@ Festival 모듈의 파일을 추가하거나 이동한 뒤에는 `./make generat
 - [SwiftUI 패턴](.claude/docs/swiftui-patterns.md), [Swift 코딩 규칙](.claude/docs/code-convention.md)
 - [의존성 주입](.claude/docs/dependency-injection.md), [개발 환경](.claude/docs/development-environment.md)
 
-프로젝트 운영 규칙과 AI 에이전트 지침은 [CLAUDE.md](CLAUDE.md)와 `.claude/docs/`를 기준으로 합니다(Codex는 [AGENTS.md](AGENTS.md)에서 시작). 커밋 전 훅(`.claude/hooks/pre-commit-check.sh`)이 Swift 규칙을 검사합니다. 인자가 2개 이상인 호출은 인자마다 줄을 나누고, `switch`의 `case` 패턴 매칭만 한 줄로 쓸 수 있습니다.
+저장소 운영 규칙과 커밋 전 Swift 검사는 프로젝트 지침을 따릅니다. [CLAUDE.md](CLAUDE.md) · [AGENTS.md](AGENTS.md) · [커밋 전 검사](.claude/hooks/pre-commit-check.sh)
 
 ## 브랜치 전략
 
 `feature/<작업명>` 브랜치에서 작업하고 `develop`으로 PR을 보냅니다. 검증된 PR은 스쿼시 머지합니다. 자세한 규칙은 [Git 워크플로](.claude/docs/git-workflow.md)에 있습니다.
+
+기존 `1.0.0`은 심사에 제출한 커밋을 가리키는 lightweight 태그입니다. iOS Deploy는 버전의 첫 Prod 업로드가 성공하면 접두사 없는 숫자 태그를 생성합니다. 후속 릴리스 노트의 `base`에는 실제 공개된 커밋의 태그나 SHA를 사용합니다. 같은 버전의 후보를 교체했다면 공개 빌드의 SHA를 확인합니다. 자동 생성은 다음 정상 릴리스에서 실제 실행을 확인합니다. [기존 태그](https://github.com/FESTICORE/FestiCore-iOS/tree/1.0.0)
 
 ## 문의
 

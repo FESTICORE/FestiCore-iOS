@@ -39,6 +39,9 @@ jobs:
     timeout-minutes: 140
     permissions:
       contents: read
+    outputs:
+      route: ${{ steps.candidate.outputs.route }}
+      version: ${{ steps.candidate.outputs.version }}
     env:
       FESTICORE_SENTRY_DSN: ${{ secrets.FESTICORE_SENTRY_DSN }}
       FESTICORE_MIXPANEL_TOKEN: ${{ secrets.FESTICORE_MIXPANEL_TOKEN }}
@@ -243,6 +246,63 @@ jobs:
           if [[ "$RELEASE_DIRECTORY" == "$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]]; then
             rm -rf -- "$RELEASE_DIRECTORY"
           fi
+
+  tag-release:
+    name: Record release version tag
+    needs: deploy
+    if: >-
+      github.event_name == 'push' && github.event.deleted != true && github.run_attempt == 1 &&
+      needs.deploy.result == 'success' && needs.deploy.outputs.route == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    # 원본 업로드의 성공 상태를 보존한다. 태그 실패 복구에는 업로드 run을 재실행하지 않는다.
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Create immutable numeric version tag
+        shell: bash
+        timeout-minutes: 1
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$GITHUB_REF" == "refs/heads/release/$VERSION" ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+
+          remote_sha() {
+            timeout --kill-after=2s 12s git ls-remote --refs origin "$1" | awk -v ref="$1" '$2 == ref {print $1}'
+          }
+
+          release_sha=$(remote_sha "$GITHUB_REF")
+          [[ "$release_sha" == "$GITHUB_SHA" ]]
+          tag_ref="refs/tags/$VERSION"
+          tag_sha=$(remote_sha "$tag_ref")
+          if [[ "$tag_sha" == "$GITHUB_SHA" ]]; then
+            echo "태그가 이미 같은 커밋에 있습니다. $VERSION"
+            exit 0
+          fi
+          if [[ -n "$tag_sha" ]]; then
+            echo "::error::버전 태그가 다른 객체를 가리킵니다. $VERSION"
+            exit 1
+          fi
+
+          if timeout --kill-after=2s 12s git push origin "$GITHUB_SHA:$tag_ref"; then
+            echo "태그 push 성공, 원격 값을 확인합니다. $VERSION"
+          else
+            echo "태그 push가 거절되어 원격 태그를 다시 확인합니다. $VERSION"
+          fi
+          tag_sha=$(remote_sha "$tag_ref")
+          [[ "$tag_sha" == "$GITHUB_SHA" ]]
+      - name: Report tag failure
+        if: failure() || cancelled()
+        run: |
+          echo '::error::릴리스 태그 확인에 실패했습니다. 원본 업로드를 재실행하지 마세요.'
+          echo '원본 실행의 SHA를 확인한 뒤 태그만 수동으로 복구하세요.' >> "$GITHUB_STEP_SUMMARY"
 
   submit-review:
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'submit_review'
