@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Verify retained symbol receipts in Sentry DE
-        shell: bash
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
