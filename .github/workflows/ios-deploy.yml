@@ -8,7 +8,7 @@ on:
       target:
         description: "TestFlight 구성 또는 승인된 release의 App Store 심사 제출"
         type: choice
-        options: [stage, prod, submit_review, download_metadata]
+        options: [stage, prod, submit_review, download_metadata, copyright_once]
         default: stage
       version:
         description: "App Store 메타데이터 조회 또는 심사 제출 버전"
@@ -404,3 +404,82 @@ jobs:
       - name: Remove private snapshot files
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/festicore-asc-metadata-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+
+  set-copyright-e606:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.target == 'copyright_once' &&
+      github.ref == 'refs/heads/feature/release-privacy-manifest' &&
+      inputs.version == '1.0.0' && inputs.expected_sha == github.sha && github.run_attempt == 1
+    runs-on: self-hosted
+    timeout-minutes: 16
+    permissions:
+      contents: read
+    env:
+      BUNDLE_FROZEN: "true"
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      SPACESHIP_TIMEOUT: "20"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify approved ref and prepare receipt
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          receipt_dir="$RUNNER_TEMP/festicore-copyright-e606-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -m 700 "$receipt_dir"
+          printf 'COPYRIGHT_RECEIPT_DIR=%s\n' "$receipt_dir" >> "$GITHUB_ENV"
+          bundle install
+      - name: Check and set only copyright
+        id: apply
+        timeout-minutes: 4
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          umask 077
+          test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          bundle exec ruby fastlane/asc_copyright_once.rb apply
+      - name: Independently read App Store version
+        id: readback
+        timeout-minutes: 4
+        if: ${{ !cancelled() && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure') }}
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          umask 077
+          bundle exec ruby fastlane/asc_copyright_once.rb readback
+      - name: Recover missing readback evidence
+        timeout-minutes: 2
+        if: ${{ !cancelled() && steps.readback.outcome == 'failure' }}
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          umask 077
+          if [[ ! -f "$COPYRIGHT_RECEIPT_DIR/after.json" ]]; then
+            bundle exec ruby fastlane/asc_copyright_once.rb readback
+          fi
+      - name: Preserve copyright receipt
+        id: receipt
+        if: ${{ always() && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure' || steps.apply.outcome == 'cancelled') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: asc-copyright-e606
+          path: ${{ env.COPYRIGHT_RECEIPT_DIR }}/*.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove temporary receipt files
+        if: always()
+        env:
+          RECEIPT_UPLOAD_OUTCOME: ${{ steps.receipt.outcome }}
+        run: |
+          if [[ "${COPYRIGHT_RECEIPT_DIR:-}" == "$RUNNER_TEMP/festicore-copyright-e606-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]] &&
+             [[ "$RECEIPT_UPLOAD_OUTCOME" == success || ! -f "$COPYRIGHT_RECEIPT_DIR/attempt.json" ]]; then
+            rm -rf -- "$COPYRIGHT_RECEIPT_DIR"
+          fi
