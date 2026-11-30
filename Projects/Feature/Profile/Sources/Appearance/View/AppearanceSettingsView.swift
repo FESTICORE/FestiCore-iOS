@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -24,7 +25,7 @@ public struct AppearanceSettingsView: View {
         .back,
         title: "화면 모드"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.appearanceSettings.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         group
           .padding(
@@ -45,6 +46,7 @@ public struct AppearanceSettingsView: View {
       alignment: .top
     )
     .background(FestiCoreSemanticColor.backgroundNormal.color)
+    .festiAnalyticsScreen(.appearanceSettings)
   }
 }
 
@@ -74,7 +76,7 @@ private extension AppearanceSettingsView {
               // Figma S13-J Divider: 카드 너비를 채운다(361)
           }
           FCListRow(mode.title) {
-            send(.modeTapped(mode))
+            AnalyticsScreen.appearanceSettings.trackAction(.select) { send(.modeTapped(mode)) }
           }
           .isSelected(store.mode == mode)
         }

@@ -7,6 +7,7 @@
 
 import AuthDomainInterface
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import Foundation
 
 /// 계정 화면에서 바텀시트로 띄우는 닉네임 변경. 가입 화면과 같은 1~12자 규칙을 쓴다.
@@ -72,6 +73,7 @@ public struct NicknameEditFeature {
   }
 
   @Dependency(\.authUseCase) private var authUseCase
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
 
   public var body: some ReducerOf<Self> {
     Reduce { state, action in
@@ -114,6 +116,10 @@ extension NicknameEditFeature {
         state.errorMessage = Self.lengthMessage
         return .none
       }
+      analyticsUseCase.track(.uiAction(
+        action: .save,
+        screen: .nicknameEdit
+      ))
       state.isSaving = true
       state.errorMessage = nil
       return .send(.async(.save(state.trimmedNickname)))

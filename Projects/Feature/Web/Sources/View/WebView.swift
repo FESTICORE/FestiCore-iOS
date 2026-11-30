@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -21,7 +22,7 @@ public struct WebView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: store.title)
-        .onBack { send(.closeTapped) }
+        .onBack { AnalyticsScreen.web.trackAction(.close) { send(.closeTapped) } }
       ZStack {
         webContent
         overlay
@@ -69,7 +70,7 @@ private extension WebView {
           title: "문서를 불러오지 못했어요",
           message: "연결을 확인하고 다시 시도해 주세요."
         )
-        .action(FCCardAction("다시 시도") { send(.retryTapped) })
+        .action(FCCardAction("다시 시도") { AnalyticsScreen.web.trackAction(.retry) { send(.retryTapped) } })
         .padding(FestiCoreSpacing.paddingP16)
       }
       .accessibilityIdentifier(WebAccessibilityID.failure)

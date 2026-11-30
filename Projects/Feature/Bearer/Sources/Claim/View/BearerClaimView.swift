@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -22,7 +23,7 @@ public struct BearerClaimView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: "기수 인증")
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.bearerClaim.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         // Figma S13 F~I: 위아래 24·좌우 16, 제목과 코드 사이 32, 코드와 안내 사이 12
         VStack(
@@ -62,6 +63,7 @@ public struct BearerClaimView: View {
     }
     .background(FestiCoreSemanticColor.backgroundNormal.color)
     .onAppear { isCodeFocused = !store.isLocked }
+    .festiAnalyticsScreen(.bearerClaim)
   }
 }
 

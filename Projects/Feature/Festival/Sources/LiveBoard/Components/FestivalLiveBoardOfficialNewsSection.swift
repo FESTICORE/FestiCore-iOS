@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestiCoreUtility
@@ -33,7 +34,7 @@ struct FestivalLiveBoardOfficialNewsSection: View {
           ) {
             ForEach(news.posts) { post in
               Button {
-                send(.officialNewsPostTapped(post.permalink))
+                AnalyticsScreen.liveBoard.trackAction(.openNotice) { send(.officialNewsPostTapped(post.permalink)) }
               } label: {
                 FestivalLiveBoardOfficialNewsCard(
                   post: post,

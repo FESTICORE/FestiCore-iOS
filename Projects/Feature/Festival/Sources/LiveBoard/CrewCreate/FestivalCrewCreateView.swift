@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestiCoreUtility
@@ -43,6 +44,7 @@ public struct FestivalCrewCreateView: View {
       state: \.alert,
       action: \.alert
     ))
+    .festiAnalyticsScreen(.crewCreate)
   }
 }
 
@@ -52,7 +54,7 @@ private extension FestivalCrewCreateView {
       .back,
       title: "크루 만들기"
     )
-    .onBack { send(.closeTapped) }
+    .onBack { AnalyticsScreen.crewCreate.trackAction(.cancel) { send(.closeTapped) } }
     .backgroundColor(.backgroundNavigation)
   }
 
@@ -163,14 +165,14 @@ private extension FestivalCrewCreateView {
     return VStack(spacing: FestiCoreSpacing.paddingP12) {
       switch store.step {
       case .naming:
-        FCButton(store.isSubmitting ? "만드는 중" : "만들고 초대 링크 받기") { send(.submitTapped) }
+        FCButton(store.isSubmitting ? "만드는 중" : "만들고 초대 링크 받기") { AnalyticsScreen.crewCreate.trackAction(.submit) { send(.submitTapped) } }
           .isFullWidth(true)
           .isEnabled(store.canSubmit)
       case .created:
         if let url = store.inviteURL {
           shareButton(url)
         }
-        FCButton("크루 보기") { send(.openCrewTapped) }
+        FCButton("크루 보기") { AnalyticsScreen.crewCreate.trackAction(.openCrew) { send(.openCrewTapped) } }
           .style(store.inviteURL == nil ? .primary : .secondary)
           .isFullWidth(true)
       }

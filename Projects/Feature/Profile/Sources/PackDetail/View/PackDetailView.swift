@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreLocationInterface
 import FestiCoreSharedUI
@@ -25,7 +26,7 @@ public struct PackDetailView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: store.title)
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.packDetail.trackAction(.back) { send(.backTapped) } }
       FCTab(selection: tabSelection, items: ["가는 길", "준비물", "팩 관리"])
       content
     }
@@ -34,6 +35,7 @@ public struct PackDetailView: View {
     .toolbar(.hidden, for: .navigationBar)
     .onAppear { send(.onAppear) }
     .fcAlert($store.scope(state: \.destination?.alert, action: \.destination.alert), dismissesOnDimTap: true)
+    .festiAnalyticsScreen(.packDetail)
   }
 }
 
@@ -42,7 +44,9 @@ extension PackDetailView {
   private var tabSelection: Binding<Int> {
     return Binding(
       get: { store.tab.rawValue },
-      set: { send(.tabSelected(Self.tab(at: $0))) }
+      set: { tabIndex in
+        AnalyticsScreen.packDetail.trackAction(.selectTab) { send(.tabSelected(Self.tab(at: tabIndex))) }
+      }
     )
   }
 
@@ -57,7 +61,10 @@ extension PackDetailView {
     case .loading:
       loadingContent
     case .failed:
-      messageContent("팩을 불러오지 못했어요", actionTitle: "다시 시도") { send(.retryTapped) }
+      messageContent(
+        "팩을 불러오지 못했어요",
+        actionTitle: "다시 시도"
+      ) { AnalyticsScreen.packDetail.trackAction(.retry) { send(.retryTapped) } }
     case .missing:
       messageContent("기기에 받은 팩이 없어요", actionTitle: nil, action: nil)
     case .loaded:
@@ -250,7 +257,7 @@ extension PackDetailView {
   }
 
   private func linkButton(_ title: String, url: URL) -> some View {
-    FCButton(title) { send(.linkTapped(url)) }
+    FCButton(title) { AnalyticsScreen.packDetail.trackAction(.openLink) { send(.linkTapped(url)) } }
       .style(.secondary)
       .size(.medium)
       .isFullWidth(true)
@@ -267,16 +274,19 @@ extension PackDetailView {
     VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP8) {
       FCSectionHeader("챙길 것")
         .action(store.isEditingChecklist ? "완료" : "편집") {
-          send(store.isEditingChecklist ? .editDoneTapped : .editTapped)
+          let isEditing = store.isEditingChecklist
+          AnalyticsScreen.packDetail.trackAction(isEditing ? .save : .openEditor) {
+            send(isEditing ? .editDoneTapped : .editTapped)
+          }
         }
       VStack(spacing: .zero) {
         ForEach(rows) { row in
           if store.isEditingChecklist {
             FCChecklistEditRow(row.label)
-              .onDelete(row.isRequired ? nil : { send(.itemRemoved(row.id)) })
+              .onDelete(row.isRequired ? nil : { AnalyticsScreen.packDetail.trackAction(.delete) { send(.itemRemoved(row.id)) } })
           } else {
             FCChecklistRow(row.label, isChecked: row.isChecked) {
-              send(.itemToggled(row.id))
+              AnalyticsScreen.packDetail.trackAction(.select) { send(.itemToggled(row.id)) }
             }
             .isRequired(row.isRequired)
           }
@@ -286,7 +296,7 @@ extension PackDetailView {
         }
         if store.isEditingChecklist || rows.isEmpty {
           if !rows.isEmpty { divider }
-          FCAddItemRow(text: $store.newItemText) { send(.addItemTapped) }
+          FCAddItemRow(text: $store.newItemText) { AnalyticsScreen.packDetail.trackAction(.add) { send(.addItemTapped) } }
         } else {
           divider
           addItemPrompt
@@ -318,7 +328,7 @@ extension PackDetailView {
   }
 
   private var addItemPrompt: some View {
-    Button { send(.editTapped) } label: {
+    Button { AnalyticsScreen.packDetail.trackAction(.openEditor) { send(.editTapped) } } label: {
       // Figma Add Item Row(default): plus 20, 간격 10, Callout/Medium·Label/Neutral
       HStack(spacing: Metric.addItemSpacing) {
         Image(asset: .plus20)
@@ -365,7 +375,7 @@ extension PackDetailView {
     }
     if pack.hasUpdate {
       VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP8) {
-        FCButton(updateTitle(pack)) { send(.updateTapped) }
+        FCButton(updateTitle(pack)) { AnalyticsScreen.packDetail.trackAction(.update) { send(.updateTapped) } }
           .style(.primary)
           .isFullWidth(true)
           .isEnabled(!store.isUpdating && !store.isDeleting)
@@ -391,7 +401,7 @@ extension PackDetailView {
       )
     }
     if !pack.hasUpdate {
-      FCButton("지금 업데이트 확인") { send(.checkUpdateTapped) }
+      FCButton("지금 업데이트 확인") { AnalyticsScreen.packDetail.trackAction(.checkUpdates) { send(.checkUpdateTapped) } }
         .style(.secondary)
         .isFullWidth(true)
         .isEnabled(!store.isUpdating && !store.isDeleting)
@@ -400,7 +410,7 @@ extension PackDetailView {
       footnote(message)
         .accessibilityAddTraits(.updatesFrequently)
     }
-    Button { send(.deleteTapped) } label: {
+    Button { AnalyticsScreen.packDetail.trackAction(.delete) { send(.deleteTapped) } } label: {
       Text("팩 삭제")
         .festiCoreFont(.baseBodyRegular)
         .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
@@ -430,7 +440,9 @@ extension PackDetailView {
   private var autoDownloadBinding: Binding<Bool> {
     Binding(
       get: { store.autoDownloadOnWiFi },
-      set: { send(.autoDownloadToggled($0)) }
+      set: { enabled in
+        AnalyticsScreen.packDetail.trackAction(.changePreference) { send(.autoDownloadToggled(enabled)) }
+      }
     )
   }
 

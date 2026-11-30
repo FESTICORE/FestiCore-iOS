@@ -161,6 +161,10 @@ private extension FestivalCrewJoinFeature {
     case .joinTapped:
       guard state.load == .loaded, !state.isJoining else { return .none }
       guard state.hasSession else { return .send(.delegate(.loginRequested)) }
+      analyticsUseCase.track(.uiAction(
+        action: .submit,
+        screen: .crewJoin
+      ))
       state.isJoining = true
       return .send(.async(.join))
     case let .sessionChanged(hasSession):

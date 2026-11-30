@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestivalDomainInterface
 import SwiftUI
@@ -22,7 +23,7 @@ public struct PrepChecklistView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCStepHeader(step: 3)
-        .onLater { send(.laterTapped) }
+        .onLater { AnalyticsScreen.prepChecklist.trackAction(.skip) { send(.laterTapped) } }
       ScrollView {
         VStack(
           alignment: .leading,
@@ -51,6 +52,7 @@ public struct PrepChecklistView: View {
     }
     .background(FestiCoreSemanticColor.backgroundElevated.color)
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.prepChecklist)
   }
 }
 
@@ -116,7 +118,7 @@ private extension PrepChecklistView {
             row.label,
             isChecked: row.isChecked
           ) {
-            send(.itemToggled(row.id))
+            AnalyticsScreen.prepChecklist.trackAction(.select) { send(.itemToggled(row.id)) }
           }
           .isRequired(row.isRequired)
           divider
@@ -127,7 +129,7 @@ private extension PrepChecklistView {
             set: { send(.newItemTextChanged($0)) }
           )
         ) {
-          send(.addItemTapped)
+          AnalyticsScreen.prepChecklist.trackAction(.add) { send(.addItemTapped) }
         }
       }
       // Figma S15-3 Checklist: 화면과 같은 바탕에 Line/Normal 1 테두리(r16)
@@ -197,9 +199,9 @@ private extension PrepChecklistView {
 
   var bottomBar: some View {
     return HStack(spacing: FestiCoreSpacing.paddingP8) {
-      FCButton("건너뛰기") { send(.skipTapped) }
+      FCButton("건너뛰기") { AnalyticsScreen.prepChecklist.trackAction(.skip) { send(.skipTapped) } }
         .style(.ghost)
-      FCButton("준비 완료") { send(.doneTapped) }
+      FCButton("준비 완료") { AnalyticsScreen.prepChecklist.trackAction(.finish) { send(.doneTapped) } }
         .isFullWidth(true)
     }
     .padding(

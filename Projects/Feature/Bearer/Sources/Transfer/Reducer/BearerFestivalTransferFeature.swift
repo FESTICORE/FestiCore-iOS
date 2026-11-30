@@ -8,6 +8,7 @@
 import BearerDomainInterface
 import BearerInterface
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreSharedUI
 import FestivalDomainInterface
 import Foundation
@@ -111,6 +112,7 @@ public struct BearerFestivalTransferFeature {
   }
 
   @Dependency(\.bearerUseCase) private var bearerUseCase
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.festivalCatalogUseCase) private var catalogUseCase
   @Dependency(\.festivalReceivedPackUseCase) private var receivedPackUseCase
   @Dependency(\.date.now) private var now
@@ -293,6 +295,10 @@ extension BearerFestivalTransferFeature {
     case .presented(.confirm(.confirmTapped)):
       state.destination = nil
       guard let toFestivalID = state.selectedFestivalID, !state.isSaving else { return .none }
+      analyticsUseCase.track(.uiAction(
+        action: .submit,
+        screen: .bearerFestivalTransfer
+      ))
       let request: BearerFestivalTransferRequest
       if let pending = state.pendingRequest, pending.toFestivalID == toFestivalID {
         request = pending

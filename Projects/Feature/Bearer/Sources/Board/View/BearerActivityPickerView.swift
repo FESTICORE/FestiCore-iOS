@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import SwiftUI
@@ -37,7 +38,7 @@ public struct BearerActivityPickerView: View {
             activity.title,
             icon: icon(for: activity)
           ) {
-            send(.activityTapped(activity))
+            AnalyticsScreen.bearerActivityPicker.trackAction(.select) { send(.activityTapped(activity)) }
           }
           .size(.activity)
           .isSelected(activity == store.selected)
@@ -54,6 +55,7 @@ public struct BearerActivityPickerView: View {
       .bottom,
       FestiCoreSpacing.paddingP16
     )
+    .festiAnalyticsScreen(.bearerActivityPicker)
   }
 }
 

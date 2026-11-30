@@ -7,6 +7,7 @@
 
 import BearerDomainInterface
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestivalDomainInterface
 import FestiCoreSharedUI
 import Foundation
@@ -73,19 +74,23 @@ struct BearerFestivalTransferFeatureTests {
 
   @Test("옮기기를 누르면 초기화 안내 팝업을 띄우고, 확인하면 이동해 부모에 새 페스티벌을 알린다")
   func confirmThenTransfer() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let sent = LockIsolated<[BearerFestivalTransferRequest]>([])
-    let store = makeStore(useCase: BearerUseCaseStub(
-      makeFestivalTransferRequestHandler: { flagID, fromFestivalID, toFestivalID in
-        #expect(flagID == "flg_1")
-        #expect(fromFestivalID == "fst_wonder")
-        #expect(toFestivalID == "fst_busan")
-        return Self.request
-      },
-      transferFestivalHandler: { request in
-        sent.withValue { $0.append(request) }
-        return Self.transfer
-      }
-    ))
+    let store = makeStore(
+      useCase: BearerUseCaseStub(
+        makeFestivalTransferRequestHandler: { flagID, fromFestivalID, toFestivalID in
+          #expect(flagID == "flg_1")
+          #expect(fromFestivalID == "fst_wonder")
+          #expect(toFestivalID == "fst_busan")
+          return Self.request
+        },
+        transferFestivalHandler: { request in
+          sent.withValue { $0.append(request) }
+          return Self.transfer
+        }
+      ),
+      analytics: analytics
+    )
     store.exhaustivity = .off
 
     await store.send(.view(.onAppear))
@@ -96,6 +101,7 @@ struct BearerFestivalTransferFeatureTests {
     await store.send(.view(.transferTapped)) {
       $0.destination = .confirm(.bearerFestivalTransfer(festivalName: "부산국제록페스티벌 2026"))
     }
+    #expect(analytics.value.isEmpty)
     await store.send(.destination(.presented(.confirm(.confirmTapped)))) {
       $0.destination = nil
       $0.isSaving = true
@@ -107,11 +113,16 @@ struct BearerFestivalTransferFeatureTests {
     }
     await store.receive(\.delegate.transferred)
     #expect(sent.value == [Self.request])
+    #expect(analytics.value == [.uiAction(
+      action: .submit,
+      screen: .bearerFestivalTransfer
+    )])
   }
 
   @Test("팝업에서 취소하면 보내지 않는다")
   func cancelDoesNotSend() async {
-    let store = makeStore()
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
+    let store = makeStore(analytics: analytics)
     store.exhaustivity = .off
 
     await store.send(.view(.onAppear))
@@ -122,6 +133,7 @@ struct BearerFestivalTransferFeatureTests {
       $0.destination = nil
     }
     #expect(!store.state.isSaving)
+    #expect(analytics.value.isEmpty)
   }
 
   @Test("연결이 끊겨 실패하면 같은 멱등키로 다시 보낸다")
@@ -215,7 +227,10 @@ struct BearerFestivalTransferFeatureTests {
     await store.receive(\.delegate.backRequested)
   }
 
-  private func makeStore(useCase: BearerUseCaseStub = BearerUseCaseStub()) -> TestStoreOf<BearerFestivalTransferFeature> {
+  private func makeStore(
+    useCase: BearerUseCaseStub = BearerUseCaseStub(),
+    analytics: LockIsolated<[AnalyticsEvent]> = LockIsolated([])
+  ) -> TestStoreOf<BearerFestivalTransferFeature> {
     return TestStore(initialState: BearerFestivalTransferFeature.State(
       flagID: "flg_1",
       fromFestivalID: "fst_wonder"
@@ -224,6 +239,7 @@ struct BearerFestivalTransferFeatureTests {
     } withDependencies: {
       $0.date.now = Self.now
       $0.calendar = Calendar(identifier: .gregorian)
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.bearerUseCase = useCase
       $0.festivalReceivedPackUseCase = MockFestivalReceivedPackUseCase(receivedPacks: { [] })
       $0.festivalCatalogUseCase = MockFestivalCatalogUseCase(refreshFestivals: { Self.catalog })

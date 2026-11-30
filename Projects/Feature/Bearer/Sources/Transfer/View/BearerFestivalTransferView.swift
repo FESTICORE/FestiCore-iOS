@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -26,7 +27,7 @@ public struct BearerFestivalTransferView: View {
         .back,
         title: "다른 페스티벌로 옮기기"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.bearerFestivalTransfer.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         VStack(
           alignment: .leading,
@@ -55,6 +56,7 @@ public struct BearerFestivalTransferView: View {
       action: \.destination.confirm
     ))
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.bearerFestivalTransfer)
   }
 }
 
@@ -81,7 +83,7 @@ private extension BearerFestivalTransferView {
         helper(offline
           ? "인터넷에 연결되지 않아 페스티벌을 불러오지 못했어요."
           : "옮길 수 있는 다른 페스티벌이 없어요.")
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.bearerFestivalTransfer.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -106,7 +108,7 @@ private extension BearerFestivalTransferView {
       festivalButton(option)
     }
     if store.festivals.canShowMore {
-      FCButton("다른 페스티벌 찾기") { send(.showMoreTapped) }
+      FCButton("다른 페스티벌 찾기") { AnalyticsScreen.bearerFestivalTransfer.trackAction(.showMore) { send(.showMoreTapped) } }
         .style(.ghost)
         .frame(maxWidth: .infinity)
     }
@@ -117,7 +119,7 @@ private extension BearerFestivalTransferView {
       name: option.title,
       isSelected: store.selectedFestivalID == option.id
     ) {
-      send(.festivalTapped(option.id))
+      AnalyticsScreen.bearerFestivalTransfer.trackAction(.selectFestival) { send(.festivalTapped(option.id)) }
     }
   }
 

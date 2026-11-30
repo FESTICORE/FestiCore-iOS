@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreAnimation
 import FestiCoreDesignKit
 import SwiftUI
@@ -32,6 +33,7 @@ struct SplashView: View {
     .statusBarHidden()
     .onAppear { send(.onAppear) }
     .accessibilityIdentifier("splash_root")
+    .festiAnalyticsScreen(.splash)
   }
 }
 

@@ -19,12 +19,14 @@ struct FestivalCrewJoinFeatureTests {
   )
 
   @Test func loadsInviteAndAsksLoginBeforeJoining() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: FestivalCrewJoinFeature.State(
       code: "K7P2QX",
       hasSession: false
     )) {
       FestivalCrewJoinFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.festivalCrewUseCase = CrewSpy(invite: invite)
     }
     await store.send(.view(.onAppear))
@@ -35,6 +37,7 @@ struct FestivalCrewJoinFeatureTests {
     }
     await store.send(.view(.joinTapped))
     await store.receive(\.delegate.loginRequested)
+    #expect(analytics.value.isEmpty)
   }
 
   @Test func joinsAndOpensCrew() async {
@@ -53,16 +56,24 @@ struct FestivalCrewJoinFeatureTests {
       inviteCode: nil,
       inviteExpiresAt: nil
     )
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: initial) {
       FestivalCrewJoinFeature()
     } withDependencies: {
-      $0.analyticsUseCase.track = { _ in }
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.festivalCrewUseCase = CrewSpy(join: joined)
     }
     await store.send(.view(.joinTapped)) { $0.isJoining = true }
     await store.receive(\.async.join)
     await store.receive(\.inner.joined) { $0.isJoining = false }
     await store.receive(\.delegate.joined)
+    #expect(analytics.value == [
+      .uiAction(
+        action: .submit,
+        screen: .crewJoin
+      ),
+      .crewAction(AnalyticsCrewEvent(action: .joined)),
+    ])
   }
 
   @Test func fullCrewShowsAlert() async {

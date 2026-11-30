@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreSharedUI
 import FestivalDomainInterface
 import SwiftUI
@@ -25,6 +26,7 @@ public struct FestivalFlagReportView: View {
       options: Self.reasons.map(title),
       onSubmit: { _ in send(.submitTapped) }
     )
+    .festiAnalyticsScreen(.flagReport)
   }
 }
 
@@ -37,7 +39,7 @@ private extension FestivalFlagReportView {
       get: { store.selectedReason.flatMap(Self.reasons.firstIndex(of:)) },
       set: { index in
         guard let index else { return }
-        send(.reasonSelected(Self.reasons[index]))
+        AnalyticsScreen.flagReport.trackAction(.select) { send(.reasonSelected(Self.reasons[index])) }
       }
     )
   }

@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestivalDomainInterface
 import SwiftUI
@@ -23,7 +24,7 @@ public struct NotificationSettingsView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: "알림")
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.notificationSettings.trackAction(.back) { send(.backTapped) } }
       content
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -33,6 +34,7 @@ public struct NotificationSettingsView: View {
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { send(.onAppear) }
     }
+    .festiAnalyticsScreen(.notificationSettings)
   }
 }
 
@@ -54,7 +56,7 @@ extension NotificationSettingsView {
         Text("알림 설정을 불러오지 못했어요")
           .festiCoreFont(.baseBodyRegular)
           .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.notificationSettings.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -63,7 +65,7 @@ extension NotificationSettingsView {
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP24) {
           if store.isDeviceNotificationOff {
-            FCBanner("기기 설정에서 알림이 꺼져 있어요 · 설정 열기") { send(.openSystemSettingsTapped) }
+            FCBanner("기기 설정에서 알림이 꺼져 있어요 · 설정 열기") { AnalyticsScreen.notificationSettings.trackAction(.openSystemSettings) { send(.openSystemSettingsTapped) } }
           }
           group(
             "깃발 · 크루",

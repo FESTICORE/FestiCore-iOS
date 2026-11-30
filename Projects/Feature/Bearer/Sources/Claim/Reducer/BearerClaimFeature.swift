@@ -8,6 +8,7 @@
 import BearerDomainInterface
 import BearerInterface
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import Foundation
 
 /// Figma S13 F~I 기수 인증 코드. 코드 6자리를 받아 기수 권한을 등록한다.
@@ -88,6 +89,7 @@ public struct BearerClaimFeature {
   }
 
   @Dependency(\.bearerUseCase) private var bearerUseCase
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.date) private var date
   @Dependency(\.continuousClock) private var clock
 
@@ -144,6 +146,10 @@ extension BearerClaimFeature {
     case .submitTapped:
       state.now = date.now
       guard state.canSubmit else { return .none }
+      analyticsUseCase.track(.uiAction(
+        action: .submit,
+        screen: .bearerClaim
+      ))
       state.isSubmitting = true
       state.failure = nil
       return .send(.async(.claim(state.code)))

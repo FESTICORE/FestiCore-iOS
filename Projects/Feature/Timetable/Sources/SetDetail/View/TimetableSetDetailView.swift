@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -24,6 +25,7 @@ public struct TimetableSetDetailView: View {
     TimelineView(.everyMinute) { context in
       setSheet(store.state.detail(now: context.date))
     }
+    .festiAnalyticsScreen(.timetableSetDetail)
   }
 }
 

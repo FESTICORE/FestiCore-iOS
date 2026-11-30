@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 import TimetableDomainInterface
@@ -22,7 +23,7 @@ public struct SchedulePickView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCStepHeader(step: 1)
-        .onLater { send(.laterTapped) }
+        .onLater { AnalyticsScreen.schedulePick.trackAction(.skip) { send(.laterTapped) } }
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP20) {
           header
@@ -39,6 +40,7 @@ public struct SchedulePickView: View {
       }
     }
     .background(FestiCoreSemanticColor.backgroundElevated.color)
+    .festiAnalyticsScreen(.schedulePick)
   }
 }
 
@@ -105,17 +107,17 @@ private extension SchedulePickView {
       end: Self.clock(set.end),
       isSelected: store.selectedSetIDs.contains(set.id)
     ) {
-      send(.setTapped(set.id))
+      AnalyticsScreen.schedulePick.trackAction(.select) { send(.setTapped(set.id)) }
     }
     .overlapText(store.state.overlap(of: set).map { "\($0.artist)\(Self.withParticle($0.artist)) \($0.minutes)분 겹쳐요" })
   }
 
   var bottomBar: some View {
     HStack(spacing: FestiCoreSpacing.paddingP8) {
-      FCButton("건너뛰기") { send(.skipTapped) }
+      FCButton("건너뛰기") { AnalyticsScreen.schedulePick.trackAction(.skip) { send(.skipTapped) } }
         .style(.ghost)
       FCButton(store.isSaving ? "저장하는 중" : "다음 · \(store.selectedSetIDs.count)개 선택") {
-        send(.nextTapped)
+        AnalyticsScreen.schedulePick.trackAction(.next) { send(.nextTapped) }
       }
       .isEnabled(store.canSubmit)
       .isFullWidth(true)
@@ -138,7 +140,9 @@ private extension SchedulePickView {
   var dayBinding: Binding<Int> {
     Binding(
       get: { store.selectedDayIndex },
-      set: { send(.dayTapped($0)) }
+      set: { dayIndex in
+        AnalyticsScreen.schedulePick.trackAction(.selectDay) { send(.dayTapped(dayIndex)) }
+      }
     )
   }
 }

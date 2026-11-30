@@ -2,9 +2,12 @@
 """Exercise release routing and receipts without Apple or GitHub credentials."""
 
 import importlib.util
+from io import BytesIO
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 spec = importlib.util.spec_from_file_location("release_candidate", Path(__file__).with_name("release-candidate.py"))
 release = importlib.util.module_from_spec(spec)
@@ -113,6 +116,71 @@ class ReleaseCandidateTests(unittest.TestCase):
         }.items():
             with self.subTest(field=field), self.assertRaises(ValueError):
                 release.verify_origin(dict(origin, **{field: value}), expected, repository)
+
+    def test_automatic_review_requires_same_upload_and_approval(self):
+        sha = "a" * 40
+        notes = "축제 탐색과 시간표"
+        env = {
+            "GITHUB_EVENT_NAME": "push", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": sha,
+            "GITHUB_REF": "refs/heads/release/1.0.0", "GITHUB_RUN_ID": "42", "BUILD_NUMBER": "123",
+            "APP_REVIEW_APPROVED_SHA": sha, "APP_REVIEW_POLICY_SHA256": "c" * 64,
+        }
+        expected = release.receipt(env, "1.0.0", "123", notes, "42")
+        actual = dict(expected, ipa_sha256="b" * 64)
+        with TemporaryDirectory() as root:
+            directory = Path(root)
+            (directory / "notes.txt").write_text(notes)
+            (directory / "ipa.sha256").write_text(actual["ipa_sha256"] + "\n")
+            (directory / "receipt.json").write_text(json.dumps(actual))
+            with (
+                patch.object(release, "verify_public_policy") as policy,
+                patch.object(release, "git", return_value=f"{sha}\t{env['GITHUB_REF']}") as git,
+            ):
+                release.preflight_auto(env, "release", "1.0.0", notes, directory)
+                policy.assert_called_once_with("c" * 64)
+                git.assert_called_once_with("ls-remote", "--exit-code", "origin", env["GITHUB_REF"])
+                policy.reset_mock()
+                for route, updates in [
+                    ("submit", {"GITHUB_EVENT_NAME": "workflow_dispatch"}), ("stage", {}), ("prod-manual", {}),
+                    ("release", {"GITHUB_RUN_ATTEMPT": "2"}), ("release", {"APP_REVIEW_APPROVED_SHA": ""}),
+                    ("release", {"BUILD_NUMBER": "124"}), ("release", {"GITHUB_RUN_ID": "43"}),
+                ]:
+                    with self.subTest(route=route, updates=updates), self.assertRaises(ValueError):
+                        release.preflight_auto(env | updates, route, "1.0.0", notes, directory)
+                for filename, value in [("notes.txt", "다른 노트"), ("ipa.sha256", "f" * 64)]:
+                    path = directory / filename
+                    original = path.read_text()
+                    path.write_text(value)
+                    with self.subTest(filename=filename), self.assertRaises(ValueError):
+                        release.preflight_auto(env, "release", "1.0.0", notes, directory)
+                    path.write_text(original)
+                policy.assert_not_called()
+                git.return_value = f"{'e' * 40}\t{env['GITHUB_REF']}"
+                with self.assertRaises(ValueError):
+                    release.preflight_auto(env, "release", "1.0.0", notes, directory)
+
+    def test_public_policy_requires_approved_bounded_success_response_without_redirect(self):
+        body = "공개 정책 본문"
+        with patch.object(release, "build_opener") as opener:
+            url = opener.return_value.open
+            for status, content, digest in [
+                (200, body.encode(), release.digest(body)), (302, body.encode(), release.digest(body)),
+                (200, b"", release.digest("")), (200, b"a" * (release.POLICY_MAX_BYTES + 1), "a" * 64),
+                (200, body.encode(), "a" * 64),
+            ]:
+                response = MagicMock()
+                response.status = status
+                response.read.side_effect = BytesIO(content).read
+                url.return_value.__enter__.return_value = response
+                if status == 200 and content == body.encode() and digest == release.digest(body):
+                    release.verify_public_policy(digest)
+                    opener.assert_called_once_with(release.NoPolicyRedirect)
+                    url.assert_called_once_with(release.POLICY_URL, timeout=10)
+                    response.read.assert_called_once_with(release.POLICY_MAX_BYTES + 1)
+                else:
+                    with self.subTest(status=status, size=len(content), digest=digest), self.assertRaises(ValueError):
+                        release.verify_public_policy(digest)
+        self.assertIsNone(release.NoPolicyRedirect().redirect_request(None, None, 302, "", {}, "https://example.com"))
 
 
 if __name__ == "__main__":

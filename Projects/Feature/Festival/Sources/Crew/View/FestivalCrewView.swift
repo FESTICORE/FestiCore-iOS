@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -71,14 +72,14 @@ private extension FestivalCrewView {
       .back,
       title: store.title
     )
-    .onBack { send(.backTapped) }
+    .onBack { AnalyticsScreen.crew.trackAction(.back) { send(.backTapped) } }
     .backgroundColor(.backgroundNavigation)
     guard store.isLeader else { return bar }
     // Figma S07 A: Top Bar 오른쪽 Action은 gear 24(Label/Neutral)다.
     return bar.trailingAction(
       icon: .gear24,
       accessibilityLabel: "크루장 메뉴"
-    ) { send(.menuTapped) }
+    ) { AnalyticsScreen.crew.trackAction(.openMenu) { send(.menuTapped) } }
   }
 
   @ViewBuilder
@@ -102,7 +103,7 @@ private extension FestivalCrewView {
             gatherBanner(gather)
           }
           summaryRow(presentation)
-          FCButton(presentation.gatherTitle) { send(.gatherTapped) }
+          FCButton(presentation.gatherTitle) { AnalyticsScreen.crew.trackAction(.openGather) { send(.gatherTapped) } }
             .isFullWidth(true)
             .isEnabled(presentation.canGather)
         }
@@ -276,7 +277,7 @@ private extension FestivalCrewView {
         title: "크루를 불러오지 못했어요",
         message: "연결을 확인한 뒤 다시 시도해 주세요."
       )
-      .action(FCCardAction("다시 시도") { send(.retryTapped) })
+      .action(FCCardAction("다시 시도") { AnalyticsScreen.crew.trackAction(.retry) { send(.retryTapped) } })
     } else {
       // Figma S07 Crew Card: 머리(크루원 · 4 / 12) 아래 크루원 줄. 테두리 없이 Background/Elevated
       VStack(spacing: .zero) {

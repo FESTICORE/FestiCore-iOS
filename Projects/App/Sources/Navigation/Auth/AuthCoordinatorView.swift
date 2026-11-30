@@ -4,6 +4,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FeatureAssembly
 import SwiftUI
 import TCAFlow
@@ -81,12 +82,13 @@ private extension AuthCoordinatorView {
       Text("기존 축제 저장 목록")
         .font(.title2.bold())
       Text("이 기기에 저장된 축제 목록을 현재 계정으로 가져올까요? 가져오지 않으면 기존 목록은 삭제돼요.")
-      Button("가져오기") { send(.resolveMigration(true)) }
+      Button("가져오기") { AnalyticsScreen.authMigration.trackAction(.confirm) { send(.resolveMigration(true)) } }
         .buttonStyle(.borderedProminent)
-      Button("가져오지 않고 삭제") { send(.resolveMigration(false)) }
+      Button("가져오지 않고 삭제") { AnalyticsScreen.authMigration.trackAction(.discard) { send(.resolveMigration(false)) } }
         .buttonStyle(.plain)
     }
     .padding(24)
+    .festiAnalyticsScreen(.authMigration)
   }
 
   @ViewBuilder
@@ -96,12 +98,13 @@ private extension AuthCoordinatorView {
       spacing: 16
     ) {
       Text(store.message ?? "회원 정보를 확인할 수 없어요.")
-      Button("다시 시도") { send(.retryTapped) }
+      Button("다시 시도") { AnalyticsScreen.authRetry.trackAction(.retry) { send(.retryTapped) } }
         .buttonStyle(.borderedProminent)
         .disabled(store.isLoading)
-      Button("취소") { send(.dismissFlow) }
+      Button("취소") { AnalyticsScreen.authRetry.trackAction(.cancel) { send(.dismissFlow) } }
         .buttonStyle(.plain)
     }
     .padding(24)
+    .festiAnalyticsScreen(.authRetry)
   }
 }

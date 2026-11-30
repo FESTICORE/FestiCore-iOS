@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -40,7 +41,7 @@ struct FestivalLiveBoardCrewSection: View {
 
   var body: some View {
     if !hasSession {
-      FestivalLiveBoardLoginCard(title: "크루와 함께 보려면 로그인") { send(.crewLoginTapped) }
+      FestivalLiveBoardLoginCard(title: "크루와 함께 보려면 로그인") { AnalyticsScreen.liveBoard.trackAction(.signIn) { send(.crewLoginTapped) } }
     } else if let crew = store.snapshot?.crew {
       FestivalLiveBoardCrewCard(
         crew: FestivalLiveBoardPresentation.crew(
@@ -52,11 +53,13 @@ struct FestivalLiveBoardCrewSection: View {
         showsGather: showsGather,
         canGather: !showsOfflineStatus && (crew.gatherAvailableAt.map { $0 <= now } ?? true),
         onGather: {
-          send(.gatherCrewTapped)
+          AnalyticsScreen.liveBoard.trackAction(.openGather) { send(.gatherCrewTapped) }
         },
-        onZoneTap: { send(.crewZoneTapped($0)) },
+        onZoneTap: { zoneID in
+          AnalyticsScreen.liveBoard.trackAction(.openZone) { send(.crewZoneTapped(zoneID)) }
+        },
         onOpen: {
-          send(.crewTapped)
+          AnalyticsScreen.liveBoard.trackAction(.openCrew) { send(.crewTapped) }
         }
       )
     } else if store.snapshot == nil, !store.isUnavailable {
@@ -68,7 +71,7 @@ struct FestivalLiveBoardCrewSection: View {
         title: "내 크루를 불러오지 못했어요",
         message: loadingMessage
       )
-      .action(FCCardAction("다시 시도") { send(.retryTapped) })
+      .action(FCCardAction("다시 시도") { AnalyticsScreen.liveBoard.trackAction(.retry) { send(.retryTapped) } })
     } else {
       FCEmptyCard(
         title: "아직 크루가 없어요",

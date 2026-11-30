@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -21,7 +22,7 @@ public struct BearerRoleChoiceView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back)
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.bearerRoleChoice.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         VStack(
           alignment: .leading,
@@ -47,7 +48,7 @@ public struct BearerRoleChoiceView: View {
           "다음",
           isEnabled: store.role != nil
         ) {
-          send(.nextTapped)
+          AnalyticsScreen.bearerRoleChoice.trackAction(.next) { send(.nextTapped) }
         }
         .padding(
           .horizontal,
@@ -61,6 +62,7 @@ public struct BearerRoleChoiceView: View {
       }
     }
     .background(FestiCoreSemanticColor.backgroundNormal.color)
+    .festiAnalyticsScreen(.bearerRoleChoice)
   }
 }
 
@@ -83,7 +85,7 @@ private extension BearerRoleChoiceView {
   func roleCard(_ role: BearerRoleChoiceFeature.Role) -> some View {
     let isSelected = store.role == role
     return Button {
-      send(.roleTapped(role))
+      AnalyticsScreen.bearerRoleChoice.trackAction(.select) { send(.roleTapped(role)) }
     } label: {
       HStack(spacing: FestiCoreSpacing.marginM12) {
         Image(asset: icon(role))

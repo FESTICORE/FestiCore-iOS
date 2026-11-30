@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestiCoreUtility
@@ -35,7 +36,7 @@ struct FestivalLiveBoardScreen: View {
             .onEnded { value in
               guard value.translation.width > 80,
                     value.translation.width > abs(value.translation.height) * 1.5 else { return }
-              send(.backToFestivalList)
+              AnalyticsScreen.liveBoard.trackAction(.back) { send(.backToFestivalList) }
             }
         )
         .accessibilityHidden(true)
@@ -147,7 +148,7 @@ private extension FestivalLiveBoardScreen {
                       maxWidth: .infinity,
                       alignment: .leading
                     )
-                  Button("다시 시도") { send(.retryMySchedule) }
+                  Button("다시 시도") { AnalyticsScreen.liveBoard.trackAction(.retrySchedule) { send(.retryMySchedule) } }
                     .festiCoreFont(.baseCaption1Bold)
                 }
                 .festiCoreFont(.baseCaption1Regular)
@@ -223,7 +224,7 @@ private extension FestivalLiveBoardScreen {
     if store.bearerFlagID != nil {
       FCTopBar(.logoBearer)
         .backgroundColor(.backgroundNormal)
-        .onBearer { send(.bearerTapped) }
+        .onBearer { AnalyticsScreen.liveBoard.trackAction(.openBearer) { send(.bearerTapped) } }
         .trailingAction { send(.notificationTapped) }
         .badgeCount(store.notificationUnreadCount)
     } else {
@@ -319,7 +320,7 @@ private extension FestivalLiveBoardScreen {
       alignment: .leading,
       spacing: FestiCoreSpacing.paddingP4
     ) {
-      Button { send(.festivalSwitchTapped) } label: {
+      Button { AnalyticsScreen.liveBoard.trackAction(.openSwitcher) { send(.festivalSwitchTapped) } } label: {
         HStack(spacing: FestiCoreSpacing.paddingP8) {
           Text(festival.name)
             .lineLimit(2)
@@ -407,7 +408,7 @@ private extension FestivalLiveBoardScreen {
         )
         Button(
           "다시 시도",
-          action: { send(.onlineDetailOnAppear) }
+          action: { AnalyticsScreen.liveBoard.trackAction(.retry) { send(.onlineDetailOnAppear) } }
         )
         .festiCoreFont(.baseCaption1Bold)
       }
@@ -480,13 +481,13 @@ private extension FestivalLiveBoardScreen {
         title: "오늘의 기록을 불러오지 못했어요",
         message: "연결을 확인한 뒤 다시 시도해 주세요."
       )
-      .action(FCCardAction("다시 시도") { send(.retryMySchedule) })
+      .action(FCCardAction("다시 시도") { AnalyticsScreen.liveBoard.trackAction(.retrySchedule) { send(.retryMySchedule) } })
     } else if model.hasSession, model.liveBoardUnavailable {
       FCEmptyCard(
         title: "오늘의 기록을 불러오지 못했어요",
         message: "연결을 확인한 뒤 다시 시도해 주세요."
       )
-      .action(FCCardAction("다시 시도") { send(.retryLiveBoard) })
+      .action(FCCardAction("다시 시도") { AnalyticsScreen.liveBoard.trackAction(.retry) { send(.retryLiveBoard) } })
     } else if model.hasSession {
       FCSkeletonView(.round(cornerRadius: FestiCoreRadius.r16))
         .frame(height: 164)

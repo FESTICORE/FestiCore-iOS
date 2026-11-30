@@ -138,14 +138,29 @@ extension AnalyticsUseCase: DependencyKey {
   }
 
   static func includesSentryInteractionMetric(_ event: AnalyticsEvent) -> Bool {
-    guard case let .uiAction(
-      action,
-      _
-    ) = event else { return true }
-    switch action {
-    case .launchGuestContinue, .flagDiscovery, .timetableSchedulePick, .timetableScheduleRetry,
-         .crewCreate, .notificationRowOpen, .notificationPreferenceChange:
-      return false
+    switch event {
+    case let .screenView(screen, _):
+      switch screen {
+      case .festivalList, .festivalFlag, .flagDetail, .liveBoard, .timetable, .crew,
+           .notificationInbox, .prepGuide, .profile, .web:
+        return true
+      default:
+        return false
+      }
+
+    case let .uiAction(action, _):
+      switch action {
+      case .loginGoogle, .loginApple, .loginRetry, .tabLive, .tabTimetable, .tabFlag, .tabMy,
+           .festivalLiveActivity, .festivalSearch, .festivalFilter, .festivalRefresh, .festivalTicket,
+           .festivalDirections, .festivalPackDownload, .flagSort, .flagFollow, .timetableSearch,
+           .timetableNotify, .timetableMineOnly, .timetableDaySelect, .crewJoin, .crewInviteLink,
+           .crewStateShare, .crewGather, .notificationOpen, .prepGuideNext, .prepGuideSkip,
+           .profileSettings, .profileLogout, .profileWithdraw:
+        return true
+      default:
+        return false
+      }
+
     default:
       return true
     }

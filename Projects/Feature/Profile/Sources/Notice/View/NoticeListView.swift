@@ -4,6 +4,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreUtility
 import NoticeDomainInterface
@@ -20,13 +21,14 @@ public struct NoticeListView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: "공지사항")
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.noticeList.trackAction(.back) { send(.backTapped) } }
       content
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background(FestiCoreSemanticColor.backgroundNormal.color)
     .toolbar(.hidden, for: .navigationBar)
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.noticeList)
   }
 }
 
@@ -49,7 +51,7 @@ private extension NoticeListView {
                 .frame(height: 1)
                 .padding(.leading, FestiCoreSpacing.paddingP16)
             }
-            FCListRow(notice.title) { send(.noticeTapped(notice.id)) }
+            FCListRow(notice.title) { AnalyticsScreen.noticeList.trackAction(.openNotice) { send(.noticeTapped(notice.id)) } }
               .value(notice.publishedAt.formatted(.noticeDay))
           }
         }
@@ -80,7 +82,7 @@ private extension NoticeListView {
         .festiCoreFont(.baseBodyRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
       if retry {
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.noticeList.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }

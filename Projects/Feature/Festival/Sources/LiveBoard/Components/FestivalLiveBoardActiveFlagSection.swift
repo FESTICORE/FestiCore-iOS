@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -54,7 +55,7 @@ struct FestivalLiveBoardActiveFlagSection: View {
           title: "활성 깃발을 불러오지 못했어요",
           message: loadingMessage
         )
-        .action(FCCardAction("다시 시도") { send(.retryTapped) })
+        .action(FCCardAction("다시 시도") { AnalyticsScreen.liveBoard.trackAction(.retry) { send(.retryTapped) } })
       } else {
         FCEmptyCard(
           icon: .flag20,

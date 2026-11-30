@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -44,6 +45,7 @@ public struct BearerProfileView: View {
     }
     .fcAlert($store.scope(state: \.destination?.alert, action: \.destination.alert))
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.bearerProfile)
   }
 }
 
@@ -54,7 +56,7 @@ extension BearerProfileView {
         .back,
         title: store.isEditMode ? "프로필 수정" : "깃발 프로필"
       )
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.bearerProfile.trackAction(.back) { send(.backTapped) } }
       if store.isLoading {
         loadingContent
       } else {
@@ -104,7 +106,7 @@ extension BearerProfileView {
               saveTitle,
               isEnabled: store.canSave
             ) {
-              send(.saveTapped)
+              AnalyticsScreen.bearerProfile.trackAction(.save) { send(.saveTapped) }
             }
           }
         }
@@ -119,7 +121,7 @@ extension BearerProfileView {
         Text("깃발 프로필을 불러오지 못했어요")
           .festiCoreFont(.baseBodyMedium)
           .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.bearerProfile.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -174,7 +176,7 @@ extension BearerProfileView {
     VStack(alignment: .leading, spacing: FestiCoreSpacing.marginM8) {
       FCPhotoPicker(photoState) {
         if store.isUploadingPhoto {
-          send(.photoCancelTapped)
+          AnalyticsScreen.bearerProfile.trackAction(.cancelPhoto) { send(.photoCancelTapped) }
         } else {
           isPhotoPickerPresented = true
         }
@@ -197,7 +199,7 @@ extension BearerProfileView {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: FestiCoreSpacing.marginM8) {
           ForEach(BearerFlagTag.allCases, id: \.self) { tag in
-            FCChip(tag.title) { send(.tagTapped(tag)) }
+            FCChip(tag.title) { AnalyticsScreen.bearerProfile.trackAction(.selectTag) { send(.tagTapped(tag)) } }
               .isSelected(store.tags.contains(tag))
           }
         }
@@ -224,7 +226,7 @@ extension BearerProfileView {
       ) {
         ForEach(store.zones) { zone in
           BearerZoneButton(name: zone.name, isSelected: store.homeZoneID == zone.id) {
-            send(.zoneTapped(zone.id))
+            AnalyticsScreen.bearerProfile.trackAction(.selectZone) { send(.zoneTapped(zone.id)) }
           }
         }
       }
@@ -239,13 +241,20 @@ extension BearerProfileView {
     ) {
       sectionLabel("오늘 계획 · 함께하는 기수", count: nil)
       VStack(spacing: .zero) {
-        FCListRow("오늘 계획") { send(.planTapped) }
+        FCListRow("오늘 계획") {
+          AnalyticsScreen.bearerProfile.trackAction(.openPlan) { send(.planTapped) }
+        }
           .value(store.plan.isEmpty ? "고르기" : "\(store.plan.count)개 선택")
-        FCListRow("팔로워에게 오늘 계획 보여주기", isOn: Binding(
-          get: { store.planVisible },
-          set: { send(.planVisibleChanged($0)) }
-        ))
-        FCListRow("공동 기수 초대") { send(.inviteTapped) }
+        FCListRow(
+          "팔로워에게 오늘 계획 보여주기",
+          isOn: Binding(
+            get: { store.planVisible },
+            set: { visible in
+              AnalyticsScreen.bearerProfile.trackAction(.changePreference) { send(.planVisibleChanged(visible)) }
+            }
+          )
+        )
+        FCListRow("공동 기수 초대") { AnalyticsScreen.bearerProfile.trackAction(.invite) { send(.inviteTapped) } }
           .value(store.coBearerText)
       }
       // Figma S10 Card: 모서리 16 안에 행을 자르고 1pt 테두리를 두른다.
@@ -303,8 +312,8 @@ extension BearerProfileView {
       spacing: .zero
     ) {
       actionBar {
-        FCPrimaryButton("완료") { send(.doneTapped) }
-        FCButton("공동 기수 초대하기") { send(.inviteTapped) }
+        FCPrimaryButton("완료") { AnalyticsScreen.bearerProfile.trackAction(.finish) { send(.doneTapped) } }
+        FCButton("공동 기수 초대하기") { AnalyticsScreen.bearerProfile.trackAction(.invite) { send(.inviteTapped) } }
           .style(.ghost)
           .isEnabled(!store.isInviting)
       }

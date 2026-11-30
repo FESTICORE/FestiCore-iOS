@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestivalDomainInterface
 import SwiftUI
@@ -26,7 +27,7 @@ public struct FestivalZoneMapView: View {
         .back,
         title: "존 지도"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.zoneMap.trackAction(.back) { send(.backTapped) } }
       if store.live.isOffline {
         FCOfflineBadge(FestivalLiveBoardPresentation.offlineText(
           receivedAt: store.live.receivedAt,
@@ -41,6 +42,7 @@ public struct FestivalZoneMapView: View {
     }
     .background(FestiCoreSemanticColor.backgroundNormal.color.ignoresSafeArea())
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.zoneMap)
   }
 }
 
@@ -85,7 +87,9 @@ private extension FestivalZoneMapView {
             model: model,
             selectedZoneID: store.selectedZoneID,
             width: proxy.size.width,
-            onZoneTap: { send(.zoneTapped($0)) },
+            onZoneTap: { zoneID in
+              AnalyticsScreen.zoneMap.trackAction(.selectZone) { send(.zoneTapped(zoneID)) }
+            },
             onBackgroundTap: { send(.mapBackgroundTapped) }
           )
           .padding(
@@ -123,7 +127,7 @@ private extension FestivalZoneMapView {
     }
     .overlay(alignment: .top) {
       if store.isMapChanged {
-        FCBanner("지도가 바뀌었어요 · 팩을 업데이트해 주세요") { send(.updatePackTapped) }
+        FCBanner("지도가 바뀌었어요 · 팩을 업데이트해 주세요") { AnalyticsScreen.zoneMap.trackAction(.update) { send(.updatePackTapped) } }
           .icon(.triangleExclamation16)
           .padding(FestiCoreSpacing.paddingP16)
       }
@@ -158,7 +162,7 @@ private extension FestivalZoneMapView {
     } else if let banner = model.bottomBanner {
       switch banner {
       case .followGuide:
-        FCBanner("깃발을 팔로우하면 지도에 크게 보여요") { send(.followGuideTapped) }
+        FCBanner("깃발을 팔로우하면 지도에 크게 보여요") { AnalyticsScreen.zoneMap.trackAction(.openFlag) { send(.followGuideTapped) } }
           .icon(.triangleExclamation16)
       case .flagsDisabled:
         FCBanner("지금은 깃발 위치를 볼 수 없어요 · 크루만 보여요") {}
@@ -208,7 +212,9 @@ private extension FestivalZoneMapView {
               value: model.countText(zone.id)
             )
           },
-          onTap: { send(.zoneTapped($0)) }
+          onTap: { zoneID in
+            AnalyticsScreen.zoneMap.trackAction(.selectZone) { send(.zoneTapped(zoneID)) }
+          }
         )
       }
       .padding(FestiCoreSpacing.paddingP16)
@@ -221,7 +227,7 @@ private extension FestivalZoneMapView {
         .festiCoreFont(.baseBodyMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
         .multilineTextAlignment(.center)
-      FCButton("다시 시도") { send(.retryTapped) }
+      FCButton("다시 시도") { AnalyticsScreen.zoneMap.trackAction(.retry) { send(.retryTapped) } }
         .style(.secondary)
         .size(.medium)
     }

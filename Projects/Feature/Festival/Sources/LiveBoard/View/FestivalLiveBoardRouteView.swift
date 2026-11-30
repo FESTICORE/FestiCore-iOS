@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -22,7 +23,7 @@ public struct FestivalLiveBoardRouteView: View {
             .back,
             title: "라이브 보드"
           )
-            .onBack { send(.backToFestivalList) }
+            .onBack { AnalyticsScreen.liveBoard.trackAction(.back) { send(.backToFestivalList) } }
           Group {
             if store.viewState == .loading {
               FestivalLiveBoardSkeletonView()

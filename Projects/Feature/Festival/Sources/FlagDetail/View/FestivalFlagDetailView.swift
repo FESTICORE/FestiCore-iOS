@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -78,7 +79,7 @@ private extension FestivalFlagDetailView {
       isTopBarOnImage && store.offlineText == nil ? .backOnImage : .back,
       title: store.detail?.name ?? ""
     )
-    .onBack { send(.backTapped) }
+    .onBack { AnalyticsScreen.flagDetail.trackAction(.back) { send(.backTapped) } }
 
     if let detail = store.detail {
       bar.shareLink(
@@ -192,7 +193,7 @@ private extension FestivalFlagDetailView {
         .festiCoreFont(.baseBodyMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
 
-      FCButton("다시 시도") { send(.retryTapped) }
+      FCButton("다시 시도") { AnalyticsScreen.flagDetail.trackAction(.retry) { send(.retryTapped) } }
         .style(.secondary)
         .size(.medium)
     }
@@ -227,7 +228,9 @@ private extension FestivalFlagDetailView {
         "잠금화면에 표시",
         isOn: Binding(
           get: { store.isPinned },
-          set: { send(.lockScreenToggled($0)) }
+          set: { enabled in
+            AnalyticsScreen.flagDetail.trackAction(.changePreference) { send(.lockScreenToggled(enabled)) }
+          }
         )
       )
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
@@ -236,7 +239,7 @@ private extension FestivalFlagDetailView {
 
   /// 내 깃발(원래 기수·공동 기수 없음)에만 보이는 '다른 페스티벌로 옮기기'. 신고 줄과 같은 스타일이다.
   var transferButton: some View {
-    return Button { send(.transferTapped) } label: {
+    return Button { AnalyticsScreen.flagDetail.trackAction(.openTransfer) { send(.transferTapped) } } label: {
       Text("다른 페스티벌로 옮기기")
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)
@@ -250,7 +253,7 @@ private extension FestivalFlagDetailView {
 
   /// 계획 아래 가운데 신고 버튼. 누르면 사유 선택 시트를 띄운다.
   var reportButton: some View {
-    return Button { send(.reportTapped) } label: {
+    return Button { AnalyticsScreen.flagDetail.trackAction(.openReport) { send(.reportTapped) } } label: {
       Text("신고하기")
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)

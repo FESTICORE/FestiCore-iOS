@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -25,7 +26,7 @@ public struct SettingsHomeView: View {
         .back,
         title: "설정"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.settingsHome.trackAction(.back) { send(.backTapped) } }
 
       ScrollView {
         VStack(spacing: FestiCoreSpacing.paddingP24) {
@@ -65,17 +66,18 @@ public struct SettingsHomeView: View {
           dismissesOnDimTap: true
         )
     }
+    .festiAnalyticsScreen(.settingsHome)
   }
 }
 
 private extension SettingsHomeView {
   var appGroup: some View {
     return section("앱") {
-      FCListRow("알림") { send(.notificationsTapped) }
+      FCListRow("알림") { AnalyticsScreen.settingsHome.trackAction(.openNotifications) { send(.notificationsTapped) } }
       rowDivider
-      FCListRow("잠금화면") { send(.lockScreenTapped) }
+      FCListRow("잠금화면") { AnalyticsScreen.settingsHome.trackAction(.openLockScreen) { send(.lockScreenTapped) } }
       rowDivider
-      FCListRow("화면 모드") { send(.appearanceTapped) }
+      FCListRow("화면 모드") { AnalyticsScreen.settingsHome.trackAction(.openAppearance) { send(.appearanceTapped) } }
         .value(store.appearanceMode.summary)
     }
   }
@@ -102,22 +104,22 @@ private extension SettingsHomeView {
 
   var accountGroup: some View {
     return section("계정") {
-      FCListRow("계정") { send(.accountTapped) }
+      FCListRow("계정") { AnalyticsScreen.settingsHome.trackAction(.openAccount) { send(.accountTapped) } }
         .value(store.profile?.user.nickname)
     }
   }
 
   var informationGroup: some View {
     return section("정보") {
-      FCListRow("공지사항") { send(.noticeTapped) }
+      FCListRow("공지사항") { AnalyticsScreen.settingsHome.trackAction(.openNotice) { send(.noticeTapped) } }
       rowDivider
-      FCListRow("정보 출처") { send(.sourcesTapped) }
+      FCListRow("정보 출처") { AnalyticsScreen.settingsHome.trackAction(.openSources) { send(.sourcesTapped) } }
       rowDivider
-      FCListRow("이용약관") { send(.termsTapped) }
+      FCListRow("이용약관") { AnalyticsScreen.settingsHome.trackAction(.openTerms) { send(.termsTapped) } }
       rowDivider
-      FCListRow("개인정보 처리방침") { send(.privacyTapped) }
+      FCListRow("개인정보 처리방침") { AnalyticsScreen.settingsHome.trackAction(.openPrivacy) { send(.privacyTapped) } }
       rowDivider
-      FCListRow("위치기반서비스 이용약관") { send(.locationTermsTapped) }
+      FCListRow("위치기반서비스 이용약관") { AnalyticsScreen.settingsHome.trackAction(.openLocationTerms) { send(.locationTermsTapped) } }
     }
   }
 
