@@ -1,0 +1,310 @@
+name: Sentry symbol receipt (one-time)
+
+on:
+  push:
+    branches: [feature/release-privacy-manifest]
+    paths: [.github/workflows/sentry-symbol-receipt-once.yml]
+
+permissions: {}
+
+concurrency:
+  group: festicore-sentry-symbol-receipt-once
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'FESTICORE/FestiCore-iOS' &&
+      github.ref == 'refs/heads/feature/release-privacy-manifest' &&
+      github.run_attempt == '1' &&
+      startsWith(github.event.head_commit.message, 'Sentry 심볼 수신을 한 번 검증한다 #676')
+    runs-on: [self-hosted, macOS, X64]
+    timeout-minutes: 25
+    steps:
+      - name: Verify retained symbol receipts in Sentry DE
+        shell: bash
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          /usr/bin/python3 -I - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import plistlib
+          import re
+          import subprocess
+          import zipfile
+          import os
+          import shutil
+          import ssl
+          import tempfile
+          import time
+          from http.client import HTTPException
+          from urllib.error import HTTPError
+          from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+          ARCHIVE = Path.home() / "Library/Developer/Xcode/Archives/2026-11-30/FestiCore 2026-11-30 14.53.40.xcarchive"
+          ANDROID_INPUTS = Path.home() / "Library/Caches/FestiCoreSentrySymbolReceiptAndroidPR241"
+          ANDROID_BUNDLE = "bundle/prodRelease/app-prod-release.aab"
+          ANDROID_MAPPING = "mapping/prodRelease/mapping.txt"
+
+          def digest(path, algorithm):
+              with path.open("rb") as source:
+                  result = hashlib.new(algorithm)
+                  for block in iter(lambda: source.read(1048576), b""):
+                      result.update(block)
+                  return result.hexdigest()
+
+          def uuid_rows(path):
+              result = subprocess.run(["/usr/bin/dwarfdump", "--uuid", str(path)], check=True, capture_output=True, text=True, timeout=15, env=TOOL_ENV)
+              return [(uuid.lower(), arch) for uuid, arch in re.findall(r"^UUID: ([\da-fA-F-]{36}) \(([^)]+)\)", result.stdout, re.M)]
+
+          def inventory():
+              root = ARCHIVE / "dSYMs"
+              return sorted((str(path.relative_to(root)), uuid, arch, digest(path, "sha256"), digest(path, "sha1"))
+                            for path in root.glob("*.dSYM/Contents/Resources/DWARF/*") if path.is_file() and path.resolve() == path
+                            for uuid, arch in uuid_rows(path))
+
+          def plist(path):
+              with path.open("rb") as source:
+                  return plistlib.load(source)
+
+          def shipped():
+              app = ARCHIVE / "Products/Applications/FestiCore.app"
+              files = sorted(set([app / "FestiCore", *app.rglob("*.dylib")] +
+                  [bundle / plist(bundle / "Info.plist")["CFBundleExecutable"]
+                  for bundle in [*app.rglob("*.appex"), *app.rglob("*.framework")]
+                  if (bundle / "Info.plist").is_file()]))
+              return [(str(path.relative_to(app)), uuid, arch) for path in files for uuid, arch in uuid_rows(path)]
+
+          BASE = "https://de.sentry.io"
+          ORG = "festicore"
+          IOS = "festicore-ios"
+          ANDROID = "festicore-android"
+          ANDROID_ID = "9a7972d6-9447-3bcc-a026-d89271011589"
+          MAPPING_HASH = "8126406f6eeede0e6ff28fffd1da128a867b7c66440f7e0df86882a3e41687ff"
+          CLI = Path("/opt/homebrew/Cellar/sentry-cli/3.7.0/bin/sentry-cli")
+          TOOL_ENV = {
+              "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+              "LANG": "en_US.UTF-8",
+              "SENTRY_LOAD_DOTENV": "0",
+              "NO_PROXY": "*",
+              "no_proxy": "*",
+          }
+
+
+          class VerificationError(Exception):
+              pass
+
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+
+          def require(condition, message):
+              if not condition:
+                  raise VerificationError(message)
+
+
+          def stage_inputs():
+              info = plist(ARCHIVE / "Info.plist")
+              props = info["ApplicationProperties"]
+              require(info["SchemeName"] == "FestiCore-Stage" and
+                      (props["CFBundleIdentifier"], props["CFBundleShortVersionString"], props["CFBundleVersion"]) ==
+                      ("io.festiCore.co", "1.0.0", "2611301449"), "Stage archive identity mismatch")
+              rows = inventory()
+              fingerprint = hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()
+              require(len(rows) == 86 and len({row[1] for row in rows}) == 86 and
+                      fingerprint == "83476f61fa8fce8b1db9711a460108f8f3bbd7c48128c8cdeb6595e1ce0dd211",
+                      "Stage symbol inventory mismatch")
+              expected_ids = {
+                  "FestiCore": "2ba2c11c-ab10-3f14-8db1-cda2683dbd6b",
+                  "PlugIns/FestiCoreLiveActivityExtension.appex/FestiCoreLiveActivityExtension": "d8048cc9-0f0b-3389-b5fe-3834090d48b8",
+                  "PlugIns/FestiCoreNotificationServiceExtension.appex/FestiCoreNotificationServiceExtension": "9fb48e12-8f8b-3aff-a81d-b17d120c1123",
+              }
+              binaries = shipped()
+              require(all((path, debug_id, "arm64") in binaries for path, debug_id in expected_ids.items()),
+                      "Stage app or extension UUID mismatch")
+              covered = {(debug_id, arch) for _, debug_id, arch in binaries}
+              missing = covered - {(uid, arch) for _, uid, arch, _, _ in rows}
+              for uid, arch in sorted(missing):
+                  print(f"stage_missing_debug_id={uid} arch={arch}", flush=True)
+              require(len(covered) == 78 and not missing, "Stage packaged Mach-O coverage mismatch")
+              for rel, uid, arch, _, _ in rows:
+                  scope = "packaged" if (uid, arch) in covered else "archive_only"
+                  print(f"stage_symbol scope={scope} debug_id={uid} arch={arch} path={json.dumps(rel)}", flush=True)
+              print(f"ios_stage=1.0.0(2611301449) archive_run=46362145164 dsyms=86 packaged_macho=78 inventory_sha256={fingerprint}", flush=True)
+              return rows, {uid: ("macho", arch, sha1) for _, uid, arch, _, sha1 in rows}
+
+
+          def android_inputs():
+              outputs = ANDROID_INPUTS.resolve(strict=True)
+              aab = outputs / ANDROID_BUNDLE
+              mapping = outputs / ANDROID_MAPPING
+              require(aab.resolve() == aab and mapping.resolve() == mapping and
+                      digest(aab, "sha256") == "ed0eea666e97136e90261f1b283a1a16bcbfc2de3ea92bd2a8164150a208429f" and
+                      digest(mapping, "sha256") == MAPPING_HASH, "Android artifact hash mismatch")
+              with zipfile.ZipFile(aab) as bundle:
+                  require(not any(re.fullmatch(r"META-INF/[^/]+\.(SF|RSA|DSA|EC)", name, re.I)
+                                  for name in bundle.namelist()), "Expected unsigned Android archive")
+                  meta = bundle.read("base/assets/sentry-debug-meta.properties").decode()
+                  require(re.findall(r"^io\.sentry\.ProguardUuids=(.+)$", meta, re.M) == [ANDROID_ID],
+                          "Android packaged mapping UUID mismatch")
+                  with bundle.open("BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map") as source:
+                      checksum = hashlib.sha256()
+                      for block in iter(lambda: source.read(1048576), b""):
+                          checksum.update(block)
+                  require(checksum.hexdigest() == MAPPING_HASH, "Embedded mapping differs")
+              print(f"android_unsigned_verification=1.0.0(1) source=beae5a3b5ee991efc604eb36b9f8231915fac544 mapping_uuid={ANDROID_ID}", flush=True)
+              return mapping, {ANDROID_ID: ("proguard", "any", digest(mapping, "sha1"))}
+
+
+          def validate_cli(directory):
+              root = Path(directory)
+              for parent in (root, *root.parents):
+                  for name in (".sentryclirc", ".env", "sentry.properties"):
+                      candidate = parent / name
+                      require(not candidate.exists() and not candidate.is_symlink(), "Unexpected ambient Sentry CLI configuration")
+              require(ssl.create_default_context().cert_store_stats()["x509_ca"] > 0,
+                      "System Python has no trusted CAs")
+              require(CLI.resolve() == CLI and
+                      digest(CLI, "sha256") == "10ccaaa39e6eee2b52034546f5f617533fdc76c64aa75c3038887045da1a367d",
+                      "Sentry CLI hash mismatch")
+              result = subprocess.run([str(CLI), "--version"], cwd=directory, env={**TOOL_ENV, "HOME": directory},
+                                      capture_output=True, text=True, timeout=15, check=False)
+              require(result.returncode == 0 and result.stdout.strip() == "sentry-cli 3.7.0",
+                      "Sentry CLI version mismatch")
+
+
+          def readback(opener, token, project, debug_id, expected):
+              path = f"/api/0/projects/{ORG}/{project}/files/dsyms/?debug_id={debug_id}"
+              request = Request(BASE + path, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+              for attempt in range(3):
+                  try:
+                      with opener.open(request, timeout=12) as response:
+                          require(response.status == 200, f"Sentry {project} unexpected HTTP status")
+                          require('rel="next"; results="true"' not in response.headers.get("Link", ""),
+                                  f"Sentry {project} {debug_id} readback has multiple pages")
+                          raw = response.read(1048576)
+                          try:
+                              payload = json.loads(raw)
+                          except ValueError:
+                              raise VerificationError(f"Sentry {project} {debug_id} invalid JSON") from None
+                          break
+                  except HTTPError as error:
+                      if error.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                          raise VerificationError(f"Sentry {project} {debug_id} HTTP {error.code}") from None
+                  except (OSError, HTTPException):
+                      if attempt == 2:
+                          raise VerificationError(f"Sentry {project} {debug_id} request failed") from None
+                  time.sleep(2 ** (attempt + 1))
+              require(isinstance(payload, list), f"Sentry {project} {debug_id} invalid readback shape")
+              for row in payload:
+                  require(isinstance(row, dict) and row.get("debugId") == debug_id and row.get("uuid") == debug_id and
+                          (row.get("symbolType"), row.get("cpuName"), row.get("sha1")) == expected,
+                          f"Sentry {project} {debug_id} debug file conflict")
+                  file_id = row.get("id", "")
+                  require(isinstance(file_id, str) and re.fullmatch(r"[0-9]+", file_id),
+                          f"Sentry {project} {debug_id} invalid server file ID")
+                  yield file_id
+
+
+          def upload(directory, token, project, arguments):
+              environment = {**TOOL_ENV, "HOME": directory, "XDG_CONFIG_HOME": directory,
+                             "XDG_DATA_HOME": directory, "SENTRY_URL": BASE, "SENTRY_AUTH_TOKEN": token}
+              try:
+                  result = subprocess.run([str(CLI), "--url", BASE, *arguments, "--org", ORG, "--project", project],
+                                          cwd=directory, env=environment, check=False, timeout=240,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              except subprocess.TimeoutExpired:
+                  print(f"upload_timeout project={project}", flush=True)
+                  return False
+              print(f"upload_exit project={project} code={result.returncode}", flush=True)
+              return result.returncode == 0
+
+
+          def process(token, directory, rows, mapping, targets):
+              opener = build_opener(ProxyHandler({}), NoRedirect())
+              missing = {project: set() for project in targets}
+              preflight_deadline = time.monotonic() + 300
+              for project, symbols in targets.items():
+                  for uid, expected in symbols.items():
+                      require(time.monotonic() < preflight_deadline, "Sentry preflight deadline reached")
+                      if not list(readback(opener, token, project, uid, expected)):
+                          missing[project].add(uid)
+              print(f"sentry_preflight missing_ios={len(missing[IOS])} missing_android={len(missing[ANDROID])}", flush=True)
+              successful = True
+              if missing[IOS]:
+                  snapshot = Path(directory) / "dSYMs"
+                  flags = []
+                  for rel, uid, _, sha256, _ in rows:
+                      if uid in missing[IOS]:
+                          target = snapshot / rel
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copyfile(ARCHIVE / "dSYMs" / rel, target)
+                          require(digest(target, "sha256") == sha256, "Copied Stage symbol hash mismatch")
+                          flags.extend(["--id", uid])
+                  successful = upload(directory, token, IOS, [
+                      "debug-files", "upload", "--type", "dsym", "--no-zips", "--require-all",
+                      "--wait-for", "120", *flags, str(snapshot),
+                  ])
+              if missing[ANDROID]:
+                  target = Path(directory) / "mapping.txt"
+                  shutil.copyfile(mapping, target)
+                  require(digest(target, "sha256") == MAPPING_HASH, "Copied Android mapping hash mismatch")
+                  successful = upload(directory, token, ANDROID, [
+                      "upload-proguard", "--require-one", "--uuid", ANDROID_ID, str(target),
+                  ]) and successful
+
+              print("sentry_post_upload_readback", flush=True)
+              pending = {project: set(symbols) for project, symbols in targets.items()}
+              failures = {}
+              deadline = time.monotonic() + 300
+              while any(pending.values()):
+                  for project, uuids in pending.items():
+                      for uid in sorted(uuids):
+                          if time.monotonic() >= deadline:
+                              break
+                          expected = targets[project][uid]
+                          try:
+                              ids = list(readback(opener, token, project, uid, expected))
+                          except VerificationError as error:
+                              failures[(project, uid)] = str(error)
+                              continue
+                          failures.pop((project, uid), None)
+                          for file_id in ids:
+                              print(f"receipt http=200 project={ORG}/{project} debug_id={uid} type={expected[0]} cpu={expected[1]} sha1={expected[2]} server_file_id={file_id}", flush=True)
+                          if ids:
+                              uuids.remove(uid)
+                  if not any(pending.values()) or time.monotonic() >= deadline:
+                      break
+                  time.sleep(5)
+              for project, uuids in pending.items():
+                  print(f"summary project={ORG}/{project} verified={len(targets[project]) - len(uuids)}/{len(targets[project])}", flush=True)
+                  for uid in sorted(uuids):
+                      reason = failures.get((project, uid), "Absent or readback deadline reached")
+                      print(f"unverified project={ORG}/{project} debug_id={uid} reason={reason}", flush=True)
+              require(not any(pending.values()) and successful, "Incomplete Sentry verification")
+
+
+          def main():
+              require((os.environ.get("RUNNER_OS"), os.environ.get("RUNNER_ARCH")) == ("macOS", "X64"),
+                      "Unexpected self-hosted runner labels")
+              token = os.environ.pop("SENTRY_AUTH_TOKEN", "")
+              rows, ios_expected = stage_inputs()
+              mapping, android_expected = android_inputs()
+              with tempfile.TemporaryDirectory(prefix="festicore-symbol-receipt-", dir="/private/tmp") as directory:
+                  validate_cli(directory)
+                  require(bool(token), "Protected Sentry token unavailable")
+                  process(token, directory, rows, mapping, {IOS: ios_expected, ANDROID: android_expected})
+
+
+          if __name__ == "__main__":
+              try:
+                  main()
+              except VerificationError as error:
+                  raise SystemExit(str(error)) from None
+              except Exception as error:
+                  raise SystemExit(f"Symbol verification stopped ({type(error).__name__})") from None
+          PY
