@@ -7,6 +7,7 @@
 
 import BearerDomainInterface
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import Foundation
 import Testing
 @testable import Bearer
@@ -25,9 +26,11 @@ struct BearerClaimFeatureTests {
 
   @Test("맞는 코드는 기수 등록 결과를 부모에게 알린다")
   func claims() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: BearerClaimFeature.State(festivalID: "fst_1")) {
       BearerClaimFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.date = .constant(now)
       $0.bearerUseCase = BearerUseCaseStub(claim: { festivalID, code in
         #expect(festivalID == "fst_1")
@@ -36,21 +39,28 @@ struct BearerClaimFeatureTests {
       })
     }
 
+    await store.send(.view(.submitTapped)) { $0.now = now }
+    #expect(analytics.value.isEmpty)
     await store.send(.view(.codeChanged("R4K9T2"))) { $0.code = "R4K9T2" }
     await store.send(.view(.submitTapped)) {
-      $0.now = now
       $0.isSubmitting = true
     }
     await store.receive(\.async.claim)
     await store.receive(\.inner.claimSucceeded) { $0.isSubmitting = false }
     await store.receive(.delegate(.claimed(festivalID: "fst_1", claim: BearerSample.claim)))
+    #expect(analytics.value == [.uiAction(
+      action: .submit,
+      screen: .bearerClaim
+    )])
   }
 
   @Test("틀린 코드는 남은 횟수를 보이고 서버 값이 없으면 직접 센다")
   func invalidCode() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: BearerClaimFeature.State(festivalID: "fst_1")) {
       BearerClaimFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.date = .constant(now)
       $0.bearerUseCase = BearerUseCaseStub(claim: { _, _ in throw BearerError.invalidCode(remainingAttempts: nil) })
     }
@@ -74,6 +84,10 @@ struct BearerClaimFeatureTests {
       $0.consecutiveFailures = 2
       $0.failure = .invalid(remainingAttempts: 1)
     }
+    #expect(analytics.value == [.uiAction(
+      action: .submit,
+      screen: .bearerClaim
+    )])
   }
 
   @Test("잠기면 입력을 비우고 1초마다 남은 시간을 줄인 뒤 풀어 준다")
@@ -124,9 +138,11 @@ struct BearerClaimFeatureTests {
 
   @Test("확인 중에 닫으면 진행 중인 등록 요청을 취소한다")
   func closeWhileSubmitting() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: BearerClaimFeature.State(festivalID: "fst_1")) {
       BearerClaimFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.date = .constant(now)
       $0.bearerUseCase = BearerUseCaseStub(claim: { _, _ in
         try await Task.never()
@@ -142,6 +158,10 @@ struct BearerClaimFeatureTests {
     await store.receive(\.async.claim)
     await store.send(.view(.backTapped))
     await store.receive(.delegate(.closeRequested)) { $0.isSubmitting = false }
+    #expect(analytics.value == [.uiAction(
+      action: .submit,
+      screen: .bearerClaim
+    )])
   }
 
   @Test("뒤로 가기는 닫기를 요청한다")

@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestivalDomainInterface
 import SwiftUI
@@ -32,6 +33,7 @@ public struct FestivalCrewMenuView: View {
       .horizontal,
       FestiCoreSpacing.paddingP16
     )
+    .festiAnalyticsScreen(.crewMenu)
   }
 }
 
@@ -66,20 +68,20 @@ private extension FestivalCrewMenuView {
       menuRow(
         "크루 이름 바꾸기",
         icon: Image(asset: .listCheck20)
-      ) { send(.renameTapped) }
+      ) { AnalyticsScreen.crewMenu.trackAction(.openEditor) { send(.renameTapped) } }
       menuRow(
         "초대 링크 다시 만들기",
         icon: Image(asset: .shareNodes)
-      ) { send(.rotateInviteTapped) }
+      ) { AnalyticsScreen.crewMenu.trackAction(.renewInvite) { send(.rotateInviteTapped) } }
       menuRow(
         "크루장 넘기기",
         icon: Image(asset: .users24)
-      ) { send(.transferTapped) }
+      ) { AnalyticsScreen.crewMenu.trackAction(.openTransfer) { send(.transferTapped) } }
       .disabled(store.members.isEmpty)
       menuRow(
         "크루원 내보내기",
         icon: Image(asset: .user24)
-      ) { send(.removeTapped) }
+      ) { AnalyticsScreen.crewMenu.trackAction(.removeMember) { send(.removeTapped) } }
       .disabled(store.members.isEmpty)
       menuRow(
         "크루 해산하기",
@@ -87,7 +89,7 @@ private extension FestivalCrewMenuView {
         isLast: true,
         tint: .labelNeutral,
         iconTint: .labelAssistive
-      ) { send(.dissolveTapped) }
+      ) { AnalyticsScreen.crewMenu.trackAction(.dissolve) { send(.dissolveTapped) } }
       Text("초대 링크를 다시 만들면 이전 링크는 바로 막혀요. 크루장은 넘기거나 해산해야 나갈 수 있어요.")
         .festiCoreFont(.baseCaption1Regular)
         .festiCoreLineBox(.baseCaption1Regular)
@@ -158,9 +160,9 @@ private extension FestivalCrewMenuView {
       .maxLength(Metric.nameLimit)
       .counter("\(store.nameDraft.count) / \(Metric.nameLimit)")
       HStack(spacing: FestiCoreSpacing.paddingP8) {
-        FCButton("이전") { send(.backTapped) }
+        FCButton("이전") { AnalyticsScreen.crewMenu.trackAction(.back) { send(.backTapped) } }
           .style(.secondary)
-        FCButton("저장") { send(.saveNameTapped) }
+        FCButton("저장") { AnalyticsScreen.crewMenu.trackAction(.save) { send(.saveNameTapped) } }
           .isFullWidth(true)
           .isEnabled(store.canSaveName)
       }
@@ -175,7 +177,7 @@ private extension FestivalCrewMenuView {
   var memberList: some View {
     VStack(spacing: .zero) {
       ForEach(store.members) { member in
-        Button { send(.memberTapped(member.id)) } label: {
+        Button { AnalyticsScreen.crewMenu.trackAction(.select) { send(.memberTapped(member.id)) } } label: {
           HStack(spacing: FestiCoreSpacing.marginM12) {
             FCAvatar(member.nickname)
             Text(member.nickname)
@@ -192,7 +194,7 @@ private extension FestivalCrewMenuView {
         }
         .buttonStyle(.plain)
       }
-      FCButton("이전") { send(.backTapped) }
+      FCButton("이전") { AnalyticsScreen.crewMenu.trackAction(.back) { send(.backTapped) } }
         .style(.secondary)
         .isFullWidth(true)
         .padding(

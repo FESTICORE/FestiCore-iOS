@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -30,6 +31,7 @@ public struct LoginView: View {
     }
     .overlay { decorations }
     .background(FestiCoreSemanticColor.backgroundNormal.color.ignoresSafeArea())
+    .festiAnalyticsScreen(.login)
   }
 }
 

@@ -7,6 +7,7 @@
 
 import ComposableArchitecture
 import FestivalDomainInterface
+import FestiCoreAnalyticsInterface
 import Foundation
 import Testing
 @testable import Timetable
@@ -58,6 +59,7 @@ struct TimetableSchedulePickTests {
 
   @Test func retryLoadsServerScheduleBeforeOpeningPickerWithoutSavingLocalEdits() async {
     let clock = TestClock()
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let attempts = LockIsolated(0)
     let store = makeStore(
       readyState(mine: ["lime"]),
@@ -73,7 +75,8 @@ struct TimetableSchedulePickTests {
         if attempt == 1 { throw .unavailable }
         try? await clock.sleep(for: .seconds(1))
         return FestivalSchedule(setIDs: ["noise", "removed-from-pack"])
-      }
+      },
+      track: { event in analytics.withValue { $0.append(event) } }
     )
 
     await store.send(.view(.timetableAppeared)) {
@@ -111,6 +114,16 @@ struct TimetableSchedulePickTests {
         selectedSetIDs: ["noise"]
       ))
     }
+    #expect(analytics.value == [
+      .uiAction(
+        action: .timetableScheduleRetry,
+        screen: .timetable
+      ),
+      .uiAction(
+        action: .timetableSchedulePick,
+        screen: .timetable
+      ),
+    ])
   }
 
   @Test func retryReplacesDeviceOnlyEditsWithNonemptyServerSelection() async {
@@ -466,7 +479,8 @@ private extension TimetableSchedulePickTests {
     fetch: @escaping @Sendable (String) async throws(FestivalScheduleError) -> FestivalSchedule = { _ throws(FestivalScheduleError) in
       Issue.record("이 테스트는 서버 일정을 읽지 않아야 한다")
       throw .unavailable
-    }
+    },
+    track: @escaping @Sendable (AnalyticsEvent) -> Void = { _ in }
   ) -> TestStoreOf<TimetableFeature> {
     TestStore(initialState: state) {
       TimetableFeature()
@@ -476,6 +490,7 @@ private extension TimetableSchedulePickTests {
         saveMySchedule: save
       )
       $0.date.now = now
+      $0.analyticsUseCase.track = track
     }
   }
 }

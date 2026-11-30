@@ -389,6 +389,10 @@ extension ProfileFeature {
     case .setBearerMode(let enabled):
       guard let userID = state.profile?.user.id else { return .none }
       state.bearerModeRequestUserID = userID
+      analyticsUseCase.track(.uiAction(
+        action: .changePreference,
+        screen: .profile
+      ))
       return .run { send in
         do {
           let bearerMode = try await authUseCase.setBearerMode(enabled: enabled)

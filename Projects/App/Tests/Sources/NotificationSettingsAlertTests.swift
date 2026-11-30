@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import Foundation
 import Testing
 import UIKit
@@ -30,6 +31,8 @@ struct NotificationSettingsAlertTests {
     state.authFlow.presentation = .launchLogin
     let store = TestStore(initialState: state) {
       MainTabCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
     }
 
     await store.send(.notificationPermissionResolved(.denied)) {

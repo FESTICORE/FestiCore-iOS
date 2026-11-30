@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -66,7 +67,7 @@ private extension TimetableView {
         FCCardAction(
           "다시 시도",
           style: .primary,
-          action: { send(.retryTapped) }
+          action: { AnalyticsScreen.timetable.trackAction(.retry) { send(.retryTapped) } }
         )
       )
       .padding(FestiCoreSpacing.paddingP16)
@@ -88,7 +89,7 @@ private extension TimetableView {
         filter
         if day.changedCount > 0 {
           FCBanner("시간표가 바뀌었어요 · \(day.changedCount)개 변경") {
-            send(.changeBannerTapped)
+            AnalyticsScreen.timetable.trackAction(.openNotice) { send(.changeBannerTapped) }
           }
           .padding(.horizontal, FestiCoreSpacing.paddingP16)
           .padding(.bottom, FestiCoreSpacing.paddingP16)
@@ -96,7 +97,9 @@ private extension TimetableView {
         TimetableBoard(
           store: store,
           day: day,
-          onSetTap: { send(.setTapped($0)) },
+          onSetTap: { setID in
+            AnalyticsScreen.timetable.trackAction(.openSet) { send(.setTapped(setID)) }
+          },
           onZoomEnd: { send(.zoomChanged($0)) },
           onDaySwipe: { send(.daySelected(store.selectedDayIndex + $0)) }
         )

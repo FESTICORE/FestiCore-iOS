@@ -130,6 +130,52 @@ jobs:
             bundle exec fastlane ios distribute_internal "version:$VERSION" "build_number:$BUILD_NUMBER" \
               "changelog:$PREFIX$(git log -1 --pretty=%s)"
           fi
+      - name: Verify approved release for automatic App Review
+        id: auto-review-preflight
+        if: steps.candidate.outputs.route == 'release' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          APP_REVIEW_APPROVED_SHA: ${{ vars.APP_REVIEW_APPROVED_SHA }}
+          APP_REVIEW_POLICY_SHA256: ${{ vars.APP_REVIEW_POLICY_SHA256 }}
+          BUILD_NUMBER: ${{ steps.deploy.outputs.build_number }}
+          APP_STORE_CONNECT_API_KEY_ID: ''
+          APP_STORE_CONNECT_ISSUER_ID: ''
+          APP_STORE_CONNECT_API_KEY_CONTENT: ''
+          FESTICORE_SENTRY_DSN: ''
+          FESTICORE_MIXPANEL_TOKEN: ''
+          MATCH_PASSWORD: ''
+          MATCH_KEYCHAIN_PASSWORD: ''
+          TUIST_TOKEN: ''
+        run: python3 Scripts/release-candidate.py preflight-auto
+      - name: Submit exact processed build for App Review
+        id: auto-review-submit
+        if: steps.auto-review-preflight.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+          BUILD_NUMBER: ${{ steps.deploy.outputs.build_number }}
+          INITIAL: ${{ steps.candidate.outputs.initial }}
+          FESTICORE_SENTRY_DSN: ''
+          FESTICORE_MIXPANEL_TOKEN: ''
+          MATCH_PASSWORD: ''
+          MATCH_KEYCHAIN_PASSWORD: ''
+          TUIST_TOKEN: ''
+        run: |
+          test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          bundle exec fastlane ios submit_for_review "version:$VERSION" "build_number:$BUILD_NUMBER" \
+            "initial:$INITIAL" "changelog_file:$RELEASE_DIRECTORY/notes.txt"
+      - name: Report automatic App Review outcome
+        if: always() && steps.candidate.outputs.route == 'release'
+        env:
+          PREFLIGHT: ${{ steps.auto-review-preflight.outcome }}
+          SUBMIT: ${{ steps.auto-review-submit.outcome }}
+        run: |
+          printf 'App Review 자동 검증 %s, 자동 제출 %s\n' "$PREFLIGHT" "$SUBMIT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$SUBMIT" != success ]]; then
+            printf '복구가 필요하면 Apple의 현재 심사와 선택 빌드를 먼저 확인하세요.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
       # 외부 베타 심사는 기존 Stage 경로만 실행한다.
       - name: Distribute to external TestFlight group
         if: steps.candidate.outputs.route == 'stage'

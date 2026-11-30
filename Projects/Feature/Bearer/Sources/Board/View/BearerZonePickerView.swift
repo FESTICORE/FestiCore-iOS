@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import SwiftUI
@@ -42,6 +43,7 @@ public struct BearerZonePickerView: View {
       .bottom,
       FestiCoreSpacing.paddingP16
     )
+    .festiAnalyticsScreen(.bearerZonePicker)
   }
 }
 
@@ -74,7 +76,7 @@ private extension BearerZonePickerView {
             zone.name,
             icon: .locationDot16
           ) {
-            send(.zoneTapped(zone.id))
+            AnalyticsScreen.bearerZonePicker.trackAction(.select) { send(.zoneTapped(zone.id)) }
           }
           .isSelected(zone.id == store.selectedZoneID)
         }

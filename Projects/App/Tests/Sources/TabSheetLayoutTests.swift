@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 import UIKit
@@ -27,7 +28,11 @@ final class TabSheetLayoutTests: XCTestCase {
       EmptyReducer<MainTabCoordinator.State, MainTabCoordinator.Action>()
     }
 
-    let bottom = try await bottomPixel(of: MainTabView(store: store))
+    let bottom = try await withDependencies {
+      $0.analyticsUseCase = .previewValue
+    } operation: {
+      try await bottomPixel(of: MainTabView(store: store))
+    }
 
     let sheet = UIColor(FestiCoreSemanticColor.backgroundElevated.color)
       .resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))

@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -30,6 +31,7 @@ public struct LoginModalView: View {
           )
       }
     }
+    .festiAnalyticsScreen(.loginSheet)
   }
 }
 
@@ -87,7 +89,7 @@ private extension LoginModalView {
         .horizontal,
         FestiCoreSpacing.paddingP20
       )
-      Button("나중에 할게요") { send(.closeTapped) }
+      Button("나중에 할게요") { AnalyticsScreen.loginSheet.trackAction(.cancel) { send(.closeTapped) } }
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)

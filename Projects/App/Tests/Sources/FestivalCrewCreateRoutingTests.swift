@@ -8,6 +8,7 @@
 import ComposableArchitecture
 import FeatureAssembly
 import FestivalDomainInterface
+import FestiCoreAnalyticsInterface
 import Foundation
 import Testing
 import TCAFlow
@@ -37,26 +38,33 @@ struct FestivalCrewCreateRoutingTests {
   private func send(
     _ action: FestivalCoordinator.FestivalScreen.Action,
     id: Int,
-    to state: inout MainTabCoordinator.State
+    to state: inout MainTabCoordinator.State,
+    track: @escaping @Sendable (AnalyticsEvent) -> Void = { _ in }
   ) {
-    _ = FestivalCoordinator().handleRoute(
-      state: &state.festivalState,
-      action: .router(.routeAction(
-        id: id,
-        action: action
-      ))
-    )
+    withDependencies {
+      $0.analyticsUseCase.track = track
+    } operation: {
+      _ = FestivalCoordinator().handleRoute(
+        state: &state.festivalState,
+        action: .router(.routeAction(
+          id: id,
+          action: action
+        ))
+      )
+    }
   }
 
   @Test("크루 만들기는 만들기 화면을 push하고 탭바를 숨기며, 뒤로 가면 라이브 보드로 돌아온다")
   func pushesCreateScreenAndGoesBack() {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     var state = liveBoardTabState()
     #expect(!state.shouldHideTabBar)
 
     send(
       .liveBoard(.delegate(.crewCreateRequested(festivalID: "festival"))),
       id: 1,
-      to: &state
+      to: &state,
+      track: { event in analytics.withValue { $0.append(event) } }
     )
     #expect(state.festivalState.routes.count == 3)
     #expect(state.festivalState.routes.last?.screen.crewCreate?.festivalID == "festival")
@@ -67,7 +75,8 @@ struct FestivalCrewCreateRoutingTests {
     send(
       .liveBoard(.delegate(.crewCreateRequested(festivalID: "festival"))),
       id: 1,
-      to: &state
+      to: &state,
+      track: { event in analytics.withValue { $0.append(event) } }
     )
     #expect(state.festivalState.routes.count == 3)
 
@@ -79,6 +88,10 @@ struct FestivalCrewCreateRoutingTests {
     #expect(state.festivalState.routes.count == 2)
     #expect(state.festivalState.routes.last?.screen.is(\.liveBoard) == true)
     #expect(!state.shouldHideTabBar)
+    #expect(analytics.value == [.uiAction(
+      action: .crewCreate,
+      screen: .liveBoard
+    )])
   }
 
   @Test("만든 뒤 크루 보기는 만들기 화면을 크루 화면으로 바꾸고, 크루 화면에서 뒤로 가면 라이브 보드다")

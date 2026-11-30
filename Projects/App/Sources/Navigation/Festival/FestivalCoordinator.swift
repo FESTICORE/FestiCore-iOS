@@ -141,7 +141,9 @@ struct FestivalCoordinator {
       return .none
 
     case let .router(.routeAction(id: inboxID, action: .notificationInbox(.delegate(.rowOpened(festivalID, markReadID))))):
-      guard let boardIndex = state.routes.lastIndex(where: { $0.screen.is(\.liveBoard) }),
+      guard state.routes.indices.last == inboxID,
+            state.routes.last?.screen.is(\.notificationInbox) == true,
+            let boardIndex = state.routes.lastIndex(where: { $0.screen.is(\.liveBoard) }),
             let board = state.routes[boardIndex].screen.liveBoard else { return .none }
       let markReadEffect: Effect<Action> = markReadID.map { id in
         .send(.router(.routeAction(id: boardIndex, action: .liveBoard(.async(.markNotificationRead(id))))))
@@ -152,6 +154,10 @@ struct FestivalCoordinator {
           id: inboxID, action: .notificationInbox(.view(.destinationUnavailable))
         ))))
       }
+      analyticsUseCase.track(.uiAction(
+        action: .notificationRowOpen,
+        screen: .notificationInbox
+      ))
       state.routes.goBack()
       return board.selectedFestivalID == festivalID
         ? markReadEffect
@@ -226,6 +232,10 @@ struct FestivalCoordinator {
       action: .liveBoard(.delegate(.crewCreateRequested(festivalID)))
     )):
       guard !state.routes.contains(where: { $0.screen.is(\.crewCreate) }) else { return .none }
+      analyticsUseCase.track(.uiAction(
+        action: .crewCreate,
+        screen: .liveBoard
+      ))
       let board = state.routes.last(where: { $0.screen.is(\.liveBoard) })?.screen.liveBoard
       state.routes.push(.crewCreate(FestivalCrewCreateFeature.State(
         festivalID: festivalID,

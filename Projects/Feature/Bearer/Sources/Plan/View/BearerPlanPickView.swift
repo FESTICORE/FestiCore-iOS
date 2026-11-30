@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreUtility
@@ -26,7 +27,7 @@ public struct BearerPlanPickView: View {
         .back,
         title: "오늘 계획"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.bearerPlanPick.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         VStack(
           alignment: .leading,
@@ -48,6 +49,7 @@ public struct BearerPlanPickView: View {
       bottomBar
     }
     .background(FestiCoreSemanticColor.backgroundNormal.color)
+    .festiAnalyticsScreen(.bearerPlanPick)
   }
 }
 
@@ -135,12 +137,12 @@ private extension BearerPlanPickView {
       end: set.endsAt.formatted(.time),
       isSelected: store.selectedSetIDs.contains(set.id)
     ) {
-      send(.setTapped(set.id))
+      AnalyticsScreen.bearerPlanPick.trackAction(.select) { send(.setTapped(set.id)) }
     }
   }
 
   var bottomBar: some View {
-    return FCButton("\(store.selectedSetIDs.count)개 선택 완료") { send(.doneTapped) }
+    return FCButton("\(store.selectedSetIDs.count)개 선택 완료") { AnalyticsScreen.bearerPlanPick.trackAction(.save) { send(.doneTapped) } }
       .isFullWidth(true)
       .padding(
         .horizontal,
@@ -163,7 +165,9 @@ private extension BearerPlanPickView {
   var dayBinding: Binding<Int> {
     return Binding(
       get: { store.selectedDayIndex },
-      set: { send(.dayTapped($0)) }
+      set: { dayIndex in
+        AnalyticsScreen.bearerPlanPick.trackAction(.selectDay) { send(.dayTapped(dayIndex)) }
+      }
     )
   }
 

@@ -291,6 +291,12 @@ extension AuthCoordinator {
         action: .startLogin(provider)
       )
     case .delegate(.closeRequested):
+      if state.presentation == .launchLogin {
+        analyticsUseCase.track(.uiAction(
+          action: .launchGuestContinue,
+          screen: .login
+        ))
+      }
       return handleViewAction(
         state: &state,
         action: .dismissFlow

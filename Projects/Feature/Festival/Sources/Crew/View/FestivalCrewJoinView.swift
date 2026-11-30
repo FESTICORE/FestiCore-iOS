@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestiCoreUtility
@@ -41,6 +42,7 @@ public struct FestivalCrewJoinView: View {
       action: \.alert
     ))
     .task { send(.onAppear) }
+    .festiAnalyticsScreen(.crewJoin)
   }
 }
 
@@ -63,7 +65,7 @@ private extension FestivalCrewJoinView {
         title: "초대를 불러오지 못했어요",
         message: "연결을 확인한 뒤 다시 시도해 주세요."
       )
-      .action(FCCardAction("다시 시도") { send(.retryTapped) })
+      .action(FCCardAction("다시 시도") { AnalyticsScreen.crewJoin.trackAction(.retry) { send(.retryTapped) } })
     case .loaded:
       if let invite = store.invite {
         invitation(
@@ -365,10 +367,10 @@ private extension FestivalCrewJoinView {
   var footer: some View {
     return HStack(spacing: FestiCoreSpacing.paddingP8) {
       if store.load == .loaded, store.state.blocker(now: date.now) != nil {
-        FCButton("닫기") { send(.cancelTapped) }
+        FCButton("닫기") { AnalyticsScreen.crewJoin.trackAction(.cancel) { send(.cancelTapped) } }
           .isFullWidth(true)
       } else {
-        FCButton("취소") { send(.cancelTapped) }
+        FCButton("취소") { AnalyticsScreen.crewJoin.trackAction(.cancel) { send(.cancelTapped) } }
           .style(.ghost)
         FCButton(store.isJoining ? "참여하는 중" : "참여하기") { send(.joinTapped) }
           .isFullWidth(true)

@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreUtility
 import FestivalDomainInterface
@@ -25,6 +26,7 @@ struct FestivalListView: View {
         .scrollIndicators(.hidden)
         .fcScrollBottomInset()
         .scrollDismissesKeyboard(.immediately)
+        .festiAnalyticsScreen(.festivalSearch)
       } else {
         FCTopBar(
           .large,
@@ -56,7 +58,7 @@ struct FestivalListView: View {
           FestiCoreSpacing.paddingP16
         )
         .scrollIndicators(.hidden)
-        .refreshable { send(.refreshRequested) }
+        .refreshable { AnalyticsScreen.festivalList.trackAction(.refresh) { send(.refreshRequested) } }
         .simultaneousGesture(filterSwipe)
       }
     }
@@ -207,7 +209,7 @@ private extension FestivalListView {
       )
       .action(hasCatalogFailure ? FCCardAction(
         "다시 시도",
-        action: { send(.refreshRequested) }
+        action: { AnalyticsScreen.festivalList.trackAction(.retry) { send(.refreshRequested) } }
       ) : nil)
     } else {
       FCEmptyCard(
@@ -256,7 +258,7 @@ private extension FestivalListView {
     return FCTopBar(.search(text: queryBinding))
       .searchPlaceholder(supportsArtistSearch ? "페스티벌, 아티스트, 장소 검색" : "페스티벌, 장소 검색")
       .onCancel {
-        send(.searchClosed)
+        AnalyticsScreen.festivalSearch.trackAction(.closeSearch) { send(.searchClosed) }
       }
       .onSubmit { saveRecentSearch() }
   }
@@ -273,7 +275,7 @@ private extension FestivalListView {
             .compact(true)
             .action(
               "전체 삭제",
-              perform: { send(.recentSearchesCleared) }
+              perform: { AnalyticsScreen.festivalSearch.trackAction(.clearSearchHistory) { send(.recentSearchesCleared) } }
             )
             .padding(
               .top,
@@ -294,8 +296,8 @@ private extension FestivalListView {
             ) { keyword in
               FCRecentKeyword(
                 keyword,
-                onSelect: { send(.searchQueryChanged(keyword)) },
-                onDelete: { send(.recentSearchRemoved(keyword)) }
+                onSelect: { AnalyticsScreen.festivalSearch.trackAction(.select) { send(.searchQueryChanged(keyword)) } },
+                onDelete: { AnalyticsScreen.festivalSearch.trackAction(.removeSearchHistory) { send(.recentSearchRemoved(keyword)) } }
               )
             }
           }
@@ -317,7 +319,7 @@ private extension FestivalListView {
       )
       .action(FCCardAction(
         "다시 시도",
-        action: { send(.refreshRequested) }
+        action: { AnalyticsScreen.festivalList.trackAction(.retry) { send(.refreshRequested) } }
       ))
       .padding(FestiCoreSpacing.paddingP16)
     } else if searchResults.isEmpty && artistResults.isEmpty {
@@ -511,7 +513,7 @@ private extension FestivalListView {
     case let .unavailable(text): .unavailable(text)
     case let .ready(title): .ready(
       title: title,
-      action: { send(.downloadPack(festival.id)) }
+      action: { AnalyticsScreen.festivalList.trackAction(.download) { send(.downloadPack(festival.id)) } }
     )
     case let .received(text): .received(text)
     }

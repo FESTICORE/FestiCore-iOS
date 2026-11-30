@@ -4,6 +4,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -34,7 +35,7 @@ public struct PinnedFlagPickerView: View {
           alignment: .leading,
           spacing: .zero
         ) {
-          FCListRow("고르지 않음(가장 최근 팔로우)") { send(.noneTapped) }
+          FCListRow("고르지 않음(가장 최근 팔로우)") { AnalyticsScreen.pinnedFlagPicker.trackAction(.clearSelection) { send(.noneTapped) } }
             .isSelected(store.selectedFlagID == nil)
           followedFlags()
         }
@@ -45,6 +46,7 @@ public struct PinnedFlagPickerView: View {
       FestiCoreSpacing.paddingP24
     )
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.pinnedFlagPicker)
   }
 }
 
@@ -63,7 +65,7 @@ private extension PinnedFlagPickerView {
         spacing: FestiCoreSpacing.paddingP12
       ) {
         message("팔로우한 깃발을 불러오지 못했어요.")
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.pinnedFlagPicker.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -73,7 +75,7 @@ private extension PinnedFlagPickerView {
         .padding(FestiCoreSpacing.paddingP20)
     case let .loaded(flags):
       ForEach(flags) { flag in
-        FCListRow(flag.name) { send(.flagTapped(flag.flagID)) }
+        FCListRow(flag.name) { AnalyticsScreen.pinnedFlagPicker.trackAction(.select) { send(.flagTapped(flag.flagID)) } }
           .isSelected(store.selectedFlagID == flag.flagID)
       }
     }

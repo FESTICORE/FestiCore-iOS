@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -38,6 +39,7 @@ public struct OnboardingView: View {
       .background(Color.backgroundNormal)
     }
     .background(Color.backgroundNormal.ignoresSafeArea())
+    .festiAnalyticsScreen(.onboarding)
   }
 }
 
@@ -53,7 +55,7 @@ private extension OnboardingView {
   var topActions: some View {
     return HStack {
       Spacer()
-      FCButton("건너뛰기") { send(.skipTapped) }
+      FCButton("건너뛰기") { AnalyticsScreen.onboarding.trackAction(.skip) { send(.skipTapped) } }
         .style(.ghost)
         .size(.medium)
         .accessibilityIdentifier("onboarding.skip")
@@ -76,10 +78,12 @@ private extension OnboardingView {
     ) {
       Button {
         // 그림을 눌러 넘길 때도 스와이프처럼 페이지가 밀려 나간다.
-        send(
-          .nextTapped,
-          animation: .easeInOut(duration: Metric.pageAnimationDuration)
-        )
+        AnalyticsScreen.onboarding.trackAction(.next) {
+          send(
+            .nextTapped,
+            animation: .easeInOut(duration: Metric.pageAnimationDuration)
+          )
+        }
       } label: {
         Image(
           OnboardingPage.all[index].imageAsset.rawValue,

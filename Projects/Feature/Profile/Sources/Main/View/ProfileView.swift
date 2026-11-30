@@ -6,6 +6,7 @@
 //
 
 import AuthDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -120,8 +121,8 @@ private extension ProfileView {
           .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
       }
       // Figma More B: 카드 안 Apple·Google Login Button(329×52), 간격 12
-      FCLoginButton(.apple) { send(.socialLoginTapped(.apple)) }
-      FCLoginButton(.google) { send(.socialLoginTapped(.google)) }
+      FCLoginButton(.apple) { AnalyticsScreen.profile.trackAction(.signIn) { send(.socialLoginTapped(.apple)) } }
+      FCLoginButton(.google) { AnalyticsScreen.profile.trackAction(.signIn) { send(.socialLoginTapped(.google)) } }
     }
     .frame(
       maxWidth: .infinity,
@@ -219,7 +220,7 @@ private extension ProfileView {
             name: flag.profile.name,
             meta: store.myFlagMeta ?? ""
           ) {
-            send(.myFlagTapped)
+            AnalyticsScreen.profile.trackAction(.openFlag) { send(.myFlagTapped) }
           }
           .overlay(alignment: .leading) {
             if let url = flag.profile.thumbnailURL ?? flag.profile.photoURL {
@@ -239,9 +240,9 @@ private extension ProfileView {
           }
         }
         rowDivider
-        FCListRow("기수 보드 열기") { send(.bearerBoardTapped) }
+        FCListRow("기수 보드 열기") { AnalyticsScreen.profile.trackAction(.openBearer) { send(.bearerBoardTapped) } }
         rowDivider
-        FCListRow("다른 페스티벌 깃발 만들기") { send(.otherFestivalFlagTapped) }
+        FCListRow("다른 페스티벌 깃발 만들기") { AnalyticsScreen.profile.trackAction(.add) { send(.otherFestivalFlagTapped) } }
       }
       .background {
         RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
@@ -283,7 +284,7 @@ private extension ProfileView {
             "페스티벌 둘러보기",
             style: .primary
           ) {
-            send(.browseFestivalsTapped)
+            AnalyticsScreen.profile.trackAction(.openFestivalList) { send(.browseFestivalsTapped) }
           })
         case .loaded:
           ForEach(store.packs) { pack in
@@ -304,7 +305,7 @@ private extension ProfileView {
 
   func packRow(_ pack: FestivalReceivedPack) -> some View {
     FCPackRow(name: pack.name, meta: packMeta(pack)) {
-      send(.packTapped(pack.id))
+      AnalyticsScreen.profile.trackAction(.openPack) { send(.packTapped(pack.id)) }
     }
     .hasUpdate(pack.hasUpdate)
     // FCPackRow는 로컬 이미지만 받으므로 서버 썸네일은 같은 자리에 겹쳐 그린다.
@@ -341,7 +342,7 @@ private extension ProfileView {
       Text("받은 팩을 불러오지 못했어요")
         .festiCoreFont(.baseSubheadlineRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-      FCButton("다시 시도") { send(.packsRetryTapped) }
+      FCButton("다시 시도") { AnalyticsScreen.profile.trackAction(.retry) { send(.packsRetryTapped) } }
         .style(.secondary)
         .size(.medium)
     }

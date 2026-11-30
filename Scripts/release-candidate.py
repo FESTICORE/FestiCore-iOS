@@ -8,11 +8,14 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from urllib.request import HTTPRedirectHandler, build_opener
 
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 SHA = r"[0-9a-f]{40}"
 NUMBER = r"[1-9][0-9]*"
 WORKFLOW = ".github/workflows/ios-deploy.yml"
+POLICY_URL = "https://festicore.up.railway.app/api/v1/legal/privacy"
+POLICY_MAX_BYTES = 512 * 1024
 SWIFT_VERSION = Path(
     "Plugins/ProjectTemplatePlugin/ProjectDescriptionHelpers/"
     "Project+Templete/Project+Environment.swift"
@@ -137,9 +140,42 @@ def release_source(env, selected, branch_version):
     return version, initial, notes
 
 
+class NoPolicyRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
+def verify_public_policy(approved_digest):
+    require(re.fullmatch(r"[0-9a-f]{64}", approved_digest), "검증된 공개 정책 해시가 필요합니다.")
+    with build_opener(NoPolicyRedirect).open(POLICY_URL, timeout=10) as response:
+        require(response.status == 200, "공개 개인정보처리방침 조회에 실패했습니다.")
+        body = response.read(POLICY_MAX_BYTES + 1)
+    require(0 < len(body) <= POLICY_MAX_BYTES, "공개 개인정보처리방침 응답 크기를 확인하세요.")
+    require(hashlib.sha256(body).hexdigest() == approved_digest, "게시된 개인정보처리방침이 승인본과 다릅니다.")
+
+
+def preflight_auto(env, selected, version, notes, directory):
+    require(selected == "release" and env["GITHUB_EVENT_NAME"] == "push", "자동 심사는 release push 전용입니다.")
+    require(env["GITHUB_RUN_ATTEMPT"] == "1", "자동 심사는 최초 실행에서만 허용됩니다.")
+    require(env.get("APP_REVIEW_APPROVED_SHA") == env["GITHUB_SHA"], "App Privacy와 심사가 확인된 후보 SHA가 필요합니다.")
+    expected = receipt(env, version, env["BUILD_NUMBER"], notes, env["GITHUB_RUN_ID"])
+    actual = json.loads((directory / "receipt.json").read_text())
+    verify_receipt(actual, expected)
+    require((directory / "notes.txt").read_bytes() == notes.encode(), "업로드와 심사의 노트가 다릅니다.")
+    require((directory / "ipa.sha256").read_text().strip() == actual["ipa_sha256"], "업로드 IPA 해시가 다릅니다.")
+    verify_public_policy(env.get("APP_REVIEW_POLICY_SHA256", ""))
+    verify_remote_head(env)
+
+
+def verify_remote_head(env):
+    ref = env["GITHUB_REF"]
+    require(git("ls-remote", "--exit-code", "origin", ref) == f"{env['GITHUB_SHA']}\t{ref}",
+            "현재 release 브랜치가 승인된 후보 SHA와 다릅니다.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("prepare", "record", "verify"))
+    parser.add_argument("command", choices=("prepare", "record", "verify", "preflight-auto"))
     arguments = parser.parse_args()
     env = os.environ
     try:
@@ -162,6 +198,8 @@ def main():
                 ipa_hash = (directory / "ipa.sha256").read_text().strip()
                 require(re.fullmatch(r"[0-9a-f]{64}", ipa_hash), "검증된 IPA 해시가 필요합니다.")
                 (directory / "receipt.json").write_text(json.dumps(dict(candidate, ipa_sha256=ipa_hash)) + "\n")
+            elif arguments.command == "preflight-auto":
+                preflight_auto(env, selected, version, notes, directory)
             else:
                 require(selected == "submit", "수동 심사 경로만 업로드 기록을 검증할 수 있습니다.")
                 candidate = receipt(env, version, env["BUILD_NUMBER"], notes, env["ORIGIN_RUN_ID"])

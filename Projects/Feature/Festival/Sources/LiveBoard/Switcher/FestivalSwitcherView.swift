@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -46,6 +47,7 @@ public struct FestivalSwitcherView: View {
       FestiCoreSpacing.paddingP8
     )
     .background(FestiCoreSemanticColor.backgroundElevated.color)
+    .festiAnalyticsScreen(.festivalSwitcher)
   }
 }
 
@@ -78,7 +80,7 @@ private extension FestivalSwitcherView {
 
   func festivalRow(_ festival: FestivalSwitcherFeature.State.Item) -> some View {
     let isSelected = festival.id == store.selectedFestivalID
-    return Button { send(.festivalTapped(festival.id)) } label: {
+    return Button { AnalyticsScreen.festivalSwitcher.trackAction(.selectFestival) { send(.festivalTapped(festival.id)) } } label: {
       HStack(spacing: FestiCoreSpacing.paddingP12) {
         FestivalPosterView(
           url: festival.thumbnailURL,
@@ -131,7 +133,7 @@ private extension FestivalSwitcherView {
   }
 
   var allFestivalsRow: some View {
-    Button { send(.allFestivalsTapped) } label: {
+    Button { AnalyticsScreen.festivalSwitcher.trackAction(.showAll) { send(.allFestivalsTapped) } } label: {
       HStack {
         Text("전체 페스티벌 보기")
           .festiCoreFont(.baseBodyRegular)

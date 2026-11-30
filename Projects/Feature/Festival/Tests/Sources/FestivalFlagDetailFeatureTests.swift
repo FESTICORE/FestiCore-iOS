@@ -384,6 +384,7 @@ struct FestivalFlagDetailFeatureTests {
   @Test("사유를 골라 신고하면 시트를 닫고 접수 결과를 알린다")
   func reportSubmitsReason() async {
     let calls = LockIsolated<[FestivalFlagReportReason]>([])
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let clock = TestClock()
     var state = Self.state()
     state.content = .loaded(Self.detail())
@@ -392,7 +393,8 @@ struct FestivalFlagDetailFeatureTests {
       clock: clock,
       report: { _, reason throws(FestivalFlagReportError) in
         calls.withValue { $0.append(reason) }
-      }
+      },
+      analytics: analytics
     )
 
     await store.send(.view(.reportTapped)) {
@@ -400,6 +402,7 @@ struct FestivalFlagDetailFeatureTests {
     }
     // 사유를 고르기 전에는 신고하지 않는다.
     await store.send(.destination(.presented(.report(.view(.submitTapped)))))
+    #expect(analytics.value.isEmpty)
     await store.send(.destination(.presented(.report(.view(.reasonSelected(.inappropriate)))))) {
       $0.destination = .report(FestivalFlagReportFeature.State(selectedReason: .inappropriate))
     }
@@ -414,6 +417,10 @@ struct FestivalFlagDetailFeatureTests {
     }
     await store.receive(\.async.showToast) { $0.toast = .reported }
     #expect(calls.value == [.inappropriate])
+    #expect(analytics.value == [.uiAction(
+      action: .submit,
+      screen: .flagReport
+    )])
     await clock.advance(by: .seconds(2))
     await store.receive(\.inner.toastExpired) { $0.toast = nil }
   }

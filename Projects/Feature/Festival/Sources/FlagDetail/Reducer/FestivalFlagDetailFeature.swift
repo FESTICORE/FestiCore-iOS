@@ -630,6 +630,10 @@ extension FestivalFlagDetailFeature {
     case let .presented(.report(.delegate(.submitted(reason)))):
       state.destination = nil
       state.isReportPending = true
+      analyticsUseCase.track(.uiAction(
+        action: .submit,
+        screen: .flagReport
+      ))
       return .send(.async(.report(reason)))
 
     case .presented, .dismiss:

@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -23,7 +24,7 @@ public struct FestivalPrepFlagsView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCStepHeader(step: 2)
-        .onLater { send(.laterTapped) }
+        .onLater { AnalyticsScreen.prepGuide.trackAction(.skip) { send(.laterTapped) } }
       ScrollView {
         VStack(
           alignment: .leading,
@@ -75,13 +76,13 @@ private extension FestivalPrepFlagsView {
   var filterChips: some View {
     return ScrollView(.horizontal) {
       HStack(spacing: FestiCoreSpacing.paddingP8) {
-        FCChip("전체") { send(.tagSelected(nil)) }
+        FCChip("전체") { AnalyticsScreen.prepGuide.trackAction(.selectTag) { send(.tagSelected(nil)) } }
           .isSelected(store.flag.directory.tag == nil)
         ForEach(
           FestivalFlagDirectory.Tag.allCases,
           id: \.self
         ) { tag in
-          FCChip(tag.title) { send(.tagSelected(tag)) }
+          FCChip(tag.title) { AnalyticsScreen.prepGuide.trackAction(.selectTag) { send(.tagSelected(tag)) } }
             .isSelected(store.flag.directory.tag == tag)
         }
       }
@@ -169,9 +170,9 @@ private extension FestivalPrepFlagsView {
   var bottomBar: some View {
     let count = store.followingCount
     return HStack(spacing: FestiCoreSpacing.paddingP8) {
-      FCButton("건너뛰기") { send(.skipTapped) }
+      FCButton("건너뛰기") { AnalyticsScreen.prepGuide.trackAction(.skip) { send(.skipTapped) } }
         .style(.ghost)
-      FCButton(count > 0 ? "다음 · \(count)개 팔로우" : "다음") { send(.nextTapped) }
+      FCButton(count > 0 ? "다음 · \(count)개 팔로우" : "다음") { AnalyticsScreen.prepGuide.trackAction(.next) { send(.nextTapped) } }
         .isFullWidth(true)
     }
     .padding(

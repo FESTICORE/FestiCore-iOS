@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import SwiftUI
 
@@ -16,7 +17,7 @@ public struct TimetableSetListView: View {
         .back,
         title: store.mode == .search ? "공연 검색" : "시간표 변경"
       )
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.timetableSetList.trackAction(.back) { send(.backTapped) } }
       if store.mode == .search {
         FCSearchField(
           text: Binding(
@@ -31,6 +32,7 @@ public struct TimetableSetListView: View {
       Spacer(minLength: .zero)
     }
     .background(FestiCoreSemanticColor.backgroundNormal.color)
+    .festiAnalyticsScreen(.timetableSetList)
   }
 }
 
@@ -49,7 +51,7 @@ private extension TimetableSetListView {
                 .artist(initial: String(set.artist.prefix(1))),
                 title: set.artist,
                 meta: "\(day.title) · \(set.timeRange)\(set.startChange.map { " · \($0)" } ?? "")",
-                action: { send(.setTapped(set.id)) }
+                action: { AnalyticsScreen.timetableSetList.trackAction(.openSet) { send(.setTapped(set.id)) } }
               )
             }
           }

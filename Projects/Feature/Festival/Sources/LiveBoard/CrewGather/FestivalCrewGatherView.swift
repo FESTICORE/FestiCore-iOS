@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -36,6 +37,7 @@ struct FestivalCrewGatherView: View {
       state: \.alert,
       action: \.alert
     ))
+    .festiAnalyticsScreen(.crewGather)
   }
 }
 
@@ -78,7 +80,7 @@ private extension FestivalCrewGatherView {
             zone.name,
             icon: .locationDot16
           ) {
-            send(.zoneTapped(zone.id))
+            AnalyticsScreen.crewGather.trackAction(.selectZone) { send(.zoneTapped(zone.id)) }
           }
           .isSelected(zone.id == store.selectedZoneID)
         }

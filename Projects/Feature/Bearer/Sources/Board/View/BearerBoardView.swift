@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -103,6 +104,7 @@ public struct BearerBoardView: View {
     )
     .onAppear { send(.onAppear) }
     .onDisappear { send(.onDisappear) }
+    .festiAnalyticsScreen(.bearerBoard)
   }
 }
 
@@ -110,7 +112,7 @@ private extension BearerBoardView {
   // Figma Top Row: 50pt, 위아래 8pt 여백
   var topRow: some View {
     return HStack {
-      FCBackPill("관객 화면으로") { send(.closeTapped) }
+      FCBackPill("관객 화면으로") { AnalyticsScreen.bearerBoard.trackAction(.close) { send(.closeTapped) } }
       Spacer()
       Text("기수 모드")
         .festiCoreFont(.baseFootnoteMedium)
@@ -230,7 +232,7 @@ private extension BearerBoardView {
       Group {
         switch current.lifecycle {
         case .scheduled:
-          FCBearerCTA(.start) { send(.raiseTapped) }
+          FCBearerCTA(.start) { AnalyticsScreen.bearerBoard.trackAction(.start) { send(.raiseTapped) } }
             .frame(maxHeight: .infinity)
         case .ended:
           restartCTA
@@ -268,7 +270,7 @@ private extension BearerBoardView {
           alignment: .leading
         )
       if store.isSendPaused {
-        FCButton("다시 보내기") { send(.retrySendTapped) }
+        FCButton("다시 보내기") { AnalyticsScreen.bearerBoard.trackAction(.retrySend) { send(.retrySendTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -287,14 +289,14 @@ private extension BearerBoardView {
           sub: store.state.zoneName(for: current.zoneID) ?? "존 고르기",
           icon: .locationDot20
         ) {
-          send(.zoneTapped)
+          AnalyticsScreen.bearerBoard.trackAction(.openZone) { send(.zoneTapped) }
         }
         FCBigButton(
           "활동",
           sub: (current.activity ?? store.lastActivity)?.title ?? "활동 고르기",
           icon: .music24
         ) {
-          send(.activityTapped)
+          AnalyticsScreen.bearerBoard.trackAction(.openActivity) { send(.activityTapped) }
         }
         .isSelected(!isResting)
       }
@@ -305,7 +307,7 @@ private extension BearerBoardView {
             sub: "활동 중으로 돌아가요",
             icon: .clock20
           ) {
-            send(.resumeTapped)
+            AnalyticsScreen.bearerBoard.trackAction(.resume) { send(.resumeTapped) }
           }
           .isSelected(true)
         } else {
@@ -314,7 +316,7 @@ private extension BearerBoardView {
             sub: "탭 한 번",
             icon: .clock20
           ) {
-            send(.restTapped)
+            AnalyticsScreen.bearerBoard.trackAction(.pause) { send(.restTapped) }
           }
         }
         FCBigButton(
@@ -322,7 +324,7 @@ private extension BearerBoardView {
           sub: "오늘 깃발 내리기",
           icon: .circleXmark
         ) {
-          send(.endTapped)
+          AnalyticsScreen.bearerBoard.trackAction(.stop) { send(.endTapped) }
         }
       }
     }
@@ -342,7 +344,7 @@ private extension BearerBoardView {
         .disabled(true)
         .opacity(FestiCoreState.disabledOpacity)
     } else {
-      FCBearerCTA(.restart) { send(.restartTapped) }
+      FCBearerCTA(.restart) { AnalyticsScreen.bearerBoard.trackAction(.restart) { send(.restartTapped) } }
     }
   }
 
@@ -352,7 +354,7 @@ private extension BearerBoardView {
         .festiCoreFont(.baseBodyMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
         .multilineTextAlignment(.center)
-      FCButton("다시 시도") { send(.retryTapped) }
+      FCButton("다시 시도") { AnalyticsScreen.bearerBoard.trackAction(.retry) { send(.retryTapped) } }
         .style(.secondary)
         .size(.medium)
     }

@@ -6,9 +6,9 @@
 //
 
 import ComposableArchitecture
-import FestiCoreAnalyticsInterface
 import Testing
 @testable import FestiCoreAnalytics
+@testable import FestiCoreAnalyticsInterface
 
 struct AnalyticsUseCaseTests {
   @Test func releaseUIActionsSendOncePerProviderOnlyWithConsent() {
@@ -19,6 +19,19 @@ struct AnalyticsUseCaseTests {
       (.tabMy, .mainTab, "tab_my", "main_tab"),
       (.notificationOpen, .liveBoard, "notification_open", "live_board"),
       (.profileSettings, .profile, "profile_settings", "profile"),
+      (.launchGuestContinue, .login, "launch_guest_continue", "login"),
+      (.flagDiscovery, .liveBoard, "flag_discovery", "live_board"),
+      (.timetableSchedulePick, .timetable, "timetable_schedule_pick", "timetable"),
+      (.timetableScheduleRetry, .timetable, "timetable_schedule_retry", "timetable"),
+      (.crewCreate, .liveBoard, "crew_create", "live_board"),
+      (.notificationRowOpen, .notificationInbox, "notification_row_open", "notification_inbox"),
+      (.notificationPreferenceChange, .notificationSettings, "notification_preference_change", "notification_settings"),
+      (.next, .onboarding, "next", "onboarding"),
+      (.closeSearch, .festivalSearch, "close_search", "festival_search"),
+      (.save, .timetableSetDetail, "save", "timetable_set_detail"),
+      (.retry, .authRetry, "retry", "auth_retry"),
+      (.selectZone, .bearerZonePicker, "select_zone", "bearer_zone_picker"),
+      (.openPrivacy, .settingsHome, "open_privacy", "settings_home"),
     ]
     let consent = LockIsolated(false)
     let firebaseEvents = LockIsolated<[AnalyticsEvent]>([])
@@ -71,6 +84,64 @@ struct AnalyticsUseCaseTests {
       #expect(properties["action"] as? String == item.actionValue)
       #expect(properties["screen"] as? String == item.screenValue)
     }
+  }
+
+  @Test func newUIActionsKeepSentryBreadcrumbsWithoutAddingInteractionMetrics() {
+    let originalActions: Set<AnalyticsButton> = [
+      .loginGoogle, .loginApple, .loginRetry,
+      .tabLive, .tabTimetable, .tabFlag, .tabMy,
+      .festivalLiveActivity, .festivalSearch, .festivalFilter, .festivalRefresh,
+      .festivalTicket, .festivalDirections, .festivalPackDownload,
+      .flagSort, .flagFollow,
+      .timetableSearch, .timetableNotify, .timetableMineOnly, .timetableDaySelect,
+      .crewJoin, .crewInviteLink, .crewStateShare, .crewGather,
+      .notificationOpen, .prepGuideNext, .prepGuideSkip,
+      .profileSettings, .profileLogout, .profileWithdraw,
+    ]
+    for action in AnalyticsButton.allCases {
+      let event = AnalyticsEvent.uiAction(
+        action: action,
+        screen: .liveBoard
+      )
+      #expect(AnalyticsUseCase.includesSentryInteractionMetric(event) == originalActions.contains(action))
+    }
+    let originalScreens: Set<AnalyticsScreen> = [
+      .festivalList, .festivalFlag, .flagDetail, .liveBoard, .timetable, .crew,
+      .notificationInbox, .prepGuide, .profile, .web,
+    ]
+    for screen in AnalyticsScreen.allCases {
+      let event = AnalyticsEvent.screenView(
+        screen: screen,
+        referrer: nil
+      )
+      #expect(AnalyticsUseCase.includesSentryInteractionMetric(event) == originalScreens.contains(screen))
+    }
+    #expect(AnalyticsUseCase.includesSentryInteractionMetric(.signUp(method: .apple)))
+  }
+
+  @Test func screenEntryEmitsOnceDuringEachVisibleInterval() {
+    var visibility = AnalyticsScreenVisibility()
+    let initialAppearance = visibility.appear()
+    let duplicateAppearance = visibility.appear()
+    visibility.disappear()
+    let reopenedAppearance = visibility.appear()
+    #expect(initialAppearance)
+    #expect(!duplicateAppearance)
+    #expect(reopenedAppearance)
+  }
+
+  @Test @MainActor func trackedActionRunsOriginalControlAndSendsOneFixedEvent() {
+    let events = LockIsolated<[AnalyticsEvent]>([])
+    let result = withDependencies {
+      $0.analyticsUseCase.track = { event in events.withValue { $0.append(event) } }
+    } operation: {
+      AnalyticsScreen.festivalSearch.trackAction(.closeSearch) { 1 }
+    }
+    #expect(result == 1)
+    #expect(events.value == [.uiAction(
+      action: .closeSearch,
+      screen: .festivalSearch
+    )])
   }
 
   @Test func firebaseEventsRequireConsentProductionAndInitialization() {

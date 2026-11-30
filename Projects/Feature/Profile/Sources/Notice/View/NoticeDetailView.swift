@@ -4,6 +4,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreUtility
 import NoticeDomainInterface
@@ -20,13 +21,14 @@ public struct NoticeDetailView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: "공지사항")
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.noticeDetail.trackAction(.back) { send(.backTapped) } }
       content
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background(FestiCoreSemanticColor.backgroundNormal.color)
     .toolbar(.hidden, for: .navigationBar)
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.noticeDetail)
   }
 }
 
@@ -90,7 +92,7 @@ private extension NoticeDetailView {
       Text("공지사항을 불러오지 못했어요")
         .festiCoreFont(.baseBodyRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-      FCButton("다시 시도") { send(.retryTapped) }
+      FCButton("다시 시도") { AnalyticsScreen.noticeDetail.trackAction(.retry) { send(.retryTapped) } }
         .style(.secondary)
         .size(.medium)
     }

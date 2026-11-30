@@ -4,6 +4,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -20,7 +21,7 @@ public struct LockScreenSettingsView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: "잠금화면")
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.lockScreenSettings.trackAction(.back) { send(.backTapped) } }
 
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP24) {
@@ -31,7 +32,7 @@ public struct LockScreenSettingsView: View {
           activityStatus
           if !store.activities.isEmpty {
             activeActivities()
-            FCButton("모두 끄기") { send(.stopAllTapped) }
+            FCButton("모두 끄기") { AnalyticsScreen.lockScreenSettings.trackAction(.stop) { send(.stopAllTapped) } }
               .style(.secondary)
               .size(.medium)
               .disabled(store.isStopping)
@@ -39,7 +40,7 @@ public struct LockScreenSettingsView: View {
           Text("축제 라이브 보드에서 라이브 활동을 켜면 잠금화면에서 진행 상황을 볼 수 있어요.")
             .festiCoreFont(.baseBodyRegular)
             .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-          FCButton("시스템 설정 열기") { send(.openSystemSettingsTapped) }
+          FCButton("시스템 설정 열기") { AnalyticsScreen.lockScreenSettings.trackAction(.openSystemSettings) { send(.openSystemSettingsTapped) } }
             .style(.secondary)
             .size(.medium)
         }
@@ -81,6 +82,7 @@ public struct LockScreenSettingsView: View {
           textAlignment: .center
         )
     }
+    .festiAnalyticsScreen(.lockScreenSettings)
   }
 }
 
@@ -136,7 +138,7 @@ private extension LockScreenSettingsView {
           .horizontal,
           FestiCoreSpacing.paddingP4
         )
-      FCListRow("잠금화면에 보일 깃발") { send(.pinnedFlagTapped) }
+      FCListRow("잠금화면에 보일 깃발") { AnalyticsScreen.lockScreenSettings.trackAction(.openPinnedFlag) { send(.pinnedFlagTapped) } }
         .value(pinnedFlagValue)
         .background(
           FestiCoreSemanticColor.backgroundElevated.color,
@@ -173,7 +175,9 @@ private extension LockScreenSettingsView {
   var autoStartBinding: Binding<Bool> {
     return Binding(
       get: { store.isAutoStartOn },
-      set: { send(.autoStartToggled($0)) }
+      set: { enabled in
+        AnalyticsScreen.lockScreenSettings.trackAction(.changePreference) { send(.autoStartToggled(enabled)) }
+      }
     )
   }
 

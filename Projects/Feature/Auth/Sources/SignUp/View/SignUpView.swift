@@ -6,6 +6,7 @@
 //
 
 import AuthDomainInterface
+import FestiCoreAnalyticsInterface
 import AuthInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
@@ -29,6 +30,7 @@ public struct SignUpView: View {
         .hidden,
         for: .navigationBar
       )
+    .festiAnalyticsScreen(.signUp)
   }
 }
 
@@ -37,7 +39,7 @@ private extension SignUpView {
   func content() -> some View {
     VStack(spacing: .zero) {
       FCTopBar(.back)
-        .onBack { send(.closeTapped) }
+        .onBack { AnalyticsScreen.signUp.trackAction(.cancel) { send(.closeTapped) } }
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP24) {
           Text("반가워요!\n어떻게 불러 드릴까요?")
@@ -69,7 +71,7 @@ private extension SignUpView {
         "다음",
         isEnabled: store.canSubmit
       ) {
-        send(.submitTapped)
+        AnalyticsScreen.signUp.trackAction(.submit) { send(.submitTapped) }
       }
       .padding(.horizontal, FestiCoreSpacing.paddingP16)
       .padding(.top, FestiCoreSpacing.paddingP12)
@@ -109,7 +111,7 @@ private extension SignUpView {
   func consentBox() -> some View {
     VStack(spacing: .zero) {
       FCConsentAll(isChecked: store.isAllConsented) {
-        send(.allConsentToggled)
+        AnalyticsScreen.signUp.trackAction(.selectAll) { send(.allConsentToggled) }
       }
       FestiCoreSemanticColor.lineNormal.color
         .frame(height: 1)
@@ -144,7 +146,7 @@ private extension SignUpView {
   /// 약관 상세 링크. 기준 주소가 없으면 화살표를 숨긴다.
   func legalLink(_ document: LegalDocument) -> (() -> Void)? {
     guard store.canOpenLegal else { return nil }
-    return { send(.legalDocumentTapped(document)) }
+    return { AnalyticsScreen.signUp.trackAction(.openLegal) { send(.legalDocumentTapped(document)) } }
   }
 }
 

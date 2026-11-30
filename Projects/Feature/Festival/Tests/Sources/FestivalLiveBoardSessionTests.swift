@@ -744,13 +744,20 @@ struct FestivalLiveBoardSessionTests {
 
   @Test("팔로우 안내의 깃발 찾기 탭은 자식 delegate를 거쳐 부모의 깃발 목록 요청을 그대로 보낸다")
   func findFlagTappedRunsParentFlagDirectoryThroughDelegate() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: FestivalFeature.State(selectedFestivalID: "fst")) {
       FestivalFeature()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
     }
 
     await store.send(.liveBoard(.view(.findFlagTapped)))
     await store.receive(\.liveBoard.delegate.findFlagRequested)
     await store.receive(\.delegate.flagDirectoryRequested)
+    #expect(analytics.value == [.uiAction(
+      action: .flagDiscovery,
+      screen: .liveBoard
+    )])
   }
 
   @Test("팔로우 안내의 닫기 탭은 자식 delegate를 거쳐 부모의 숨김 확인을 그대로 띄운다")

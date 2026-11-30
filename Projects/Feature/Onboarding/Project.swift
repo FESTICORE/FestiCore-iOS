@@ -7,6 +7,10 @@ let project = Project.makeModule(
   name: "Onboarding",
   product: .framework,
   dependencies: [
+    .service(
+      .analytics,
+      .interface
+    ),
     .ui(.designSystem),
     .SPM.composableArchitecture
   ],

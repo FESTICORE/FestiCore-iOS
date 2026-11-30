@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -42,7 +43,7 @@ struct FestivalLiveBoardFollowedFlagSection: View {
       ) {
         FCSectionHeader("팔로우한 깃발")
         if !hasSession {
-          FestivalLiveBoardLoginCard(title: "깃발을 팔로우하려면 로그인") { send(.followLoginTapped) }
+          FestivalLiveBoardLoginCard(title: "깃발을 팔로우하려면 로그인") { AnalyticsScreen.liveBoard.trackAction(.signIn) { send(.followLoginTapped) } }
         } else if let followed = store.snapshot?.followedFlags, !followed.isEmpty {
           ScrollView(.horizontal) {
             HStack(
@@ -75,7 +76,7 @@ struct FestivalLiveBoardFollowedFlagSection: View {
             title: "팔로우한 깃발을 불러오지 못했어요",
             message: loadingMessage
           )
-          .action(FCCardAction("다시 시도") { send(.retryTapped) })
+          .action(FCCardAction("다시 시도") { AnalyticsScreen.liveBoard.trackAction(.retry) { send(.retryTapped) } })
         } else if showsFollowGuide {
           followGuideCard
         }
@@ -97,7 +98,7 @@ private extension FestivalLiveBoardFollowedFlagSection {
       style: .primary
     ) { send(.findFlagTapped) })
     .overlay(alignment: .topTrailing) {
-      Button { send(.hideFollowGuideTapped) } label: {
+      Button { AnalyticsScreen.liveBoard.trackAction(.hideGuide) { send(.hideFollowGuideTapped) } } label: {
         // Figma Empty Card Close: xmark 16(Label/Assistive)
         Image(asset: .xmark16)
           .resizable()

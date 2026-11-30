@@ -95,7 +95,11 @@ extension AnalyticsUseCase: DependencyKey {
       if firebaseCollectionEnabled(), firebase.isConfigured() {
         firebase.track(event)
       }
-      monitorInSentry(name: name, properties: properties)
+      monitorInSentry(
+        name: name,
+        properties: properties,
+        includesMetric: includesSentryInteractionMetric(event)
+      )
     },
     reset: {
       firebase.reset()
@@ -115,17 +119,51 @@ extension AnalyticsUseCase: DependencyKey {
 
   /// 추적한 사용자 동작을 Sentry에도 남긴다. breadcrumb는 이슈 맥락, 카운트는 추이용이다.
   /// 앱 로그를 Sentry Logs로 보내는 일은 `SentryLogSink`가 따로 맡는다.
-  private static func monitorInSentry(name: String, properties: Properties) {
+  private static func monitorInSentry(
+    name: String,
+    properties: Properties,
+    includesMetric: Bool
+  ) {
     let breadcrumb = Breadcrumb(level: .info, category: "user.action")
     breadcrumb.message = name
     breadcrumb.data = properties.mapValues { $0 as Any }
     SentrySDK.addBreadcrumb(breadcrumb)
 
+    guard includesMetric else { return }
     var metricAttributes: [String: any SentryAttributeValue] = ["event": name]
     for (key, value) in properties.compactMapValues({ $0 as? String }) {
       metricAttributes[key] = value
     }
     SentrySDK.metrics.count(key: "user.action.count", value: 1, attributes: metricAttributes)
+  }
+
+  static func includesSentryInteractionMetric(_ event: AnalyticsEvent) -> Bool {
+    switch event {
+    case let .screenView(screen, _):
+      switch screen {
+      case .festivalList, .festivalFlag, .flagDetail, .liveBoard, .timetable, .crew,
+           .notificationInbox, .prepGuide, .profile, .web:
+        return true
+      default:
+        return false
+      }
+
+    case let .uiAction(action, _):
+      switch action {
+      case .loginGoogle, .loginApple, .loginRetry, .tabLive, .tabTimetable, .tabFlag, .tabMy,
+           .festivalLiveActivity, .festivalSearch, .festivalFilter, .festivalRefresh, .festivalTicket,
+           .festivalDirections, .festivalPackDownload, .flagSort, .flagFollow, .timetableSearch,
+           .timetableNotify, .timetableMineOnly, .timetableDaySelect, .crewJoin, .crewInviteLink,
+           .crewStateShare, .crewGather, .notificationOpen, .prepGuideNext, .prepGuideSkip,
+           .profileSettings, .profileLogout, .profileWithdraw:
+        return true
+      default:
+        return false
+      }
+
+    default:
+      return true
+    }
   }
 
   static func eventName(_ event: AnalyticsEvent) -> String {

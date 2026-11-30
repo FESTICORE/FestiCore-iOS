@@ -82,9 +82,11 @@ struct AccountSettingsFeatureTests {
 
   @Test func savedNicknameUpdatesScreenAndNotifiesApp() async {
     let updated = profile(nickname: "새이름").user
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: AccountSettingsFeature.State(profile: profile(nickname: "로이"))) {
       AccountSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.authUseCase = NicknameAuthUseCase(result: .success(updated))
     }
 
@@ -110,16 +112,23 @@ struct AccountSettingsFeatureTests {
       $0.profile = self.profile(nickname: "새이름")
     }
     await store.receive(\.delegate.nicknameUpdated)
+    #expect(analytics.value == [.uiAction(
+      action: .save,
+      screen: .nicknameEdit
+    )])
   }
 
   @Test func nicknameRulesFollowSignUp() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: NicknameEditFeature.State(nickname: "")) {
       NicknameEditFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.authUseCase = NicknameAuthUseCase(result: .failure(.invalidResponse))
     }
 
     await store.send(.view(.saveTapped)) { $0.errorMessage = "닉네임은 1~12자로 입력해 주세요." }
+    #expect(analytics.value.isEmpty)
     // 앞뒤 공백은 길이에 세지 않는다.
     await store.send(.view(.nicknameChanged("  열두글자딱맞는닉네임이에 "))) {
       $0.nickname = "  열두글자딱맞는닉네임이에 "
@@ -137,6 +146,10 @@ struct AccountSettingsFeatureTests {
       $0.isSaving = false
       $0.errorMessage = "닉네임을 바꾸지 못했어요. 다시 시도해 주세요."
     }
+    #expect(analytics.value == [.uiAction(
+      action: .save,
+      screen: .nicknameEdit
+    )])
   }
 
   private func profile(nickname: String) -> AuthProfile {

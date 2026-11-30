@@ -6,6 +6,7 @@
 //
 
 import AuthDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -23,7 +24,7 @@ public struct AccountSettingsView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       FCTopBar(.back, title: "계정")
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.accountSettings.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP24) {
           myInfo()
@@ -65,6 +66,7 @@ public struct AccountSettingsView: View {
           textAlignment: .center
         )
     }
+    .festiAnalyticsScreen(.accountSettings)
   }
 }
 
@@ -75,7 +77,7 @@ private extension AccountSettingsView {
       sectionTitle("내 정보")
       if let user = store.profile?.user {
         VStack(spacing: .zero) {
-          FCListRow("닉네임") { send(.nicknameTapped) }
+          FCListRow("닉네임") { AnalyticsScreen.accountSettings.trackAction(.openEditor) { send(.nicknameTapped) } }
             .value(user.nickname ?? "설정 안 됨")
           divider
           infoRow(
@@ -96,7 +98,7 @@ private extension AccountSettingsView {
           Text("계정 정보를 확인할 수 없습니다")
             .festiCoreFont(.baseSubheadlineRegular)
             .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-          FCButton("계정 정보 다시 확인") { send(.refreshTapped) }
+          FCButton("계정 정보 다시 확인") { AnalyticsScreen.accountSettings.trackAction(.retry) { send(.refreshTapped) } }
             .style(.secondary)
             .size(.medium)
         }

@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import SwiftUI
@@ -42,11 +43,11 @@ private extension NotificationInboxView {
         title: "\(store.selectedIDs.count)개 선택"
       )
         .backgroundColor(.backgroundNormal)
-        .onBack { send(.backTapped) }
+        .onBack { AnalyticsScreen.notificationInbox.trackAction(.back) { send(.backTapped) } }
         .trailingAction(
           icon: .xmark16,
           accessibilityLabel: "선택 취소"
-        ) { send(.cancelSelectionTapped) }
+        ) { AnalyticsScreen.notificationInbox.trackAction(.cancel) { send(.cancelSelectionTapped) } }
     } else {
       if store.load == .loaded, !store.items.isEmpty {
         FCTopBar(
@@ -54,9 +55,9 @@ private extension NotificationInboxView {
           title: "알림"
         )
           .backgroundColor(.backgroundNormal)
-          .onBack { send(.backTapped) }
+          .onBack { AnalyticsScreen.notificationInbox.trackAction(.back) { send(.backTapped) } }
           .trailingAction(icon: .trashCan20, accessibilityLabel: "알림 선택 삭제") {
-            send(.editTapped)
+            AnalyticsScreen.notificationInbox.trackAction(.openEditor) { send(.editTapped) }
           }
       } else {
         FCTopBar(
@@ -64,7 +65,7 @@ private extension NotificationInboxView {
           title: "알림"
         )
           .backgroundColor(.backgroundNormal)
-          .onBack { send(.backTapped) }
+          .onBack { AnalyticsScreen.notificationInbox.trackAction(.back) { send(.backTapped) } }
       }
     }
   }
@@ -163,7 +164,7 @@ private extension NotificationInboxView {
         message: retry ? "연결을 확인하고 다시 시도해 주세요." : "새 소식이 오면 이곳에서 확인할 수 있어요."
       )
       if retry {
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.notificationInbox.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -174,10 +175,10 @@ private extension NotificationInboxView {
 
   var selectionBar: some View {
     HStack(spacing: FestiCoreSpacing.paddingP8) {
-      FCButton(store.allLoadedSelected ? "선택 해제" : "전체 선택") { send(.selectAllTapped) }
+      FCButton(store.allLoadedSelected ? "선택 해제" : "전체 선택") { AnalyticsScreen.notificationInbox.trackAction(.selectAll) { send(.selectAllTapped) } }
         .style(.secondary)
         .isFullWidth(true)
-      FCButton("삭제 (\(store.selectedIDs.count))") { send(.deleteTapped) }
+      FCButton("삭제 (\(store.selectedIDs.count))") { AnalyticsScreen.notificationInbox.trackAction(.delete) { send(.deleteTapped) } }
         .style(.accent)
         .isFullWidth(true)
         .isEnabled(!store.selectedIDs.isEmpty && !store.isDeleting)

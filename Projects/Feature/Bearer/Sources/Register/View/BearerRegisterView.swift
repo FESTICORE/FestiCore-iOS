@@ -6,6 +6,7 @@
 //
 
 import BearerDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -50,6 +51,7 @@ public struct BearerRegisterView: View {
       action: \.destination.alert
     ))
     .onAppear { send(.onAppear) }
+    .festiAnalyticsScreen(.bearerRegister)
   }
 }
 
@@ -61,7 +63,7 @@ private extension BearerRegisterView {
         .back,
         title: "깃발 프로필"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.bearerRegister.trackAction(.back) { send(.backTapped) } }
       ScrollView {
         VStack(
           alignment: .leading,
@@ -95,7 +97,7 @@ private extension BearerRegisterView {
             zoneSection()
           }
           settingSection()
-          FCButton("공동 기수 초대 코드가 있어요") { send(.claimTapped) }
+          FCButton("공동 기수 초대 코드가 있어요") { AnalyticsScreen.bearerRegister.trackAction(.openClaim) { send(.claimTapped) } }
             .style(.ghost)
             .size(.medium)
             .isEnabled(store.selectedFestivalID != nil)
@@ -118,9 +120,9 @@ private extension BearerRegisterView {
             store.isSaving ? "만드는 중이에요" : "등록하고 기수 시작하기",
             isEnabled: store.canSave
           ) {
-            send(.saveTapped)
+            AnalyticsScreen.bearerRegister.trackAction(.save) { send(.saveTapped) }
           }
-          FCButton("나중에 할게요 · 마이에서 언제든 만들 수 있어요") { send(.laterTapped) }
+          FCButton("나중에 할게요 · 마이에서 언제든 만들 수 있어요") { AnalyticsScreen.bearerRegister.trackAction(.skip) { send(.laterTapped) } }
             .style(.ghost)
             .size(.medium)
         }
@@ -169,7 +171,7 @@ private extension BearerRegisterView {
           helper(offline
             ? "인터넷에 연결되지 않아 페스티벌을 불러오지 못했어요."
             : "깃발을 만들 수 있는 페스티벌을 불러오지 못했어요.")
-          FCButton("다시 시도") { send(.retryTapped) }
+          FCButton("다시 시도") { AnalyticsScreen.bearerRegister.trackAction(.retry) { send(.retryTapped) } }
             .style(.secondary)
             .size(.medium)
         }
@@ -196,7 +198,7 @@ private extension BearerRegisterView {
       festivalButton(option)
     }
     if store.festivals.canShowMore {
-      FCButton("다른 페스티벌 찾기") { send(.showMoreTapped) }
+      FCButton("다른 페스티벌 찾기") { AnalyticsScreen.bearerRegister.trackAction(.showMore) { send(.showMoreTapped) } }
         .style(.ghost)
         .frame(maxWidth: .infinity)
     }
@@ -210,7 +212,7 @@ private extension BearerRegisterView {
       name: option.title,
       isSelected: store.selectedFestivalID == option.id
     ) {
-      send(.festivalTapped(option.id))
+      AnalyticsScreen.bearerRegister.trackAction(.selectFestival) { send(.festivalTapped(option.id)) }
     }
   }
 
@@ -239,7 +241,7 @@ private extension BearerRegisterView {
             BearerFlagTag.allCases,
             id: \.self
           ) { tag in
-            FCChip(tag.title) { send(.tagTapped(tag)) }
+            FCChip(tag.title) { AnalyticsScreen.bearerRegister.trackAction(.selectTag) { send(.tagTapped(tag)) } }
               .isSelected(store.form.tags.contains(tag))
           }
         }
@@ -273,7 +275,7 @@ private extension BearerRegisterView {
             name: zone.name,
             isSelected: store.form.homeZoneID == zone.id
           ) {
-            send(.zoneTapped(zone.id))
+            AnalyticsScreen.bearerRegister.trackAction(.selectZone) { send(.zoneTapped(zone.id)) }
           }
         }
       }
@@ -295,7 +297,9 @@ private extension BearerRegisterView {
         "팔로워에게 오늘 계획 보여주기",
         isOn: Binding(
           get: { store.form.planVisible },
-          set: { send(.planVisibleChanged($0)) }
+          set: { visible in
+            AnalyticsScreen.bearerRegister.trackAction(.changePreference) { send(.planVisibleChanged(visible)) }
+          }
         )
       )
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
@@ -356,10 +360,10 @@ private extension BearerRegisterView {
     ) {
       actionBar {
         FCPrimaryButton(completion.festival.hasPack ? "완료" : "\(completion.festival.name) 팩 받기") {
-          send(.primaryDoneTapped)
+          AnalyticsScreen.bearerRegister.trackAction(.finish) { send(.primaryDoneTapped) }
         }
         FCButton(completion.festival.hasPack ? "공동 기수 초대하기" : "나중에 받을게요") {
-          send(.secondaryDoneTapped)
+          AnalyticsScreen.bearerRegister.trackAction(.alternate) { send(.secondaryDoneTapped) }
         }
         .style(.ghost)
         .isEnabled(!completion.isInviting)

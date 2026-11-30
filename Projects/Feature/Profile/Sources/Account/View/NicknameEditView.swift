@@ -6,6 +6,7 @@
 //
 
 import AuthDomainInterface
+import FestiCoreAnalyticsInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import SwiftUI
@@ -45,6 +46,7 @@ public struct NicknameEditView: View {
     .padding(.bottom, FestiCoreSpacing.paddingP24)
     // 저장 중에 시트를 닫으면 결과를 보여 줄 곳이 없어 닫기를 막는다.
     .fcSheetDismissDisabled(store.isSaving)
+    .festiAnalyticsScreen(.nicknameEdit)
   }
 }
 

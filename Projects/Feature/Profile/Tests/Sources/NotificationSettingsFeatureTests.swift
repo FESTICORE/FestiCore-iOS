@@ -7,6 +7,7 @@
 
 import ComposableArchitecture
 import FestivalDomainInterface
+import FestiCoreAnalyticsInterface
 import Foundation
 import Testing
 @testable import Profile
@@ -18,6 +19,7 @@ struct NotificationSettingsFeatureTests {
     let store = TestStore(initialState: NotificationSettingsFeature.State()) {
       NotificationSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalNotificationSettingsUseCase = MockFestivalNotificationSettingsUseCase(
         permission: { .allowed },
         settings: { settings }
@@ -40,6 +42,7 @@ struct NotificationSettingsFeatureTests {
     let store = TestStore(initialState: loadedState()) {
       NotificationSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalNotificationSettingsUseCase = MockFestivalNotificationSettingsUseCase(
         permission: { .allowed },
         settings: { server.value },
@@ -83,6 +86,7 @@ struct NotificationSettingsFeatureTests {
     let store = TestStore(initialState: loadedState()) {
       NotificationSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalNotificationSettingsUseCase = MockFestivalNotificationSettingsUseCase(
         permission: { .allowed },
         settings: { throw URLError(.notConnectedToInternet) },
@@ -109,11 +113,13 @@ struct NotificationSettingsFeatureTests {
 
   @Test func togglesWhileSavingAreSentAfterTheCurrentSave() async {
     let (gate, release) = AsyncStream.makeStream(of: Void.self)
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let sent = LockIsolated<[[NotificationSettingsFeature.Kind: Bool]]>([])
     let server = LockIsolated(FestivalNotificationSettings())
     let store = TestStore(initialState: loadedState()) {
       NotificationSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.festivalNotificationSettingsUseCase = MockFestivalNotificationSettingsUseCase(
         updateSettings: { changes in
           sent.withValue { $0.append(changes) }
@@ -130,6 +136,10 @@ struct NotificationSettingsFeatureTests {
       $0.isSaving = true
     }
     await store.receive(\.async.save, [.flagStatus: false])
+    await store.send(.view(.toggled(
+      .flagStatus,
+      false
+    )))
     await store.send(.view(.toggled(.crewStatus, false))) {
       $0.settings?.crewStatus = false
       $0.pendingChanges = [.crewStatus: false]
@@ -152,6 +162,14 @@ struct NotificationSettingsFeatureTests {
       $0.lastConfirmed = FestivalNotificationSettings(flagStatus: false, crewStatus: false, homecoming: false)
     }
     #expect(sent.value == [[.flagStatus: false], [.crewStatus: false, .homecoming: false]])
+    let expected = AnalyticsEvent.uiAction(
+      action: .notificationPreferenceChange,
+      screen: .notificationSettings
+    )
+    #expect(analytics.value == Array(
+      repeating: expected,
+      count: 3
+    ))
   }
 
   @Test func loadStartedBeforeSaveIsCancelledSoItCannotRevertToggles() async {
@@ -159,6 +177,7 @@ struct NotificationSettingsFeatureTests {
     let store = TestStore(initialState: loadedState()) {
       NotificationSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalNotificationSettingsUseCase = MockFestivalNotificationSettingsUseCase(
         permission: { .allowed },
         settings: {
@@ -200,6 +219,7 @@ struct NotificationSettingsFeatureTests {
     let store = TestStore(initialState: NotificationSettingsFeature.State()) {
       NotificationSettingsFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalNotificationSettingsUseCase = MockFestivalNotificationSettingsUseCase(
         permission: { .notDetermined },
         settings: { throw FestivalNotificationSettingsError.deviceNotRegistered }

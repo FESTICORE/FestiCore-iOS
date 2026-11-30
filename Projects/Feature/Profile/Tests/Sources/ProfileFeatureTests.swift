@@ -470,12 +470,14 @@ struct ProfileFeatureTests {
   @Test("내 소유 깃발이 있으면 확인 없이 기수 모드를 켜고 세션에 알린다")
   func turnOnWithFlagCallsAPI() async {
     let requested = LockIsolated<[Bool]>([])
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: roleState(
       bearerMode: false,
       flags: [ownedFlag()]
     )) {
       ProfileFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.authUseCase = ProfileAuthUseCase(onSetBearerMode: { enabled in
         requested.withValue { $0.append(enabled) }
         return enabled
@@ -491,17 +493,23 @@ struct ProfileFeatureTests {
     await store.receive(\.delegate.bearerModeUpdated)
     #expect(requested.value == [true])
     #expect(store.state.isBearerMode)
+    #expect(analytics.value == [.uiAction(
+      action: .changePreference,
+      screen: .profile
+    )])
   }
 
   @Test("기수 모드를 끄면 확인 팝업을 띄우고, 끄기를 누르면 API를 호출한다")
   func turnOffConfirmCallsAPI() async {
     let requested = LockIsolated<[Bool]>([])
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: roleState(
       bearerMode: true,
       flags: [ownedFlag()]
     )) {
       ProfileFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.authUseCase = ProfileAuthUseCase(onSetBearerMode: { enabled in
         requested.withValue { $0.append(enabled) }
         return enabled
@@ -514,6 +522,7 @@ struct ProfileFeatureTests {
     #expect(store.state.destination?.alert?.title == "기수 모드를 끌까요?")
     #expect(store.state.destination?.alert?.confirmTitle == "끄기")
     #expect(store.state.destination?.alert?.cancelTitle == "취소")
+    #expect(analytics.value.isEmpty)
     await store.send(.destination(.presented(.alert(.confirmTapped)))) { $0.destination = nil }
     await store.receive(\.async.setBearerMode) { $0.bearerModeRequestUserID = "usr_me" }
     await store.receive(\.inner.bearerModeUpdated) {
@@ -524,15 +533,22 @@ struct ProfileFeatureTests {
     #expect(requested.value == [false])
     #expect(!store.state.isBearerMode)
     #expect(store.state.myFlag == nil)
+    #expect(analytics.value == [.uiAction(
+      action: .changePreference,
+      screen: .profile
+    )])
   }
 
   @Test("기수 모드 끄기 확인에서 취소하면 아무것도 바꾸지 않는다")
   func turnOffCancelKeepsMode() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: roleState(
       bearerMode: true,
       flags: [ownedFlag()]
     )) {
       ProfileFeature()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
     }
 
     await store.send(.view(.bearerModeToggled(false))) {
@@ -540,16 +556,19 @@ struct ProfileFeatureTests {
     }
     await store.send(.destination(.presented(.alert(.cancelTapped)))) { $0.destination = nil }
     #expect(store.state.isBearerMode)
+    #expect(analytics.value.isEmpty)
   }
 
   @Test("기수 모드를 바꾸지 못하면 토글을 원래 값으로 두고 오류를 보인다")
   func failureRevertsToggle() async {
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: roleState(
       bearerMode: false,
       flags: [ownedFlag()]
     )) {
       ProfileFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.authUseCase = ProfileAuthUseCase(onSetBearerMode: { _ in throw AuthDomainError.unavailable })
     }
 
@@ -561,6 +580,10 @@ struct ProfileFeatureTests {
     }
     #expect(!store.state.isBearerMode)
     #expect(store.state.profile?.bearerMode == false)
+    #expect(analytics.value == [.uiAction(
+      action: .changePreference,
+      screen: .profile
+    )])
   }
 
   @Test("요청 중이거나 로그아웃 상태면 토글을 무시한다")
@@ -582,9 +605,11 @@ struct ProfileFeatureTests {
     var state = roleState(bearerMode: false)
     state.bearerFlags = .failed
     let flag = ownedFlag()
+    let analytics = LockIsolated<[AnalyticsEvent]>([])
     let store = TestStore(initialState: state) {
       ProfileFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { event in analytics.withValue { $0.append(event) } }
       $0.bearerUseCase = ProfileBearerUseCase(flags: { _ in return [flag] })
       $0.authUseCase = ProfileAuthUseCase(onSetBearerMode: { enabled in return enabled })
     }
@@ -604,6 +629,10 @@ struct ProfileFeatureTests {
       $0.profile = self.profile(bearerMode: true)
     }
     await store.receive(\.delegate.bearerModeUpdated)
+    #expect(analytics.value == [.uiAction(
+      action: .changePreference,
+      screen: .profile
+    )])
   }
 
   @Test("내 깃발 확인을 기다리는 동안 다시 켜도 아무것도 보내지 않는다")

@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -85,10 +86,10 @@ private extension FestivalFlagView {
   var filterChips: some View {
     ScrollView(.horizontal) {
       HStack(spacing: FestiCoreSpacing.paddingP8) {
-        FCChip("전체") { send(.tagSelected(nil)) }
+        FCChip("전체") { AnalyticsScreen.festivalFlag.trackAction(.selectTag) { send(.tagSelected(nil)) } }
           .isSelected(store.directory.tag == nil)
         ForEach(FestivalFlagDirectory.Tag.allCases, id: \.self) { tag in
-          FCChip(tag.title) { send(.tagSelected(tag)) }
+          FCChip(tag.title) { AnalyticsScreen.festivalFlag.trackAction(.selectTag) { send(.tagSelected(tag)) } }
             .isSelected(store.directory.tag == tag)
         }
       }
@@ -171,7 +172,9 @@ private extension FestivalFlagView {
       FCSortMenu(
         selection: Binding(
           get: { FestivalFlagDirectory.Sort.allCases.firstIndex(of: store.directory.sort) ?? 0 },
-          set: { send(.sortSelected(FestivalFlagDirectory.Sort.allCases[$0])) }
+          set: { sortIndex in
+            AnalyticsScreen.festivalFlag.trackAction(.selectSort) { send(.sortSelected(FestivalFlagDirectory.Sort.allCases[sortIndex])) }
+          }
         ),
         items: FestivalFlagDirectory.Sort.allCases.map(\.title)
       )
@@ -206,7 +209,7 @@ private extension FestivalFlagView {
     }
     .followEnabled(row.isFollowEnabled)
     .showsZone(!isOffline)
-    .onTap { send(.cardTapped(row.id)) }
+    .onTap { AnalyticsScreen.festivalFlag.trackAction(.openFlag) { send(.cardTapped(row.id)) } }
   }
 
   func chipStatus(_ status: FestivalFlagDirectory.Status) -> FCStatusChip.Status {

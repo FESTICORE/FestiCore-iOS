@@ -1,4 +1,5 @@
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomain
@@ -1014,6 +1015,7 @@ extension FestivalS01VisualCaptureTests {
     colorScheme: ColorScheme = .dark
   ) async throws {
     try await withDependencies {
+      $0.analyticsUseCase = .previewValue
       $0.festivalLiveBoardUseCase = FestivalLiveBoardUseCaseImpl()
     } operation: {
       // 실제 scene의 safe-area는 작은 기준 창에 오른쪽 inset을 추가할 수 있다.

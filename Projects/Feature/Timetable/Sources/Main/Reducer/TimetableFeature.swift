@@ -439,10 +439,18 @@ extension TimetableFeature {
 
     case .scheduleRetryTapped:
       guard state.canRetrySchedule else { return .none }
+      analyticsUseCase.track(.uiAction(
+        action: .timetableScheduleRetry,
+        screen: .timetable
+      ))
       return loadSchedule(state: &state)
 
     case .schedulePickTapped:
       guard state.destination == nil, state.canPickSchedule, let festivalID = state.festivalID else { return .none }
+      analyticsUseCase.track(.uiAction(
+        action: .timetableSchedulePick,
+        screen: .timetable
+      ))
       state.destination = .schedulePick(SchedulePickFeature.State(
         festivalID: festivalID,
         days: state.days,

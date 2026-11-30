@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import FeatureAssembly
+import FestiCoreAnalyticsInterface
 import TCAFlow
 import Testing
 import FestivalDomainInterface
@@ -130,7 +131,11 @@ struct TimetableRoutingTests {
     var state = TimetableCoordinator.State()
     state.timetableState.festivalID = "festival"
     state.timetableState.scheduleSync = .ready
-    let store = TestStore(initialState: state) { TimetableCoordinator() }
+    let store = TestStore(initialState: state) {
+      TimetableCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+    }
 
     await store.send(.router(.routeAction(
       id: 0,
