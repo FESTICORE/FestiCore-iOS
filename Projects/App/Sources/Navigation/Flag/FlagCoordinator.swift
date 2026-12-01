@@ -162,12 +162,22 @@ extension FlagCoordinator {
         )
       )
 
-    case .routeAction(
+    case let .routeAction(
       id: _,
-      action: .detail(.delegate(.blocked))
+      action: .detail(.delegate(.blocked(
+        flagIDs,
+        flagName
+      )))
     ):
-      // 차단한 기수의 깃발이 목록에서 빠지도록 부모가 깃발·라이브 보드 목록을 다시 받는다.
-      return .send(.delegate(.flagBlocked))
+      state.routes.goBack()
+      state.directory.snapshot = state.directory.snapshot?.excludingFlags(flagIDs)
+      return .concatenate(
+        .send(.router(.routeAction(
+          id: 0,
+          action: .directory(.directory(.view(.flagBlocked(flagName: flagName))))
+        ))),
+        .send(.delegate(.flagBlocked))
+      )
 
     case let .routeAction(
       id: _,

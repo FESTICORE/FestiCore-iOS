@@ -389,6 +389,9 @@ private extension FestivalCrewView {
           if member.isMe {
             FCTag("나")
           }
+          if member.isLeader {
+            FCTag("크루장")
+          }
         }
         HStack(spacing: FestiCoreSpacing.paddingP8) {
           if let zone = member.zone {
@@ -401,6 +404,17 @@ private extension FestivalCrewView {
               .festiCoreLineBox(.baseFootnoteBold)
               .foregroundStyle(primary.color)
           }
+          Spacer(minLength: .zero)
+          if let time = member.time {
+            Text(time)
+              .festiCoreFont(.baseCaption1Regular)
+              .festiCoreLineBox(.baseCaption1Regular)
+              .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+              .fixedSize(
+                horizontal: true,
+                vertical: false
+              )
+          }
         }
       }
       .lineLimit(1)
@@ -408,14 +422,6 @@ private extension FestivalCrewView {
         maxWidth: .infinity,
         alignment: .leading
       )
-      if let time = member.time {
-        Text(time)
-          .festiCoreFont(.baseCaption1Regular)
-          .festiCoreLineBox(.baseCaption1Regular)
-          .foregroundStyle(member.isInactive
-            ? FestiCoreSemanticColor.labelDisable.color
-            : FestiCoreSemanticColor.labelAssistive.color)
-      }
     }
     .padding(
       .vertical,

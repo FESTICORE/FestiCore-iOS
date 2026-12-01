@@ -84,6 +84,17 @@ private extension FestivalLiveBoardCrewCard {
           if member.isMe {
             FCTag("나")
           }
+          Spacer(minLength: .zero)
+          if let time = member.time {
+            Text(time)
+              .festiCoreFont(.baseCaption1Regular)
+              .festiCoreLineBox(.baseCaption1Regular)
+              .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+              .fixedSize(
+                horizontal: true,
+                vertical: false
+              )
+          }
         }
         HStack(spacing: FestiCoreSpacing.paddingP8) {
           if let zone = member.zone {
@@ -101,14 +112,6 @@ private extension FestivalLiveBoardCrewCard {
       }
       .lineLimit(1)
       .frame(maxWidth: .infinity, alignment: .leading)
-      if let time = member.time {
-        Text(time)
-          .festiCoreFont(.baseCaption1Regular)
-          .festiCoreLineBox(.baseCaption1Regular)
-          .foregroundStyle(member.isLeaving
-            ? FestiCoreSemanticColor.labelDisable.color
-            : FestiCoreSemanticColor.labelAssistive.color)
-      }
     }
     // Figma S01 Crew Row(161:2073): 높이 82, 위아래 여백 12.
     .padding(

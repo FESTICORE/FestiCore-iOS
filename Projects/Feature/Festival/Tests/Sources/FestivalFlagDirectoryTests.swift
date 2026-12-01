@@ -228,7 +228,7 @@ struct FestivalFlagDirectoryTests {
     await store.receive(\.directory.async.setFollowing)
     await store.receive(\.directory.inner.followResponse) {
       $0.directory.pendingFollows = [:]
-      $0.directory.toast = message
+      $0.directory.toast = .info(message)
     }
     await store.receive(\.directory.async.expireToast)
     await clock.advance(by: .seconds(2))
@@ -446,7 +446,7 @@ struct FestivalFlagDirectoryTests {
     var initial = loadedState(board([flag("a")]))
     initial.isVisible = false
     initial.directory.followOverrides["a"] = .init(isFollowing: true, followerCount: 3, baseCount: 2)
-    initial.directory.toast = "팔로우를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요"
+    initial.directory.toast = .info("팔로우를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요")
     let store = TestStore(initialState: initial) { FestivalFlagFeature() }
 
     await store.send(.view(.accountChanged)) {

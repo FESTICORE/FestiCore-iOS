@@ -342,6 +342,7 @@ struct FestivalCrewFeatureTests {
     #expect(presentation.summary == "1명 · \(now.formatted(.festivalDay))에 끝남")
     #expect(presentation.members.first?.time == now.addingTimeInterval(-60).formatted(.monthDayTime))
     #expect(presentation.members.first?.isMe == true)
+    #expect(presentation.members.first?.isLeader == true)
   }
 
   /// Figma S07: 크루는 마지막 공연이 끝난 날의 자정(KST)까지 유지한다(서버 crewArchiveTime과 같은 기준).

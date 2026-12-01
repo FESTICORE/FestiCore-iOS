@@ -241,13 +241,27 @@ private extension FestivalFlagView {
 
   var toast: some View {
     ZStack {
-      if let message = store.directory.toast {
-        FCToast(.init(icon: .circleInfo16, message: message))
+      if let toast = store.directory.toast {
+        FCToast(toastItem(toast))
           .padding(.bottom, FestiCoreSpacing.paddingP16)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .animation(.easeOut(duration: Metric.toastDuration), value: store.directory.toast)
+  }
+
+  func toastItem(_ toast: FestivalFlagDirectory.Toast) -> FCToast.Item {
+    switch toast {
+    case let .info(message): return .init(
+      icon: .circleInfo16,
+      message: message
+    )
+    case let .blocked(flagName):
+      return .init(
+        icon: .check,
+        message: flagName.map { "‘\($0)’ 깃발을 차단했어요" } ?? "차단했어요"
+      )
+    }
   }
 }
 

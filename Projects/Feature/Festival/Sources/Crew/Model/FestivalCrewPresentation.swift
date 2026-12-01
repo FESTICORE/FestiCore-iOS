@@ -12,6 +12,7 @@ struct FestivalCrewPresentation: Equatable {
     let time: String?
     /// 내 줄이면 이름 옆에 "나" 태그를 붙인다.
     let isMe: Bool
+    let isLeader: Bool
     /// 귀가 중이거나 60분 넘게 바뀌지 않은 크루원은 흐리게 그린다.
     let isInactive: Bool
   }
@@ -64,6 +65,7 @@ struct FestivalCrewPresentation: Equatable {
       } ?? ""
       summary = "\(count)명\(until)"
     }
+    let ownerID = crew.crew?.ownerID ?? live?.ownerID
     members = (live?.members ?? []).map { member in
       return Member(
         id: member.id,
@@ -78,6 +80,7 @@ struct FestivalCrewPresentation: Equatable {
           )
           : member.updatedAt?.formatted(.monthDayTime),
         isMe: member.id == crew.sessionUserID,
+        isLeader: member.id == ownerID,
         isInactive: member.state == FestivalCrewState.leaving.rawValue
           || member.updatedAt.map { now.timeIntervalSince($0) >= Self.inactiveInterval } ?? false
       )

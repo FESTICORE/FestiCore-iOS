@@ -48,11 +48,13 @@ public enum FCAlertStyle: Equatable {
   case confirmation
   /// 확인 버튼을 반전색(다크에서 흰색)으로 그린다. Figma S09 F 종료 확인.
   case inverseConfirmation
+  case destructiveConfirmation
 
   var confirmStyle: FCButton.Style {
     switch self {
     case .confirmation: return .primary
     case .inverseConfirmation: return .inverse
+    case .destructiveConfirmation: return .destructive
     }
   }
 }
@@ -126,11 +128,23 @@ public extension FCAlertState where Action == FCAlertAction {
   }
 
   /// 깃발 기수 차단 확인
-  static func blockUser() -> FCAlertState<FCAlertAction> {
+  static func blockFlag(named name: String) -> FCAlertState<FCAlertAction> {
     return .alert(
-      title: "이 사용자를 차단할까요?",
-      message: "차단하면 이 사용자의 깃발이 더 이상 보이지 않아요.",
-      confirmTitle: "차단"
+      title: "‘\(name)’ 깃발을 차단할까요?",
+      message: "이 깃발을 운영하는 기수들의 깃발이 보이지 않고 팔로우도 끊겨요.",
+      confirmTitle: "차단하기",
+      style: .destructiveConfirmation
+    )
+  }
+
+  /// Figma S16-C 깃발 신고 완료
+  static func flagReportReceived() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "신고를 접수했어요",
+      message: "운영팀이 확인할게요. 이 깃발을 더 보고 싶지 않다면 차단할 수 있어요.",
+      confirmTitle: "차단하기",
+      cancelTitle: "닫기",
+      style: .destructiveConfirmation
     )
   }
 

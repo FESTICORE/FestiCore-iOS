@@ -43,6 +43,15 @@ public struct FCCrewRow: View {
           if isMe {
             FCTag("나")
           }
+          Spacer(minLength: .zero)
+          Text(time)
+            .festiCoreFont(.baseCaption1Regular)
+            .festiCoreLineBox(.baseCaption1Regular)
+            .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+            .fixedSize(
+              horizontal: true,
+              vertical: false
+            )
         }
         HStack(spacing: FestiCoreSpacing.paddingP8) {
           // 상태 글자보다 존 이름을 먼저 다 보여 준다.
@@ -59,9 +68,6 @@ public struct FCCrewRow: View {
       }
       .lineLimit(1)
       .frame(maxWidth: .infinity, alignment: .leading)
-      Text(time)
-        .festiCoreFont(.baseCaption1Regular)
-        .foregroundStyle(isStale ? FestiCoreSemanticColor.labelDisable.color : FestiCoreSemanticColor.labelAssistive.color)
     }
     .padding(.vertical, FestiCoreSpacing.paddingP12)
     .padding(.horizontal, FestiCoreSpacing.paddingP16)

@@ -91,6 +91,7 @@ public struct SettingsHomeFeature {
     case appearanceTapped
     case accountTapped
     case noticeTapped
+    case contactTapped
     /// Figma S13-0 '정보 출처': 축제 정보의 수집 출처 공개 문서를 연다.
     case sourcesTapped
     case termsTapped
@@ -114,6 +115,7 @@ public struct SettingsHomeFeature {
   public typealias DelegateAction = SettingsHomeDelegate
 
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
+  @Dependency(\.openURL) private var openURL
   @Dependency(\.festivalNotificationSettingsUseCase) private var notificationSettingsUseCase
 
   public var body: some ReducerOf<Self> {
@@ -209,6 +211,11 @@ extension SettingsHomeFeature {
     case .noticeTapped:
       state.destination = .noticeList(.init())
       return .none
+
+    case .contactTapped:
+      // 운영 이용약관에 공개된 서비스 문의 주소.
+      guard let url = URL(string: "mailto:suhwj81@gmail.com") else { return .none }
+      return .run { _ in await openURL(url) }
 
     case .sourcesTapped:
       return showLegalDocument(

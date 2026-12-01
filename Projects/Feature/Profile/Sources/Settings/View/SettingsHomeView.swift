@@ -113,6 +113,8 @@ private extension SettingsHomeView {
     return section("정보") {
       FCListRow("공지사항") { AnalyticsScreen.settingsHome.trackAction(.openNotice) { send(.noticeTapped) } }
       rowDivider
+      FCListRow("문의하기") { AnalyticsScreen.settingsHome.trackAction(.openLink) { send(.contactTapped) } }
+      rowDivider
       FCListRow("정보 출처") { AnalyticsScreen.settingsHome.trackAction(.openSources) { send(.sourcesTapped) } }
       rowDivider
       FCListRow("이용약관") { AnalyticsScreen.settingsHome.trackAction(.openTerms) { send(.termsTapped) } }

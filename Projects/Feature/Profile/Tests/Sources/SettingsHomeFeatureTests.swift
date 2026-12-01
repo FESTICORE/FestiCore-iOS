@@ -47,6 +47,25 @@ struct SettingsHomeFeatureTests {
     await store.send(.view(.accountTapped))
   }
 
+  @Test(
+    "로그인 여부와 상관없이 서비스 문의 이메일을 연다",
+    arguments: [false, true]
+  )
+  func contactOpensSupportEmail(hasSession: Bool) async {
+    let urls = LockIsolated<[URL]>([])
+    let store = TestStore(initialState: SettingsHomeFeature.State(hasSession: hasSession)) {
+      SettingsHomeFeature()
+    } withDependencies: {
+      $0.openURL = .init { url in
+        urls.withValue { $0.append(url) }
+        return true
+      }
+    }
+
+    await store.send(.view(.contactTapped)).finish()
+    #expect(urls.value.map(\.absoluteString) == ["mailto:suhwj81@gmail.com"])
+  }
+
   @Test("뒤로 가기는 마이 화면에 닫기를 요청한다")
   func backRequestsDismiss() async {
     let store = TestStore(initialState: SettingsHomeFeature.State()) { SettingsHomeFeature() }
