@@ -29,6 +29,9 @@ def require_environment!(*names)
   UI.user_error!("필수 환경 변수 누락: #{missing.join(', ')}") unless missing.empty?
 end
 
+# 제출 준비 중이거나, 심사 취소(DEVELOPER_REJECTED)·리젝(REJECTED, METADATA_REJECTED) 뒤 다시 제출할 수 있는 상태.
+RESUBMITTABLE_STATES = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED].freeze
+
 def release_credentials!
   require_environment!(
     "MATCH_GIT_URL",
@@ -675,7 +678,7 @@ platform :ios do
     editable = app.get_edit_app_store_version(platform: platform)
     UI.user_error!("지정한 심사 준비 iOS 버전 또는 수동 공개 설정을 확인하세요.") unless
       editable&.version_string == version && editable.release_type == "MANUAL" &&
-      editable.app_version_state == "PREPARE_FOR_SUBMISSION"
+      RESUBMITTABLE_STATES.include?(editable.app_version_state)
     UI.user_error!("ASC 콘텐츠 권리 답변을 확인하세요.") if app.content_rights_declaration.to_s.empty?
     primary_category_id = app.fetch_edit_app_info&.primary_category&.id
     UI.user_error!("ASC 기본 카테고리를 확인하세요.") if primary_category_id.to_s.strip.empty?
