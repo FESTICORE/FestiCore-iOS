@@ -236,7 +236,7 @@ Xcode에서 `FestiCore-Stage` 스킴과 iPhone Duo 시뮬레이터를 선택합�
 
 `feature/<작업명>` 브랜치에서 작업하고 `develop`으로 PR을 보냅니다. 검증된 PR은 스쿼시 머지합니다. 자세한 규칙은 [Git 워크플로](.claude/docs/git-workflow.md)에 있습니다.
 
-기존 `1.0.0`은 심사에 제출한 커밋을 가리키는 lightweight 태그입니다. iOS Deploy는 버전의 첫 Prod 업로드가 성공하면 접두사 없는 숫자 태그를 생성합니다. 후속 릴리스 노트의 `base`에는 실제 공개된 커밋의 태그나 SHA를 사용합니다. 같은 버전의 후보를 교체했다면 공개 빌드의 SHA를 확인합니다. 자동 생성은 다음 정상 릴리스에서 실제 실행을 확인합니다. [기존 태그](https://github.com/FESTICORE/FestiCore-iOS/tree/1.0.0)
+기존 `1.0.0`은 심사에 제출한 커밋을 가리키는 lightweight 태그입니다. iOS Deploy는 Prod 업로드가 성공하면 접두사 없는 숫자 태그를 그 릴리스 커밋에 기록합니다. 같은 버전의 심사 후보를 다시 올리면 태그를 새 커밋으로 옮깁니다. 후속 릴리스 노트의 `base`에는 실제 공개된 커밋의 태그나 SHA를 사용합니다. 같은 버전의 후보를 교체했다면 공개 빌드의 SHA를 확인합니다. 자동 생성은 다음 정상 릴리스에서 실제 실행을 확인합니다. [기존 태그](https://github.com/FESTICORE/FestiCore-iOS/tree/1.0.0)
 
 ## 문의
 
