@@ -7,7 +7,7 @@
 
 import Dependencies
 
-/// 깃발 상세 화면이 쓰는 조회·신고·잠금화면 대표 깃발 지정 계약.
+/// 깃발 상세 화면이 쓰는 조회·신고·사용자 차단·잠금화면 대표 깃발 지정 계약.
 public protocol FestivalFlagDetailUseCaseInterface: Sendable {
   /// 깃발 프로필·현장 상태·오늘 계획과 팔로우·대표 여부를 조회한다.
   func detail(flagID: String) async throws(FestivalFlagDetailError) -> FestivalFlagDetail
@@ -18,6 +18,12 @@ public protocol FestivalFlagDetailUseCaseInterface: Sendable {
   ) async throws(FestivalFlagReportError)
   /// 잠금화면에 보일 대표 깃발을 바꾼다. nil이면 해제하고, 서버가 저장한 대표 깃발 ID를 돌려준다.
   func setPinnedFlag(_ flagID: String?) async throws(FestivalFlagPinError) -> String?
+  /// 깃발의 기수를 차단한다. 차단한 사용자의 전체 깃발 ID로 앱의 차단 목록을 갱신해 돌려준다.
+  func block(flagID: String) async throws(FestivalFlagBlockError) -> [String]
+  /// 서버의 차단 목록을 받아 앱의 차단 목록을 채우고 돌려준다.
+  func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String]
+  /// 앱의 차단 목록을 비운다. 로그아웃·탈퇴·계정 전환 때 쓴다.
+  func clearBlockedFlags()
 }
 
 public enum FestivalFlagDetailUseCaseDependency: TestDependencyKey {

@@ -266,6 +266,113 @@ struct FestivalFlagDetailRepositoryTests {
     }
   }
 
+  @Test("차단은 POST로 보내고 서버의 전체 차단 목록을, 목록 조회는 GET으로 받는다")
+  func blocksAndListsBlockedFlags() async throws {
+    let blockClient = FlagDetailRecordingClient(
+      json: #"{"code":"SUCCESS","message":"OK","data":{"flagId":"flg_1","blockedFlagIds":["flg_1","flg_2"]}}"#
+    )
+    let blocked = try await makeRepository(client: blockClient).block(flagID: "flg_1")
+    #expect(blocked == ["flg_1", "flg_2"])
+    let blockSent = try #require(await blockClient.sent)
+    #expect(blockSent.path == "api/v1/flags/flg_1/block")
+    #expect(blockSent.method == "POST")
+    #expect(blockSent.authorization == .automatic)
+
+    let listClient = FlagDetailRecordingClient(
+      json: #"{"code":"SUCCESS","message":"OK","data":{"flagIds":["flg_2"]}}"#
+    )
+    let listed = try await makeRepository(client: listClient).blockedFlagIDs()
+    #expect(listed == ["flg_2"])
+    let listSent = try #require(await listClient.sent)
+    #expect(listSent.path == "api/v1/flags/blocked")
+    #expect(listSent.method == "GET")
+  }
+
+  @Test("차단과 목록 조회가 성공하면 앱의 차단 목록을 서버 값으로 바꾸고 clear로 비운다")
+  func blockUpdatesBlockedFlagStore() async throws {
+    let store = FestivalBlockedFlagStore()
+    store.replace(["old"])
+    let blockClient = FlagDetailRecordingClient(
+      json: #"{"code":"SUCCESS","message":"OK","data":{"flagId":"flg_1","blockedFlagIds":["flg_1","flg_2"]}}"#
+    )
+    _ = try await makeRepository(
+      client: blockClient,
+      store: store
+    ).block(flagID: "flg_1")
+    #expect(store.flagIDs == ["flg_1", "flg_2"])
+
+    let listClient = FlagDetailRecordingClient(
+      json: #"{"code":"SUCCESS","message":"OK","data":{"flagIds":["flg_3"]}}"#
+    )
+    _ = try await makeRepository(
+      client: listClient,
+      store: store
+    ).blockedFlagIDs()
+    #expect(store.flagIDs == ["flg_3"])
+
+    let failing = FlagDetailRecordingClient(error: .transport(.timedOut))
+    await #expect(throws: FestivalFlagBlockError.unavailable) {
+      _ = try await makeRepository(
+        client: failing,
+        store: store
+      ).block(flagID: "flg_1")
+    }
+    #expect(store.flagIDs == ["flg_3"])
+
+    makeRepository(
+      client: failing,
+      store: store
+    ).clearBlockedFlags()
+    #expect(store.flagIDs.isEmpty)
+  }
+
+  @Test("차단 실패는 본인·없음·로그인·약관·일시 오류로 나누고 다른 깃발 응답은 형식 오류다")
+  func mapsBlockErrors() async {
+    let mismatched = FlagDetailRecordingClient(
+      json: #"{"code":"SUCCESS","message":"OK","data":{"flagId":"flg_other","blockedFlagIds":[]}}"#
+    )
+    await #expect(throws: FestivalFlagBlockError.invalidResponse) {
+      _ = try await makeRepository(client: mismatched).block(flagID: "flg_1")
+    }
+    let cases: [(FestiCoreNetworkError, FestivalFlagBlockError)] = [
+      (
+        .response(ResponseError(httpStatus: 401)),
+        .loginRequired
+      ),
+      (
+        .response(ResponseError(
+          httpStatus: 400,
+          code: "CANNOT_BLOCK_SELF"
+        )),
+        .cannotBlockSelf
+      ),
+      (
+        .response(ResponseError(
+          httpStatus: 403,
+          code: "TERMS_REQUIRED"
+        )),
+        .termsRequired
+      ),
+      (
+        .response(ResponseError(
+          httpStatus: 404,
+          code: "NOT_FOUND"
+        )),
+        .notFound
+      ),
+      (
+        .transport(.timedOut),
+        .unavailable
+      ),
+    ]
+    for item in cases {
+      let repository = makeRepository(client: FlagDetailRecordingClient(error: item.0))
+      await #expect(throws: item.1) {
+        _ = try await repository.block(flagID: "flg_1")
+      }
+    }
+  }
+
   @Test("유스케이스는 저장소 결과를 그대로 돌려준다")
   func useCaseDelegatesToRepository() async throws {
     let client = FlagDetailRecordingClient(json: Self.json())
@@ -279,10 +386,14 @@ struct FestivalFlagDetailRepositoryTests {
     #expect(detail.id == "flg_1")
   }
 
-  private func makeRepository(client: FlagDetailRecordingClient) -> FestivalFlagDetailRepositoryImpl {
+  private func makeRepository(
+    client: FlagDetailRecordingClient,
+    store: FestivalBlockedFlagStore = FestivalBlockedFlagStore()
+  ) -> FestivalFlagDetailRepositoryImpl {
     return withDependencies {
       $0.networkClient = client
       $0.festivalCatalogService = FlagDetailCatalogService()
+      $0.festivalBlockedFlagStore = store
     } operation: {
       FestivalFlagDetailRepositoryImpl()
     }

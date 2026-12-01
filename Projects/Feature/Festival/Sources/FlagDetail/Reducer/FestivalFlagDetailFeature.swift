@@ -8,6 +8,7 @@
 import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
+import FestiCoreSharedUI
 import FestivalDomainInterface
 import FestivalInterface
 import Foundation
@@ -42,6 +43,8 @@ public struct FestivalFlagDetailFeature {
       case reportFailed
       case pinFailed
       case transferred
+      case blocked
+      case blockFailed
     }
 
     /// 팔로우 응답으로 바뀐 값. 다음 조회 결과가 오면 비운다.
@@ -65,11 +68,13 @@ public struct FestivalFlagDetailFeature {
     public var isOffline = false
     public var isFollowPending = false
     public var isReportPending = false
+    public var isBlockPending = false
     /// 내가 원래 기수이고 공동 기수가 없을 때 깃발의 지금 페스티벌. 있으면 '다른 페스티벌로 옮기기'를 보인다.
     public var transferFestivalID: String?
     public var toast: Toast?
     public var now: Date
     @Presents public var destination: Destination.State?
+    @Presents var blockAlert: FCAlertState<FCAlertAction>?
     var followOverride: FollowOverride?
     var pin = PinState()
     /// 조회마다 올린다. 화면을 닫았거나 다시 연 뒤 늦게 온 응답을 버린다.
@@ -92,6 +97,7 @@ public struct FestivalFlagDetailFeature {
     case async(AsyncAction)
     case inner(InnerAction)
     case destination(PresentationAction<Destination.Action>)
+    case blockAlert(PresentationAction<FCAlertAction>)
     case delegate(DelegateAction)
   }
 
@@ -106,6 +112,7 @@ public struct FestivalFlagDetailFeature {
     case backTapped
     case lockScreenToggled(Bool)
     case reportTapped
+    case blockTapped
     case transferTapped
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
@@ -121,6 +128,7 @@ public struct FestivalFlagDetailFeature {
     case follow(Bool)
     case setPinned(Bool)
     case report(FestivalFlagReportReason)
+    case block
     case startClock
     case showToast(State.Toast)
   }
@@ -146,6 +154,8 @@ public struct FestivalFlagDetailFeature {
     )
     case reported
     case reportFailed(FestivalFlagReportError)
+    case blocked
+    case blockFailed(FestivalFlagBlockError)
     case clockTicked(Date)
     case toastExpired
   }
@@ -170,6 +180,9 @@ public struct FestivalFlagDetailFeature {
     case follow
     case pin
     case report
+    case block
+    /// 차단 안내를 보여 준 뒤 상세를 닫는 지연. 요청과 따로 취소한다.
+    case blockClose
     case toast
   }
 
@@ -207,6 +220,16 @@ public struct FestivalFlagDetailFeature {
           action: destinationAction
         )
 
+      case .blockAlert(.presented(.confirmTapped)):
+        state.blockAlert = nil
+        guard !state.isBlockPending else { return .none }
+        state.isBlockPending = true
+        return .send(.async(.block))
+
+      case .blockAlert:
+        state.blockAlert = nil
+        return .none
+
       case .delegate:
         return .none
       }
@@ -215,6 +238,10 @@ public struct FestivalFlagDetailFeature {
       \.$destination,
       action: \.destination
     )
+    .ifLet(
+      \.$blockAlert,
+      action: \.blockAlert
+    ) { FCConfirmAlert() }
   }
 }
 
@@ -245,13 +272,16 @@ extension FestivalFlagDetailFeature {
       state.loadGeneration += 1
       state.isFollowPending = false
       state.isReportPending = false
+      state.isBlockPending = false
       state.pin = State.PinState()
       return .merge(
         .cancel(id: CancelID.load),
         .cancel(id: CancelID.clock),
         .cancel(id: CancelID.follow),
         .cancel(id: CancelID.pin),
-        .cancel(id: CancelID.report)
+        .cancel(id: CancelID.report),
+        // 차단 요청은 화면을 닫아도 끝까지 보내 차단 목록에 반영한다. 닫는 지연만 멈춘다.
+        .cancel(id: CancelID.blockClose)
       )
 
     case .retryTapped:
@@ -286,6 +316,12 @@ extension FestivalFlagDetailFeature {
       state.destination = .report(FestivalFlagReportFeature.State())
       return .none
 
+    case .blockTapped:
+      guard state.showsBlockMenu, !state.isBlockPending else { return .none }
+      guard state.context.hasSession else { return .send(.delegate(.reportLoginRequested)) }
+      state.blockAlert = .blockUser()
+      return .none
+
     case .transferTapped:
       guard state.showsTransferMenu, let festivalID = state.transferFestivalID else { return .none }
       return .send(.delegate(.festivalTransferRequested(
@@ -316,9 +352,11 @@ extension FestivalFlagDetailFeature {
     state.followOverride = nil
     state.isFollowPending = false
     state.isReportPending = false
+    state.isBlockPending = false
     state.transferFestivalID = nil
     state.pin = State.PinState()
     state.destination = nil
+    state.blockAlert = nil
     state.content = .loading
     state.isOffline = false
     state.loadGeneration += 1
@@ -326,6 +364,8 @@ extension FestivalFlagDetailFeature {
       .cancel(id: CancelID.follow),
       .cancel(id: CancelID.pin),
       .cancel(id: CancelID.report),
+      .cancel(id: CancelID.block),
+      .cancel(id: CancelID.blockClose),
       .send(.async(.load(generation: state.loadGeneration)))
     )
   }
@@ -440,6 +480,23 @@ extension FestivalFlagDetailFeature {
         cancelInFlight: true
       )
 
+    case .block:
+      let flagID = state.flagID
+      return .run { [detailUseCase] send in
+        do {
+          _ = try await detailUseCase.block(flagID: flagID)
+          await send(.inner(.blocked))
+        } catch let error as FestivalFlagBlockError {
+          await send(.inner(.blockFailed(error)))
+        } catch {
+          await send(.inner(.blockFailed(.unavailable)))
+        }
+      }
+      .cancellable(
+        id: CancelID.block,
+        cancelInFlight: true
+      )
+
     case .startClock:
       return .run { [clock, date] send in
         for await _ in clock.timer(interval: .seconds(60)) {
@@ -543,6 +600,35 @@ extension FestivalFlagDetailFeature {
         return .send(.async(.showToast(.alreadyReported)))
       case .notFound, .invalidRequest, .invalidResponse, .unavailable:
         return .send(.async(.showToast(.reportFailed)))
+      }
+
+    case .blocked:
+      guard state.isBlockPending else { return .none }
+      state.isBlockPending = false
+      // 부모가 목록을 다시 받도록 바로 알리고, 토스트가 보이도록 잠시 뒤 상세를 닫는다.
+      return .merge(
+        .send(.delegate(.blocked(flagID: state.flagID))),
+        .send(.async(.showToast(.blocked))),
+        .run { [clock] send in
+          try await clock.sleep(for: .seconds(1))
+          await send(.delegate(.backRequested))
+        }
+        .cancellable(
+          id: CancelID.blockClose,
+          cancelInFlight: true
+        )
+      )
+
+    case let .blockFailed(error):
+      guard state.isBlockPending else { return .none }
+      state.isBlockPending = false
+      switch error {
+      case .loginRequired:
+        return .send(.delegate(.reportLoginRequested))
+      case .termsRequired:
+        return .send(.delegate(.termsAcceptanceRequested))
+      case .cannotBlockSelf, .notFound, .invalidRequest, .invalidResponse, .unavailable:
+        return .send(.async(.showToast(.blockFailed)))
       }
 
     case let .clockTicked(now):
@@ -676,6 +762,12 @@ extension FestivalFlagDetailFeature.State {
   /// '다른 페스티벌로 옮기기'는 내가 원래 기수이고 공동 기수가 없는 깃발을 연결된 상태에서 볼 때만 보인다.
   public var showsTransferMenu: Bool {
     return detail != nil && transferFestivalID != nil && !isOffline
+  }
+
+  /// '사용자 차단'은 내 깃발이 아닌 상세를 연결된 상태에서 볼 때만 보인다.
+  public var showsBlockMenu: Bool {
+    guard let detail else { return false }
+    return detail.isBearer != true && !isOffline
   }
 
   /// "잠금화면에 표시"는 로그인해 팔로우 중인 깃발에만 보인다.

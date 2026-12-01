@@ -17,6 +17,8 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
     body: FlagReportBody
   )
   case pinnedFlag(body: PinnedFlagBody)
+  case block(flagID: String)
+  case blocked
 
   public var path: String { return api.path }
 
@@ -24,6 +26,8 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
     switch self {
     case .report: return .post
     case .pinnedFlag: return .put
+    case .block: return .post
+    case .blocked: return .get
     }
   }
 
@@ -39,6 +43,7 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
       body
     ): return body
     case let .pinnedFlag(body): return body
+    case .block, .blocked: return nil
     }
   }
 
@@ -49,6 +54,8 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
       _
     ): return .report(flagID: flagID)
     case .pinnedFlag: return .pinnedFlag
+    case let .block(flagID): return .block(flagID: flagID)
+    case .blocked: return .blocked
     }
   }
 }

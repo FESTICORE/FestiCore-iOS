@@ -21,6 +21,7 @@ struct MainTabCoordinator {
   typealias Tab = FCTabBar.Tab
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.festivalBookedStore) private var bookedStore
+  @Dependency(\.festivalFlagDetailUseCase) private var flagDetailUseCase
   @Dependency(\.date.now) var now
   @Dependency(\.openURL) private var openURL
 
@@ -138,6 +139,12 @@ struct MainTabCoordinator {
     case completePendingBookmark(id: String, userID: String, shouldBeBooked: Bool)
     case notificationPermissionResolved(NotificationPermissionResult)
     case notificationSettingsAlert(PresentationAction<FCAlertAction>)
+    /// 서버의 차단 목록을 받아 앱의 차단 목록을 채웠다. 이미 받은 목록에서 차단한 깃발을 빼도록 다시 받는다.
+    case blockedFlagsLoaded
+  }
+
+  private enum CancelID {
+    case blockedFlags
   }
 
   var body: some ReducerOf<Self> {
@@ -259,6 +266,9 @@ struct MainTabCoordinator {
         state: &state,
         action: action
       )
+
+    case .blockedFlagsLoaded:
+      return refreshBlockedFlagLists(state: state)
 
     case let .authInputsChanged(previous, current):
       return handleAuthInputsChanged(
@@ -433,10 +443,55 @@ extension MainTabCoordinator {
         state.authFlow.presentation = nil
       }
     }
-    return synchronizeAuthInputs(
-      previous: previous,
-      current: current
+    return .merge(
+      synchronizeAuthInputs(
+        previous: previous,
+        current: current
+      ),
+      synchronizeBlockedFlags(
+        previous: previous,
+        current: current
+      )
     )
+  }
+
+  /// 차단 목록은 계정마다 다르다. 세션이 바뀌면 바로 비우고, 로그인 상태면 서버 목록을 받아 채운 뒤 목록 화면을 다시 받는다.
+  /// 이전 계정의 늦은 응답이 새 계정의 목록을 덮지 않게 진행 중인 조회는 취소한다.
+  private func synchronizeBlockedFlags(
+    previous: AuthInputs?,
+    current: AuthInputs
+  ) -> Effect<Action> {
+    guard previous?.session != current.session else { return .none }
+    flagDetailUseCase.clearBlockedFlags()
+    guard current.session.hasSession else { return .cancel(id: CancelID.blockedFlags) }
+    return .run { [flagDetailUseCase] send in
+      do {
+        _ = try await flagDetailUseCase.blockedFlagIDs()
+        await send(.blockedFlagsLoaded)
+      } catch {
+        // 받지 못하면 다음 세션 변경이나 앱 시작에 다시 받는다. 차단 목록 없이도 화면은 동작한다.
+      }
+    }
+    .cancellable(
+      id: CancelID.blockedFlags,
+      cancelInFlight: true
+    )
+  }
+
+  /// 차단 목록이 바뀐 뒤 보이는 깃발 디렉토리와 열려 있는 라이브 보드가 차단한 깃발을 빼도록 다시 받는다.
+  func refreshBlockedFlagLists(state: State) -> Effect<Action> {
+    var effects: [Effect<Action>] = []
+    // 보이지 않는 디렉토리는 다음에 나타날 때 다시 받으므로 보일 때만 새로 받는다.
+    if state.flagState.isVisible {
+      effects.append(.send(.flagDirectory(.view(.refresh))))
+    }
+    if let index = state.festivalState.routes.lastIndex(where: { $0.screen.is(\.liveBoard) }) {
+      effects.append(.send(.festival(.router(.routeAction(
+        id: index,
+        action: .liveBoard(.view(.retryLiveBoard))
+      )))))
+    }
+    return .merge(effects)
   }
 
   func handleCompletePendingBookmark(

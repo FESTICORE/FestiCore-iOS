@@ -66,6 +66,7 @@ struct FlagCoordinator {
     case followLoginRequested
     case reportLoginRequested
     case termsAcceptanceRequested
+    case flagBlocked
   }
 
   func handleRoute(
@@ -160,6 +161,13 @@ extension FlagCoordinator {
           followerCount: followerCount
         )
       )
+
+    case .routeAction(
+      id: _,
+      action: .detail(.delegate(.blocked))
+    ):
+      // 차단한 기수의 깃발이 목록에서 빠지도록 부모가 깃발·라이브 보드 목록을 다시 받는다.
+      return .send(.delegate(.flagBlocked))
 
     case let .routeAction(
       id: _,

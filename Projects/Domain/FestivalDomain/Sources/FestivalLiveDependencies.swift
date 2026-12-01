@@ -29,6 +29,11 @@ extension FestivalNotificationSettingsUseCaseDependency: DependencyKey {
   }
 }
 
+extension FestivalBlockedFlagStoreDependency: DependencyKey {
+  /// 앱 전체가 같은 차단 목록을 보도록 하나를 공유한다.
+  public static let liveValue = FestivalBlockedFlagStore()
+}
+
 extension FestivalFlagDetailRepositoryDependency: DependencyKey {
   public static var liveValue: any FestivalFlagDetailRepositoryInterface { return FestivalFlagDetailRepositoryImpl() }
 }

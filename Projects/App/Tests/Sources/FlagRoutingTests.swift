@@ -34,6 +34,41 @@ struct FlagRoutingTests {
     #expect(store.state.shouldReserveTabBarSpace)
   }
 
+  @Test("상세에서 차단하면 깃발 디렉토리와 라이브 보드를 다시 받고, 지연 뒤 뒤로 가기로 상세를 닫는다")
+  func blockedDetailRefreshesListsAndCloses() async throws {
+    var state = try Self.flagTabState()
+    state.flagState.isVisible = true
+    state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      $0.festivalLiveBoardService = BlockRoutingLiveBoardService()
+      $0.analyticsUseCase.track = { _ in }
+    }
+    store.exhaustivity = .off
+
+    await store.send(.flagCoordinator(.router(.routeAction(
+      id: 1,
+      action: .detail(.delegate(.blocked(flagID: "flg_1")))
+    ))))
+    await store.receive(\.flagCoordinator.delegate.flagBlocked)
+    await store.receive { $0.flagDirectoryAction == .view(.refresh) }
+    await store.receive { action in
+      guard case .festival(.router(.routeAction(
+        id: _,
+        action: .liveBoard(.view(.retryLiveBoard))
+      ))) = action else { return false }
+      return true
+    }
+    #expect(store.state.flagCoordinatorState.routes.count == 2)
+
+    await store.send(.flagCoordinator(.router(.routeAction(
+      id: 1,
+      action: .detail(.delegate(.backRequested))
+    ))))
+    #expect(store.state.flagCoordinatorState.routes.count == 1)
+  }
+
   @Test("상세 뒤로 가기와 스와이프는 디렉토리로 돌아가도 탭바를 유지한다")
   func backAndSwipeCloseDetail() async throws {
     var state = try Self.flagTabState()
@@ -354,5 +389,202 @@ extension AppCoordinator.Action {
   var homeFlagDirectoryAction: FestivalFlagFeature.Action? {
     guard case let .scope(.home(action)) = self else { return nil }
     return action.flagDirectoryAction
+  }
+}
+
+private struct BlockRoutingLiveBoardService: FestivalLiveBoardService {
+  func refresh(for festivalID: String) async throws -> FestivalLiveBoardSnapshot {
+    return FestivalLiveBoardSnapshot(
+      festivalID: festivalID,
+      activeFlags: [],
+      followedFlags: [],
+      crew: nil
+    )
+  }
+}
+
+// MARK: - 차단 목록의 계정 동기화
+
+@MainActor
+@Suite("차단 목록 계정 동기화")
+struct BlockedFlagSessionTests {
+  @Test("로그인하면 목록을 비운 뒤 서버 목록을 받아 깃발·라이브 보드 목록을 다시 받는다")
+  func loginClearsFetchesAndRefreshes() async {
+    let cleared = LockIsolated(0)
+    let fetched = LockIsolated(0)
+    let store = makeStore(
+      clear: { cleared.withValue { $0 += 1 } },
+      blockedFlagIDs: {
+        fetched.withValue { $0 += 1 }
+        return ["flg_blocked"]
+      }
+    )
+
+    await store.send(.authInputsChanged(
+      previous: Self.inputs(hasSession: false),
+      current: Self.inputs(
+        hasSession: true,
+        userID: "user-a"
+      )
+    ))
+    #expect(cleared.value == 1)
+    await store.receive(\.blockedFlagsLoaded)
+    await store.receive { $0.flagDirectoryAction == .view(.refresh) }
+    #expect(fetched.value == 1)
+  }
+
+  @Test("로그아웃하면 목록을 비우고 조회하지 않는다")
+  func logoutClearsWithoutFetching() async {
+    let cleared = LockIsolated(0)
+    let fetched = LockIsolated(0)
+    let store = makeStore(
+      clear: { cleared.withValue { $0 += 1 } },
+      blockedFlagIDs: {
+        fetched.withValue { $0 += 1 }
+        return []
+      }
+    )
+
+    await store.send(.authInputsChanged(
+      previous: Self.inputs(
+        hasSession: true,
+        userID: "user-a"
+      ),
+      current: Self.inputs(hasSession: false)
+    ))
+    #expect(cleared.value == 1)
+    #expect(fetched.value == 0)
+  }
+
+  @Test("세션이 같으면 건드리지 않는다")
+  func sameSessionKeepsList() async {
+    let cleared = LockIsolated(0)
+    let store = makeStore(clear: { cleared.withValue { $0 += 1 } })
+    let inputs = Self.inputs(
+      hasSession: true,
+      userID: "user-a"
+    )
+
+    await store.send(.authInputsChanged(
+      previous: inputs,
+      current: inputs
+    ))
+    #expect(cleared.value == 0)
+  }
+
+  @Test("로그아웃하면 진행 중인 이전 계정의 조회는 취소하고 늦은 응답으로 목록을 바꾸지 않는다")
+  func logoutCancelsInFlightFetch() async {
+    let clock = TestClock()
+    let finished = LockIsolated(false)
+    let store = makeStore(
+      blockedFlagIDs: {
+        try? await clock.sleep(for: .seconds(5))
+        finished.setValue(!Task.isCancelled)
+        return ["flg_a"]
+      }
+    )
+
+    await store.send(.authInputsChanged(
+      previous: Self.inputs(hasSession: false),
+      current: Self.inputs(
+        hasSession: true,
+        userID: "user-a"
+      )
+    ))
+    await store.send(.authInputsChanged(
+      previous: Self.inputs(
+        hasSession: true,
+        userID: "user-a"
+      ),
+      current: Self.inputs(hasSession: false)
+    ))
+    await clock.advance(by: .seconds(5))
+    await store.finish()
+    #expect(!finished.value)
+  }
+
+  @Test("계정이 바뀌면 이전 조회를 취소하고 새 계정의 목록만 받는다")
+  func accountSwitchReplacesFetch() async {
+    let clock = TestClock()
+    let completed = LockIsolated<[String]>([])
+    let calls = LockIsolated(0)
+    let store = makeStore(
+      blockedFlagIDs: {
+        let call = calls.withValue { value -> Int in
+          value += 1
+          return value
+        }
+        if call == 1 {
+          try? await clock.sleep(for: .seconds(5))
+          if !Task.isCancelled { completed.withValue { $0.append("user-a") } }
+          return ["flg_a"]
+        }
+        completed.withValue { $0.append("user-b") }
+        return ["flg_b"]
+      }
+    )
+
+    await store.send(.authInputsChanged(
+      previous: Self.inputs(hasSession: false),
+      current: Self.inputs(
+        hasSession: true,
+        userID: "user-a"
+      )
+    ))
+    await store.send(.authInputsChanged(
+      previous: Self.inputs(
+        hasSession: true,
+        userID: "user-a"
+      ),
+      current: Self.inputs(
+        hasSession: true,
+        userID: "user-b"
+      )
+    ))
+    await store.receive(\.blockedFlagsLoaded)
+    await clock.advance(by: .seconds(5))
+    await store.finish()
+    #expect(completed.value == ["user-b"])
+  }
+
+  private func makeStore(
+    clear: @escaping @Sendable () -> Void = {},
+    blockedFlagIDs: @escaping @Sendable () async throws(FestivalFlagBlockError) -> [String] = { [] }
+  ) -> TestStoreOf<MainTabCoordinator> {
+    var state = MainTabCoordinator.State(selectedTab: .flag)
+    state.flagState.isVisible = true
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      $0.festivalFlagDetailUseCase = MockFestivalFlagDetailUseCase(
+        blockedFlagIDs: blockedFlagIDs,
+        clearBlockedFlags: clear
+      )
+      $0.festivalLiveBoardService = BlockRoutingLiveBoardService()
+      $0.analyticsUseCase.track = { _ in }
+      $0.useServiceBackedFestivalUseCases()
+    }
+    store.exhaustivity = .off
+    return store
+  }
+
+  private static func inputs(
+    hasSession: Bool,
+    userID: String? = nil
+  ) -> MainTabCoordinator.AuthInputs {
+    return MainTabCoordinator.AuthInputs(
+      login: nil,
+      signUp: nil,
+      session: .init(
+        hasSession: hasSession,
+        userID: userID
+      ),
+      account: .init(
+        profile: nil,
+        hasSession: hasSession,
+        isLoading: false,
+        message: nil
+      )
+    )
   }
 }

@@ -11,10 +11,11 @@ import FestiCoreNetworkInterface
 import FestivalDomainInterface
 import Foundation
 
-/// 공용 네트워크 클라이언트로 깃발 상세를 받고 신고·대표 깃발 지정을 보낸다. 사진 경로는 앱의 이미지 주소 해석기를 쓴다.
+/// 공용 네트워크 클라이언트로 깃발 상세를 받고 신고·차단·대표 깃발 지정을 보낸다. 사진 경로는 앱의 이미지 주소 해석기를 쓴다.
 public struct FestivalFlagDetailRepositoryImpl: FestivalFlagDetailRepositoryInterface {
   @Dependency(\.networkClient) private var client
   @Dependency(\.festivalCatalogService) private var catalogService
+  @Dependency(\.festivalBlockedFlagStore) private var blockedFlagStore
 
   public init() {}
 
@@ -54,6 +55,43 @@ public struct FestivalFlagDetailRepositoryImpl: FestivalFlagDetailRepositoryInte
       throw Self.mapReport(error)
     }
     guard response.code == "SUCCESS", !response.data.reportId.isEmpty else { throw .invalidResponse }
+  }
+
+  // MARK: - 사용자 차단
+
+  public func block(flagID: String) async throws(FestivalFlagBlockError) -> [String] {
+    guard Self.isValidID(flagID) else { throw .invalidRequest }
+    let response: FestivalFlagBlockResponseDTO
+    do {
+      response = try await client.send(
+        FlagUserRequest.block(flagID: flagID),
+        as: FestivalFlagBlockResponseDTO.self
+      )
+    } catch {
+      throw Self.mapBlock(error)
+    }
+    guard response.code == "SUCCESS", response.data.flagId == flagID else { throw .invalidResponse }
+    blockedFlagStore.replace(response.data.blockedFlagIds)
+    return response.data.blockedFlagIds
+  }
+
+  public func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String] {
+    let response: FestivalBlockedFlagsResponseDTO
+    do {
+      response = try await client.send(
+        FlagUserRequest.blocked,
+        as: FestivalBlockedFlagsResponseDTO.self
+      )
+    } catch {
+      throw Self.mapBlock(error)
+    }
+    guard response.code == "SUCCESS" else { throw .invalidResponse }
+    blockedFlagStore.replace(response.data.flagIds)
+    return response.data.flagIds
+  }
+
+  public func clearBlockedFlags() {
+    blockedFlagStore.clear()
   }
 
   // MARK: - 잠금화면 대표 깃발
@@ -102,6 +140,25 @@ private extension FestivalFlagDetailRepositoryImpl {
       case 403 where response.code == "TERMS_REQUIRED": return .termsRequired
       case 404: return .notFound
       case 409 where response.code == "ALREADY_REPORTED": return .alreadyReported
+      default: return .unavailable
+      }
+    case .decoding:
+      return .invalidResponse
+    case .request:
+      return .invalidRequest
+    case .transport:
+      return .unavailable
+    }
+  }
+
+  static func mapBlock(_ error: FestiCoreNetworkError) -> FestivalFlagBlockError {
+    switch error {
+    case let .response(response):
+      if response.isUnauthorized { return .loginRequired }
+      switch response.httpStatus {
+      case 400 where response.code == "CANNOT_BLOCK_SELF": return .cannotBlockSelf
+      case 403 where response.code == "TERMS_REQUIRED": return .termsRequired
+      case 404: return .notFound
       default: return .unavailable
       }
     case .decoding:

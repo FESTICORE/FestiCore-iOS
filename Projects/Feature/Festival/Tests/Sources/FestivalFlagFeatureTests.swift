@@ -36,6 +36,50 @@ struct FestivalFlagFeatureTests {
     }
   }
 
+  @Test func blockedFlagsAreExcludedFromDirectoryAfterRefresh() async {
+    let store = FestivalBlockedFlagStore()
+    let flags: [FestivalLiveBoardSnapshot.Flag] = ["mine", "blocked"].map {
+      .init(
+        id: $0,
+        name: $0,
+        status: "active",
+        zoneID: "A",
+        activity: nil,
+        thumbnailURL: nil
+      )
+    }
+    let board = FestivalLiveBoardSnapshot(
+      festivalID: "festival-a",
+      activeFlags: flags,
+      followedFlags: [],
+      crew: nil,
+      directoryFlags: flags
+    )
+    let service = BlockedFlagFilteringLiveBoardService(
+      base: StubLiveBoardService(result: .success(board)),
+      blockedFlagStore: store
+    )
+    let reducer = TestStore(initialState: FestivalFlagFeature.State(festivalID: "festival-a")) {
+      FestivalFlagFeature()
+    } withDependencies: {
+      $0.festivalLiveBoardService = service
+      $0.analyticsUseCase.track = { _ in }
+    }
+    reducer.exhaustivity = .off
+
+    await reducer.send(.view(.appeared))
+    await reducer.receive(\.inner.loaded)
+    #expect(reducer.state.snapshot?.directoryFlags.map(\.id) == ["mine", "blocked"])
+
+    // 차단하면 목록을 다시 받을 때 차단한 깃발이 빠진다.
+    store.replace(["blocked"])
+    await reducer.send(.view(.refresh))
+    await reducer.receive(\.async.load)
+    await reducer.receive(\.inner.loaded)
+    #expect(reducer.state.snapshot?.directoryFlags.map(\.id) == ["mine"])
+    #expect(reducer.state.snapshot?.activeFlags.map(\.id) == ["mine"])
+  }
+
   @Test func parentZoneNamesReachDirectoryZoneChips() async {
     let store = TestStore(initialState: FestivalFlagFeature.State(festivalID: "festival-a")) {
       FestivalFlagFeature()

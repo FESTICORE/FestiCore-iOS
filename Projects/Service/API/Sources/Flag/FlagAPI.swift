@@ -10,6 +10,10 @@ public enum FlagAPI: Sendable, Equatable {
   case profile(flagID: String)
   case report(flagID: String)
   case pinnedFlag
+  /// 깃발 기수 차단
+  case block(flagID: String)
+  /// 내가 차단한 사용자의 깃발 ID 목록
+  case blocked
   case photo(flagID: String)
   case bearer(flagID: String)
   case status(flagID: String)
@@ -30,6 +34,8 @@ public enum FlagAPI: Sendable, Equatable {
     case let .profile(flagID): return "\(FestiCoreDomain.flags.path)/\(flagID)"
     case let .report(flagID): return "\(FestiCoreDomain.flags.path)/\(flagID)/report"
     case .pinnedFlag: return "\(FestiCoreDomain.me.path)/pinned-flag"
+    case let .block(flagID): return "\(FestiCoreDomain.flags.path)/\(flagID)/block"
+    case .blocked: return "\(FestiCoreDomain.flags.path)/blocked"
     case let .photo(flagID): return "\(FestiCoreDomain.flags.path)/\(flagID)/photo"
     case let .bearer(flagID): return "\(FestiCoreDomain.flags.path)/\(flagID)/bearer"
     case let .status(flagID): return "\(FestiCoreDomain.flags.path)/\(flagID)/status"
