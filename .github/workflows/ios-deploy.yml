@@ -64,7 +64,8 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: |
           if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            git fetch --unshallow --tags origin
+            # 셀프 호스티드 작업 폴더에 남은 이전 태그가 같은 버전 재업로드 뒤 갱신된 원격 태그를 막지 않게 덮어쓴다.
+            git fetch --unshallow --tags --force origin
           fi
           export RELEASE_DIRECTORY="$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf 'RELEASE_DIRECTORY=%s\n' "$RELEASE_DIRECTORY" >> "$GITHUB_ENV"
@@ -251,11 +252,11 @@ jobs:
     name: Record release version tag
     needs: deploy
     if: >-
-      github.event_name == 'push' && github.event.deleted != true && github.run_attempt == 1 &&
+      github.event_name == 'push' && github.event.deleted != true &&
       needs.deploy.result == 'success' && needs.deploy.outputs.route == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    # 원본 업로드의 성공 상태를 보존한다. 태그 실패 복구에는 업로드 run을 재실행하지 않는다.
+    # 원본 업로드의 성공 상태를 보존한다. 태그 잡은 멱등이라 실패한 잡만 재실행할 수 있다.
     continue-on-error: true
     permissions:
       contents: write
@@ -286,12 +287,14 @@ jobs:
             echo "태그가 이미 같은 커밋에 있습니다. $VERSION"
             exit 0
           fi
+          lease=()
           if [[ -n "$tag_sha" ]]; then
-            echo "::error::버전 태그가 다른 객체를 가리킵니다. $VERSION"
-            exit 1
+            # 같은 버전의 심사 후보를 교체한 재업로드다. 확인한 이전 값일 때만 새 릴리스 SHA로 옮긴다.
+            echo "::warning::버전 태그를 새 후보로 옮깁니다. $VERSION ${tag_sha:0:7} -> ${GITHUB_SHA:0:7}"
+            lease=("--force-with-lease=$tag_ref:$tag_sha")
           fi
 
-          if timeout --kill-after=2s 12s git push origin "$GITHUB_SHA:$tag_ref"; then
+          if timeout --kill-after=2s 12s git push "${lease[@]}" origin "$GITHUB_SHA:$tag_ref"; then
             echo "태그 push 성공, 원격 값을 확인합니다. $VERSION"
           else
             echo "태그 push가 거절되어 원격 태그를 다시 확인합니다. $VERSION"
@@ -326,7 +329,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            git fetch --unshallow --tags origin
+            # 셀프 호스티드 작업 폴더에 남은 이전 태그가 같은 버전 재업로드 뒤 갱신된 원격 태그를 막지 않게 덮어쓴다.
+            git fetch --unshallow --tags --force origin
           fi
           export RELEASE_DIRECTORY="$RUNNER_TEMP/festicore-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           printf 'RELEASE_DIRECTORY=%s\n' "$RELEASE_DIRECTORY" >> "$GITHUB_ENV"
