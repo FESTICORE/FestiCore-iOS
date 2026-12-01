@@ -54,6 +54,19 @@ public struct CrewJoinBody: Encodable, Sendable, Equatable {
   public init(inviteCode: String) { self.inviteCode = inviteCode }
 }
 
+public struct CrewMemberReportBody: Encodable, Sendable, Equatable {
+  public let reason: String
+  public let note: String?
+
+  public init(
+    reason: String,
+    note: String?
+  ) {
+    self.reason = reason
+    self.note = note
+  }
+}
+
 /// 크루 요청. 초대 미리보기만 로그인 없이 보내고, 나머지는 로그인 세션에 묶고 재시도하지 않는다.
 public enum CrewRequest: FestiCoreDataRequest, Sendable {
   case create(body: CrewCreateBody, sessionID: UUID)
@@ -62,6 +75,9 @@ public enum CrewRequest: FestiCoreDataRequest, Sendable {
   case rotateInvite(crewID: String, sessionID: UUID)
   case rename(crewID: String, body: CrewRenameBody, sessionID: UUID)
   case removeMember(crewID: String, userID: String, sessionID: UUID)
+  case reportMember(crewID: String, userID: String, body: CrewMemberReportBody, sessionID: UUID)
+  case blockMember(crewID: String, userID: String, sessionID: UUID)
+  case unblockMember(userID: String, sessionID: UUID)
   case transfer(crewID: String, body: CrewTransferBody, sessionID: UUID)
   case dissolve(crewID: String, sessionID: UUID)
   case invite(code: String)
@@ -72,9 +88,9 @@ public enum CrewRequest: FestiCoreDataRequest, Sendable {
   public var method: HTTPMethod {
     switch self {
     case .detail, .invite: return .get
-    case .create, .status, .rotateInvite, .transfer, .join: return .post
+    case .create, .status, .rotateInvite, .transfer, .join, .reportMember, .blockMember: return .post
     case .rename: return .patch
-    case .removeMember, .dissolve: return .delete
+    case .removeMember, .dissolve, .unblockMember: return .delete
     }
   }
 
@@ -106,6 +122,9 @@ public enum CrewRequest: FestiCoreDataRequest, Sendable {
     case .transfer(_, _, let sessionID): return .sessionBound(sessionID)
     case .dissolve(_, let sessionID): return .sessionBound(sessionID)
     case .join(_, let sessionID): return .sessionBound(sessionID)
+    case .reportMember(_, _, _, let sessionID): return .sessionBound(sessionID)
+    case .blockMember(_, _, let sessionID): return .sessionBound(sessionID)
+    case .unblockMember(_, let sessionID): return .sessionBound(sessionID)
     case .invite: return .none
     }
   }
@@ -117,7 +136,8 @@ public enum CrewRequest: FestiCoreDataRequest, Sendable {
     case .rename(_, let body, _): return body
     case .transfer(_, let body, _): return body
     case .join(let body, _): return body
-    case .detail, .rotateInvite, .removeMember, .dissolve, .invite: return nil
+    case .reportMember(_, _, let body, _): return body
+    case .detail, .rotateInvite, .removeMember, .dissolve, .invite, .blockMember, .unblockMember: return nil
     }
   }
 
@@ -134,6 +154,17 @@ public enum CrewRequest: FestiCoreDataRequest, Sendable {
         crewID: crewID,
         userID: userID
       )
+    case .reportMember(let crewID, let userID, _, _):
+      return .memberReport(
+        crewID: crewID,
+        userID: userID
+      )
+    case .blockMember(let crewID, let userID, _):
+      return .memberBlock(
+        crewID: crewID,
+        userID: userID
+      )
+    case .unblockMember(let userID, _): return .unblockMember(userID: userID)
     case .transfer(let crewID, _, _): return .transfer(crewID)
     case let .invite(code): return .invite(code: code)
     case .join: return .join

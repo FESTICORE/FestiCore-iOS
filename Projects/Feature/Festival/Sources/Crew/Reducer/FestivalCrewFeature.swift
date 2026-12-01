@@ -33,6 +33,9 @@ public struct FestivalCrewFeature {
     var toast: Toast?
     /// 확인 팝업에서 확인을 누르면 실행할 크루장 동작
     var pendingConfirm: Confirm?
+    var memberSheet: MemberSheet?
+    var isModerating = false
+    var blockedMemberIDs: Set<String> = []
     @Presents var destination: Destination.State?
 
     public init(
@@ -63,12 +66,29 @@ public struct FestivalCrewFeature {
     case removed(String)
     case statusFailed
     case gatherExpired
+    case memberBlocked(String)
+    case reportReceived
+    case alreadyReported
   }
 
   public enum Confirm: Equatable, Sendable {
     case transfer(userID: String, nickname: String)
     case remove(userID: String, nickname: String)
     case dissolve
+    case blockMember(MemberTarget)
+  }
+
+  public struct MemberTarget: Equatable, Sendable {
+    let id: String
+    let nickname: String
+    let isLeader: Bool
+  }
+
+  struct MemberSheet: Equatable, Identifiable {
+    let target: MemberTarget
+    var isReporting = false
+    var reason: FestivalCrewReportReason?
+    var id: String { target.id }
   }
 
   @Reducer(
@@ -80,6 +100,7 @@ public struct FestivalCrewFeature {
     case menu(FestivalCrewMenuFeature)
     case alert(FCConfirmAlert)
     case confirm(FCConfirmAlert)
+    case reportReceived(FCConfirmAlert)
   }
 
   @CasePathable
@@ -101,6 +122,12 @@ public struct FestivalCrewFeature {
     case stateTapped(FestivalCrewState)
     case gatherResponseTapped(FestivalCrewGatherResponse)
     case retryTapped
+    case memberMenuTapped(String)
+    case memberSheetDismissed
+    case memberReportTapped
+    case memberReportReasonSelected(FestivalCrewReportReason?)
+    case memberReportSubmitted
+    case memberBlockTapped
   }
 
   @CasePathable
@@ -119,6 +146,8 @@ public struct FestivalCrewFeature {
     case transfer(userID: String, nickname: String)
     case remove(userID: String, nickname: String)
     case dissolve
+    case reportMember(MemberTarget, FestivalCrewReportReason)
+    case blockMember(MemberTarget)
   }
 
   @CasePathable
@@ -135,6 +164,10 @@ public struct FestivalCrewFeature {
     case dissolved
     case actionFailed(FestivalCrewError)
     case toastExpired
+    case memberReported(MemberTarget)
+    case memberBlocked(MemberTarget)
+    case memberUnblocked(userID: String)
+    case moderationFailed(FestivalCrewError)
   }
 
   @CasePathable
@@ -142,6 +175,7 @@ public struct FestivalCrewFeature {
     case backRequested
     /// 해산했거나 크루에서 빠져 화면을 닫는다. 부모가 라이브 보드를 새로 받는다.
     case crewClosed
+    case memberVisibilityChanged
   }
 
   enum CancelID {
@@ -260,6 +294,46 @@ private extension FestivalCrewFeature {
         screen: .crew
       ))
       return .none
+    case let .memberMenuTapped(id):
+      guard !state.isModerating, state.sessionUserID != nil, id != state.sessionUserID,
+            !state.blockedMemberIDs.contains(id),
+            let member = state.live?.members.first(where: { $0.id == id }) else { return .none }
+      state.memberSheet = MemberSheet(target: MemberTarget(
+        id: id,
+        nickname: member.nickname,
+        isLeader: id == (state.crew?.ownerID ?? state.live?.ownerID)
+      ))
+      return .none
+    case .memberSheetDismissed:
+      state.memberSheet = nil
+      return .none
+    case .memberReportTapped:
+      guard !state.isModerating else { return .none }
+      state.memberSheet?.isReporting = true
+      return .none
+    case let .memberReportReasonSelected(reason):
+      state.memberSheet?.reason = reason
+      return .none
+    case .memberReportSubmitted:
+      guard !state.isModerating, let sheet = state.memberSheet, sheet.isReporting,
+            let reason = sheet.reason else { return .none }
+      state.memberSheet = nil
+      state.isModerating = true
+      return .send(.async(.reportMember(
+        sheet.target,
+        reason
+      )))
+    case .memberBlockTapped:
+      guard !state.isModerating, let target = state.memberSheet?.target, !target.isLeader else { return .none }
+      state.memberSheet = nil
+      state.pendingConfirm = .blockMember(target)
+      state.destination = .confirm(.alert(
+        title: "\(target.nickname)님을 차단할까요?",
+        message: "\(target.nickname)님의 상태와 모여! 알림을 받지 않아요.\n상대에게는 알리지 않으며,\n내 상태는 상대에게 계속 보여요.",
+        confirmTitle: "차단하기",
+        style: .destructiveConfirmation
+      ))
+      return .none
     case .retryTapped:
       state.load = .loading
       return .send(.async(.load))
@@ -291,7 +365,7 @@ private extension FestivalCrewFeature {
         zones: state.zones,
         availableAt: state.live?.gatherAvailableAt,
         recipientCount: state.live.map { live in
-          return live.members.filter { $0.id != state.sessionUserID }.count
+          return live.members.filter { $0.id != state.sessionUserID && !state.blockedMemberIDs.contains($0.id) }.count
         }
       ))
       return .none
@@ -317,6 +391,7 @@ private extension FestivalCrewFeature {
           let sessionUserID = state.sessionUserID,
           let request = state.live?.gatherRequest, let gatherID = request.id,
           gatherID != state.expiredGatherID, request.byUserID != sessionUserID,
+          !state.blockedMemberIDs.contains(request.byUserID),
           state.myGatherResponse(request) != response else { return .none }
     state.isRespondingGather = true
     return .send(.async(.respondToGather(
@@ -441,6 +516,24 @@ private extension FestivalCrewFeature {
           nickname: nickname
         )
       }
+    case let .reportMember(target, reason):
+      return perform(failure: InnerAction.moderationFailed) {
+        try await useCase.reportMember(
+          crewID: crewID,
+          userID: target.id,
+          reason: reason,
+          note: nil
+        )
+        return .memberReported(target)
+      }
+    case let .blockMember(target):
+      return perform(failure: InnerAction.moderationFailed) {
+        try await useCase.blockMember(
+          crewID: crewID,
+          userID: target.id
+        )
+        return .memberBlocked(target)
+      }
     case .dissolve:
       return perform {
         try await useCase.dissolve(crewID: crewID)
@@ -450,12 +543,15 @@ private extension FestivalCrewFeature {
   }
 
   /// 크루장 동작 한 번을 보내고 결과나 실패를 내부 액션으로 돌려준다.
-  func perform(_ operation: @escaping @Sendable () async throws -> InnerAction) -> Effect<Action> {
+  func perform(
+    failure: @escaping @Sendable (FestivalCrewError) -> InnerAction = InnerAction.actionFailed,
+    _ operation: @escaping @Sendable () async throws -> InnerAction
+  ) -> Effect<Action> {
     return .run { send in
       do {
         await send(.inner(try await operation()))
       } catch {
-        await send(.inner(.actionFailed(Self.crewError(error))))
+        await send(.inner(failure(Self.crewError(error))))
       }
     }
   }
@@ -563,6 +659,51 @@ private extension FestivalCrewFeature {
         cancelTitle: "닫기"
       ))
       return .none
+    case let .memberReported(target):
+      state.isModerating = false
+      if target.isLeader {
+        return show(
+          .reportReceived,
+          state: &state
+        )
+      }
+      state.pendingConfirm = .blockMember(target)
+      state.destination = .reportReceived(.alert(
+        title: "신고를 접수했어요",
+        message: "운영팀이 확인할게요. 이 크루원을 더 보고 싶지 않다면 차단할 수 있어요.",
+        confirmTitle: "차단하기",
+        cancelTitle: "닫기",
+        style: .destructiveConfirmation
+      ))
+      return .none
+    case let .memberBlocked(target):
+      state.isModerating = false
+      state.blockedMemberIDs.insert(target.id)
+      return .merge(
+        show(
+          .memberBlocked(target.nickname),
+          state: &state
+        ),
+        .send(.async(.load)),
+        .send(.delegate(.memberVisibilityChanged))
+      )
+    case let .memberUnblocked(userID):
+      let wasLocallyBlocked = state.blockedMemberIDs.remove(userID) != nil
+      let hasServerHiddenMembers = state.live.map { $0.memberCount > $0.members.count } ?? false
+      guard wasLocallyBlocked || (state.load == .loaded && hasServerHiddenMembers) else { return .none }
+      return .send(.async(.load))
+    case let .moderationFailed(error):
+      state.isModerating = false
+      if error == .alreadyReported {
+        return show(
+          .alreadyReported,
+          state: &state
+        )
+      }
+      return handleInnerAction(
+        state: &state,
+        action: .actionFailed(error)
+      )
     case .toastExpired:
       state.toast = nil
       return .none
@@ -599,12 +740,16 @@ private extension FestivalCrewFeature {
         state: &state,
         delegate: delegate
       )
-    case .presented(.confirm(.confirmTapped)):
+    case .presented(.confirm(.confirmTapped)), .presented(.reportReceived(.confirmTapped)):
       let confirm = state.pendingConfirm
       state.pendingConfirm = nil
       state.destination = nil
+      if case .blockMember = confirm {
+        guard !state.isModerating else { return .none }
+        state.isModerating = true
+      }
       return confirmed(confirm)
-    case .presented(.confirm(.cancelTapped)), .presented(.alert):
+    case .presented(.confirm(.cancelTapped)), .presented(.reportReceived(.cancelTapped)), .presented(.alert):
       state.pendingConfirm = nil
       state.destination = nil
       return .none
@@ -636,6 +781,8 @@ private extension FestivalCrewFeature {
       )))
     case .dissolve:
       return .send(.async(.dissolve))
+    case let .blockMember(target):
+      return .send(.async(.blockMember(target)))
     case nil:
       return .none
     }
@@ -698,6 +845,8 @@ private extension FestivalCrewFeature {
     case .festivalEnded: return "끝난 페스티벌의 크루는 바꿀 수 없어요."
     case .unauthenticated: return "로그인 상태를 확인해 주세요."
     case .termsRequired: return "최신 이용약관에 동의한 뒤 다시 시도해 주세요."
+    case .cannotBlockCrewOwner: return "크루장은 차단할 수 없어요."
+    case .cannotBlockSelf: return "나 자신은 차단할 수 없어요."
     case .invalidInput: return "크루 이름은 1~\(FestivalCrew.maxNameLength)자로 입력해 주세요."
     default: return "연결을 확인한 뒤 다시 시도해 주세요."
     }
@@ -723,7 +872,8 @@ private extension FestivalLiveBoardSnapshot.Crew {
       members: members,
       ownerID: ownerID,
       gatherRequest: gatherRequest,
-      gatherAvailableAt: gatherAvailableAt
+      gatherAvailableAt: gatherAvailableAt,
+      memberCount: memberCount
     )
   }
 
@@ -737,7 +887,8 @@ private extension FestivalLiveBoardSnapshot.Crew {
       members: members,
       ownerID: ownerID,
       gatherRequest: gatherRequest,
-      gatherAvailableAt: gatherAvailableAt
+      gatherAvailableAt: gatherAvailableAt,
+      memberCount: memberCount
     )
   }
 }
@@ -753,7 +904,8 @@ private extension FestivalCrew {
       inviteCode: invite.code,
       inviteExpiresAt: invite.expiresAt,
       live: live,
-      archivedAt: archivedAt
+      archivedAt: archivedAt,
+      memberCount: memberCount
     )
   }
 }

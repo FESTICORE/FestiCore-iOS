@@ -84,6 +84,14 @@ let packageSettings = PackageSettings(
 let package = Package(
   name: "FestiCore",
   dependencies: [
+    .package(
+      url: "https://github.com/googleads/swift-package-manager-google-mobile-ads.git",
+      exact: "13.13.0"
+    ),
+    .package(
+      url: "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git",
+      exact: "3.1.0"
+    ),
     .package(url: "https://github.com/firebase/firebase-ios-sdk", exact: "12.12.0"),
     .package(url: "https://github.com/google/GoogleSignIn-iOS", exact: "9.2.0"),
     .package(url: "https://github.com/SDWebImage/SDWebImageSwiftUI.git", exact: "3.1.4"),

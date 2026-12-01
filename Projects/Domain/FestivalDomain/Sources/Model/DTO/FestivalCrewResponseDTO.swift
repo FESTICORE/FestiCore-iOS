@@ -15,6 +15,7 @@ public struct FestivalCrewDataDTO: Decodable, Sendable {
   public let name: String
   public let ownerId: String
   public let members: [Member]
+  public let memberCount: Int?
   public let inviteCode: String?
   public let inviteExpiresAt: String?
   public let archivedAt: String?
@@ -62,4 +63,14 @@ struct FestivalCrewGatherReplyDataDTO: Decodable, Sendable {
   let nickname: String
   let response: String
   let respondedAt: String
+}
+
+/// 회원 신고 후 서버가 생성한 신고 ID
+struct FestivalCrewMemberReportDataDTO: Decodable, Sendable {
+  let reportId: String
+}
+
+/// 회원 차단 후 서버가 확정한 대상 ID
+struct FestivalCrewMemberBlockDataDTO: Decodable, Sendable {
+  let userId: String
 }

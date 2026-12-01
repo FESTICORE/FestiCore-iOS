@@ -10,7 +10,7 @@ extension ProfileFeature.State {
     case .settings, .account, .appearance, .lockScreen, .notifications, .legalDocument, .noticeList, .noticeDetail:
       return true
     // Figma Pack A~H(11-12): 팩 상세·관리는 탭바를 보인다.
-    case .profile, .bearer, .packDetail:
+    case .profile, .bearer, .packDetail, .blockedList:
       return false
     }
   }
@@ -76,6 +76,8 @@ extension SettingsHomeFeature.State {
       return [.push(.account(account))]
     case let .appearance(appearance):
       return [.push(.appearance(appearance))]
+    case let .blockedList(blockedList):
+      return [.push(.blockedList(blockedList))]
     case let .legalDocument(web):
       return [.push(.legalDocument(web))]
     case let .lockScreen(lockScreen):

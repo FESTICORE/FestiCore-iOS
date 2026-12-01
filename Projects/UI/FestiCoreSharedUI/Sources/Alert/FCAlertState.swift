@@ -127,16 +127,6 @@ public extension FCAlertState where Action == FCAlertAction {
     )
   }
 
-  /// 깃발 기수 차단 확인
-  static func blockFlag(named name: String) -> FCAlertState<FCAlertAction> {
-    return .alert(
-      title: "‘\(name)’ 깃발을 차단할까요?",
-      message: "이 깃발을 운영하는 기수들의 깃발이 보이지 않고 팔로우도 끊겨요.",
-      confirmTitle: "차단하기",
-      style: .destructiveConfirmation
-    )
-  }
-
   /// Figma S16-C 깃발 신고 완료
   static func flagReportReceived() -> FCAlertState<FCAlertAction> {
     return .alert(

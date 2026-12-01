@@ -75,6 +75,31 @@ struct FlagRoutingTests {
     #expect(store.state.flagState.directory.toast == nil)
   }
 
+  @Test("차단된 깃발 링크에서 마이 설정의 차단 목록을 연다")
+  func blockedLinkOpensMyBlockedList() async throws {
+    var state = try Self.flagTabState()
+    state.profileCoordinatorState.root.hasSession = true
+    var detail = Self.detailState()
+    detail.content = .failed(.blocked)
+    state.flagCoordinatorState.routes.push(.detail(detail))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    }
+    store.exhaustivity = .off
+
+    await store.send(.flagCoordinator(.router(.routeAction(
+      id: 1,
+      action: .detail(.view(.blockedListTapped))
+    ))))
+    await store.receive(\.flagCoordinator.delegate.blockedListRequested)
+    await store.receive(\.selectTab)
+    await store.receive(\.profileCoordinator.profile.view.blockedListRequested)
+    await store.receive(\.profileCoordinator.profile.destination.presented.settings.view.blockedListTapped)
+    #expect(store.state.selectedTab == .my)
+    #expect(store.state.profileCoordinatorState.routes.last?.screen.blockedList != nil)
+    #expect(!store.state.shouldHideTabBar)
+  }
+
   @Test("상세 뒤로 가기와 스와이프는 디렉토리로 돌아가도 탭바를 유지한다")
   func backAndSwipeCloseDetail() async throws {
     var state = try Self.flagTabState()

@@ -9,6 +9,7 @@ enum ProfileScreen {
   case settings(SettingsHomeFeature)
   case account(AccountSettingsFeature)
   case appearance(AppearanceSettingsFeature)
+  case blockedList(BlockedListFeature)
   case legalDocument(WebFeature)
   case lockScreen(LockScreenSettingsFeature)
   case noticeList(NoticeListFeature)

@@ -30,6 +30,7 @@ public struct FestivalFlagDetailFeature {
     /// 첫 조회 실패 종류.
     public enum Failure: Equatable {
       case notFound
+      case blocked
       case unavailable
     }
 
@@ -111,6 +112,7 @@ public struct FestivalFlagDetailFeature {
     case retryTapped
     case followTapped
     case backTapped
+    case blockedListTapped
     case lockScreenToggled(Bool)
     case reportTapped
     case blockTapped
@@ -312,6 +314,10 @@ extension FestivalFlagDetailFeature {
 
     case .backTapped:
       return .send(.delegate(.backRequested))
+
+    case .blockedListTapped:
+      guard state.content == .failed(.blocked), state.context.hasSession else { return .none }
+      return .send(.delegate(.blockedListRequested))
 
     case let .lockScreenToggled(isOn):
       guard state.showsLockScreenToggle,
@@ -567,7 +573,14 @@ extension FestivalFlagDetailFeature {
       error
     ):
       guard generation == state.loadGeneration else { return .none }
-      if error == .notFound {
+      if error == .blocked {
+        state.content = .failed(.blocked)
+        state.isOffline = false
+        state.destination = nil
+        state.blockAlert = nil
+        state.reportCompletion = nil
+        state.transferFestivalID = nil
+      } else if error == .notFound {
         state.content = .failed(.notFound)
         state.isOffline = false
       } else if state.detail != nil {
@@ -894,5 +907,16 @@ extension FestivalFlagDetailFeature {
       let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
       board.coBearers.isEmpty else { return nil }
     return owned.festivalID
+  }
+}
+
+extension FCAlertState where Action == FCAlertAction {
+  static func blockFlag(named name: String) -> Self {
+    return .alert(
+      title: "\(name.withEulReul) 차단할까요?",
+      message: "이 기수의 깃발이 목록, 라이브 보드, 알림에서\n보이지 않고 팔로우도 끊겨요.",
+      confirmTitle: "차단하기",
+      style: .destructiveConfirmation
+    )
   }
 }

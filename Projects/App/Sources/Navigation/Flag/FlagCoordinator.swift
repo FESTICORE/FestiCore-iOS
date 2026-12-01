@@ -67,6 +67,7 @@ struct FlagCoordinator {
     case reportLoginRequested
     case termsAcceptanceRequested
     case flagBlocked
+    case blockedListRequested
   }
 
   func handleRoute(
@@ -144,6 +145,12 @@ extension FlagCoordinator {
       action: .detail(.delegate(.termsAcceptanceRequested))
     ):
       return .send(.delegate(.termsAcceptanceRequested))
+
+    case .routeAction(
+      id: _,
+      action: .detail(.delegate(.blockedListRequested))
+    ):
+      return .send(.delegate(.blockedListRequested))
 
     case let .routeAction(
       id: _,

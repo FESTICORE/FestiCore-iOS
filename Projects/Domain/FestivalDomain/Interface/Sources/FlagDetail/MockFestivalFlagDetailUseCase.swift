@@ -17,6 +17,9 @@ public struct MockFestivalFlagDetailUseCase: FestivalFlagDetailUseCaseInterface 
   private let setPinnedFlagHandler: @Sendable (String?) async throws(FestivalFlagPinError) -> String?
   private let blockHandler: @Sendable (String) async throws(FestivalFlagBlockError) -> [String]
   private let blockedFlagIDsHandler: @Sendable () async throws(FestivalFlagBlockError) -> [String]
+  private let blockedListHandler: @Sendable () async throws(FestivalFlagBlockError) -> FestivalBlockedList
+  private let unblockFlagHandler: @Sendable (String) async throws(FestivalFlagBlockError) -> Void
+  private let unblockCrewMemberHandler: @Sendable (String) async throws(FestivalFlagBlockError) -> Void
   private let clearBlockedFlagsHandler: @Sendable () -> Void
 
   public init(
@@ -44,7 +47,21 @@ public struct MockFestivalFlagDetailUseCase: FestivalFlagDetailUseCaseInterface 
     },
     // 차단한 사용자가 없는 것이 기본 상태라 목록 조회·비우기는 처리기가 없어도 이슈로 알리지 않는다.
     blockedFlagIDs: @escaping @Sendable () async throws(FestivalFlagBlockError) -> [String] = { [] },
-    clearBlockedFlags: @escaping @Sendable () -> Void = {}
+    clearBlockedFlags: @escaping @Sendable () -> Void = {},
+    blockedList: @escaping @Sendable () async throws(FestivalFlagBlockError) -> FestivalBlockedList = {
+      reportIssue("festivalFlagDetailUseCase.blockedList 미등록")
+      throw .unavailable
+    },
+    unblockFlag: @escaping @Sendable (String) async throws(FestivalFlagBlockError) -> Void = {
+      _ throws(FestivalFlagBlockError) in
+      reportIssue("festivalFlagDetailUseCase.unblockFlag 미등록")
+      throw .unavailable
+    },
+    unblockCrewMember: @escaping @Sendable (String) async throws(FestivalFlagBlockError) -> Void = {
+      _ throws(FestivalFlagBlockError) in
+      reportIssue("festivalFlagDetailUseCase.unblockCrewMember 미등록")
+      throw .unavailable
+    }
   ) {
     self.detailHandler = detail
     self.reportHandler = report
@@ -52,6 +69,9 @@ public struct MockFestivalFlagDetailUseCase: FestivalFlagDetailUseCaseInterface 
     self.blockHandler = block
     self.blockedFlagIDsHandler = blockedFlagIDs
     self.clearBlockedFlagsHandler = clearBlockedFlags
+    self.blockedListHandler = blockedList
+    self.unblockFlagHandler = unblockFlag
+    self.unblockCrewMemberHandler = unblockCrewMember
   }
 
   public func detail(flagID: String) async throws(FestivalFlagDetailError) -> FestivalFlagDetail {
@@ -78,6 +98,18 @@ public struct MockFestivalFlagDetailUseCase: FestivalFlagDetailUseCaseInterface 
 
   public func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String] {
     return try await blockedFlagIDsHandler()
+  }
+
+  public func blockedList() async throws(FestivalFlagBlockError) -> FestivalBlockedList {
+    return try await blockedListHandler()
+  }
+
+  public func unblockFlag(flagID: String) async throws(FestivalFlagBlockError) {
+    try await unblockFlagHandler(flagID)
+  }
+
+  public func unblockCrewMember(userID: String) async throws(FestivalFlagBlockError) {
+    try await unblockCrewMemberHandler(userID)
   }
 
   public func clearBlockedFlags() {

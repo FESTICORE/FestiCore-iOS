@@ -12,6 +12,7 @@ import ComposableArchitecture
 public enum FestivalFlagDetailDelegate: Equatable, Sendable {
   /// 상단 뒤로 가기. 부모가 상세 경로를 닫는다.
   case backRequested
+  case blockedListRequested
   /// 비로그인 팔로우. 부모가 로그인 시트를 띄운다.
   case loginRequested
   /// 약관 동의가 필요한 팔로우·신고·대표 깃발 지정. 부모가 약관 화면을 띄운다.

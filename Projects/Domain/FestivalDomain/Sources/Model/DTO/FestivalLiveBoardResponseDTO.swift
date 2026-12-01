@@ -30,6 +30,7 @@ public struct FestivalLiveBoardCrewDTO: Decodable, Sendable {
   public let id: String
   public let name: String
   public let members: [FestivalLiveBoardMemberDTO]
+  public let memberCount: Int?
   public let ownerId: String?
   public let gatherRequest: GatherRequest?
   public let gatherAvailableAt: String?

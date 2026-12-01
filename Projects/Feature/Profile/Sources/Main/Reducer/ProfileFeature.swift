@@ -142,6 +142,7 @@ public struct ProfileFeature {
     case packTapped(String)
     case openPackDirections(festivalID: String, title: String)
     case settingsTapped
+    case blockedListRequested
     /// 받은 팩이 없을 때 빈 카드의 '페스티벌 둘러보기'
     case browseFestivalsTapped
     /// More D 내 깃발 줄
@@ -353,17 +354,28 @@ extension ProfileFeature {
         action: .profileSettings,
         screen: .profile
       ))
-      state.destination = .settings(.init(
-        profile: state.profile,
-        hasSession: state.hasSession,
-        isLoading: state.isLoading,
-        message: state.message
-      ))
+      state.destination = .settings(settingsState(state))
       return .none
+
+    case .blockedListRequested:
+      guard state.hasSession || state.profile != nil else { return .none }
+      if state.destination?.settings == nil {
+        state.destination = .settings(settingsState(state))
+      }
+      return .send(.destination(.presented(.settings(.view(.blockedListTapped)))))
 
     case .browseFestivalsTapped:
       return .send(.delegate(.festivalListRequested))
     }
+  }
+
+  private func settingsState(_ state: State) -> SettingsHomeFeature.State {
+    return .init(
+      profile: state.profile,
+      hasSession: state.hasSession,
+      isLoading: state.isLoading,
+      message: state.message
+    )
   }
 
   private func handleAsyncAction(
@@ -549,6 +561,8 @@ extension ProfileFeature {
       case .backRequested:
         state.destination = nil
         return .none
+      case let .blocksChanged(userID):
+        return .send(.delegate(.blocksChanged(unblockedCrewMemberID: userID)))
       case .logoutRequested:
         return .send(.delegate(.logoutRequested))
       case .withdrawRequested:

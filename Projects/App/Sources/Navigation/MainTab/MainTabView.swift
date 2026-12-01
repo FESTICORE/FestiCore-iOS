@@ -87,6 +87,13 @@ struct MainTabView: View {
             ),
             dismissesOnDimTap: true
           )
+          .fcAlert(
+            $store.scope(
+              state: \.profileState.destination?.settings?.destination?.blockedList?.confirmation,
+              action: \.profileCoordinator.profile.destination.settings.destination.blockedList.confirmation
+            ),
+            textAlignment: .center
+          )
       }
     }
     .overlay {

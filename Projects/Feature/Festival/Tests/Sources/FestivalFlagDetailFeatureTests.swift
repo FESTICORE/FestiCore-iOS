@@ -77,6 +77,27 @@ struct FestivalFlagDetailFeatureTests {
     }
   }
 
+  @Test("차단한 깃발은 이미 받은 상세를 가리고 차단 목록으로 안내한다")
+  func blockedLinkMasksPreviouslyLoadedDetail() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    let store = makeStore(
+      state: state,
+      detail: { _ throws(FestivalFlagDetailError) in throw .blocked }
+    )
+
+    await store.send(.view(.retryTapped)) {
+      $0.loadGeneration = 1
+    }
+    await store.receive(\.async.load)
+    await store.receive(\.inner.loadFailed) {
+      $0.content = .failed(.blocked)
+    }
+    #expect(store.state.detail == nil)
+    await store.send(.view(.blockedListTapped))
+    await store.receive(\.delegate.blockedListRequested)
+  }
+
   @Test("받은 상세가 있는데 다시 불러오지 못하면 마지막 상세를 두고 오프라인으로 알린다")
   func refreshFailureKeepsLastDetailAsOffline() async {
     var state = Self.state()

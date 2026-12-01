@@ -90,6 +90,36 @@ public struct FestivalCrewUseCaseImpl: FestivalCrewUseCaseInterface {
     )
   }
 
+  public func reportMember(
+    crewID: String,
+    userID: String,
+    reason: FestivalCrewReportReason,
+    note: String?
+  ) async throws {
+    try Self.validate(id: crewID)
+    try Self.validate(id: userID)
+    let note = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard note.map({ $0.unicodeScalars.count <= 200 }) ?? true else { throw FestivalCrewError.invalidInput }
+    try await repository.reportMember(
+      crewID: crewID,
+      userID: userID,
+      reason: reason,
+      note: note == "" ? nil : note
+    )
+  }
+
+  public func blockMember(
+    crewID: String,
+    userID: String
+  ) async throws {
+    try Self.validate(id: crewID)
+    try Self.validate(id: userID)
+    try await repository.blockMember(
+      crewID: crewID,
+      userID: userID
+    )
+  }
+
   public func transfer(
     crewID: String,
     toUserID: String

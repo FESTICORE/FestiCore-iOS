@@ -1,5 +1,18 @@
+import APIEndpoint
 import FestivalDomainInterface
 import Foundation
+
+extension CrewMemberReportBody {
+  init(
+    reason: FestivalCrewReportReason,
+    note: String?
+  ) {
+    self.init(
+      reason: reason.rawValue,
+      note: note
+    )
+  }
+}
 
 extension FestivalCrewDataDTO {
   func toDomain() throws -> FestivalCrew {
@@ -18,6 +31,7 @@ extension FestivalCrewDataDTO {
       )
     }
     if let live, live.id != id { throw FestivalCrewError.invalidResponse }
+    if let memberCount, memberCount < members.count { throw FestivalCrewError.invalidResponse }
     return FestivalCrew(
       id: id,
       festivalID: festivalId,
@@ -27,7 +41,8 @@ extension FestivalCrewDataDTO {
       inviteCode: inviteCode,
       inviteExpiresAt: try Self.optionalDate(inviteExpiresAt),
       live: live?.toDomain(),
-      archivedAt: try Self.optionalDate(archivedAt)
+      archivedAt: try Self.optionalDate(archivedAt),
+      memberCount: memberCount
     )
   }
 

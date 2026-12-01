@@ -22,6 +22,8 @@ public struct FestivalCrew: Equatable, Sendable {
   public let name: String
   public let ownerID: String
   public let members: [Member]
+  /// 차단한 크루원을 포함한 서버의 전체 크루 인원
+  public let memberCount: Int
   public let inviteCode: String?
   public let inviteExpiresAt: Date?
   /// 크루원 존·상태와 집결 요청. 상세·가입 응답에만 있다.
@@ -43,13 +45,15 @@ public struct FestivalCrew: Equatable, Sendable {
     inviteCode: String?,
     inviteExpiresAt: Date?,
     live: FestivalLiveBoardSnapshot.Crew? = nil,
-    archivedAt: Date? = nil
+    archivedAt: Date? = nil,
+    memberCount: Int? = nil
   ) {
     self.id = id
     self.festivalID = festivalID
     self.name = name
     self.ownerID = ownerID
     self.members = members
+    self.memberCount = memberCount ?? members.count
     self.inviteCode = inviteCode
     self.inviteExpiresAt = inviteExpiresAt
     self.live = live
@@ -73,4 +77,14 @@ public enum FestivalCrewError: Error, Equatable, Sendable {
   case full
   /// 응답 시간(10분)이 지난 모여
   case gatherExpired
+  case alreadyReported
+  case cannotBlockCrewOwner
+  case cannotBlockSelf
+}
+
+/// 크루원 신고 화면에서 고를 수 있는 서버 신고 사유
+public enum FestivalCrewReportReason: String, CaseIterable, Equatable, Sendable {
+  case nickname
+  case harassment
+  case other
 }

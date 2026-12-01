@@ -14,6 +14,7 @@ import SwiftUI
 
 @ViewAction(for: FestivalFlagFeature.self)
 public struct FestivalFlagView: View {
+  @Environment(\.fcNativeAds) private var nativeAds
   @Bindable public var store: StoreOf<FestivalFlagFeature>
 
   public init(store: StoreOf<FestivalFlagFeature>) {
@@ -157,7 +158,13 @@ private extension FestivalFlagView {
         }
       } else {
         LazyVStack(spacing: FestiCoreSpacing.paddingP12) {
-          ForEach(rows) { row in
+          ForEach(rows.prefix(3)) { row in
+            card(row)
+          }
+          if store.viewState == .loaded, let ad = nativeAds[.flagDirectory] {
+            ad
+          }
+          ForEach(rows.dropFirst(3)) { row in
             card(row)
           }
         }
@@ -258,8 +265,8 @@ private extension FestivalFlagView {
     )
     case let .blocked(flagName):
       return .init(
-        icon: .check,
-        message: flagName.map { "‘\($0)’ 깃발을 차단했어요" } ?? "차단했어요"
+        icon: nil,
+        message: flagName.map { "\($0.withEulReul) 차단했어요" } ?? "차단했어요"
       )
     }
   }

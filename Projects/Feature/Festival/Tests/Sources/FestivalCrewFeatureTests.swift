@@ -364,6 +364,156 @@ struct FestivalCrewFeatureTests {
     #expect(FestivalCrewFeature.State.archiveTime(festival) == expected.isoDate)
   }
 
+  @Test func archivedCrewOwnerMenuOnlyAllowsReporting() async {
+    var initial = state(memberState: "here")
+    let member = FestivalLiveBoardSnapshot.Crew.Member(
+      id: "owner",
+      nickname: "한솔",
+      state: nil,
+      zoneID: nil,
+      updatedAt: nil
+    )
+    initial.live = .init(
+      id: "crew_a",
+      name: "펜타 크루",
+      members: [member],
+      ownerID: member.id
+    )
+    initial.crew = .init(
+      id: "crew_a",
+      festivalID: "fst_a",
+      name: "펜타 크루",
+      ownerID: member.id,
+      members: [],
+      inviteCode: nil,
+      inviteExpiresAt: nil,
+      archivedAt: now
+    )
+    let store = TestStore(initialState: initial) { FestivalCrewFeature() }
+
+    await store.send(.view(.memberMenuTapped("user_a")))
+    await store.send(.view(.memberMenuTapped("owner"))) {
+      $0.memberSheet = .init(target: .init(
+        id: "owner",
+        nickname: "한솔",
+        isLeader: true
+      ))
+    }
+    await store.send(.view(.memberBlockTapped))
+    await store.send(.view(.memberReportTapped)) {
+      $0.memberSheet?.isReporting = true
+    }
+    await store.send(.view(.memberReportSubmitted))
+  }
+
+  @Test func blockedMemberIsHiddenWithoutChangingCrewTotal() {
+    var initial = state(memberState: "here")
+    let visible = initial.live?.members ?? []
+    let member = FestivalLiveBoardSnapshot.Crew.Member(
+      id: "other",
+      nickname: "민지",
+      state: nil,
+      zoneID: nil,
+      updatedAt: nil
+    )
+    initial.live = .init(
+      id: "crew_a",
+      name: "펜타 크루",
+      members: visible + [member],
+      ownerID: "user_a",
+      gatherRequest: .init(
+        id: "gather",
+        zoneID: nil,
+        byUserID: "other",
+        at: now
+      ),
+      memberCount: 2
+    )
+    initial.blockedMemberIDs = ["other"]
+    let presentation = FestivalCrewPresentation(
+      crew: initial,
+      now: now
+    )
+    #expect(presentation.members.map(\.id) == ["user_a"])
+    #expect(presentation.memberCount == "2 / 12")
+    #expect(presentation.hiddenMemberCount == 1)
+    #expect(presentation.gather == nil)
+  }
+
+  @Test(
+    "설정에서 해제한 크루원만 다시 보이고 다른 차단은 유지한다",
+    arguments: [false, true]
+  )
+  func unblockingMemberReloadsCrewAndKeepsOtherMemberHidden(serverFiltered: Bool) async {
+    var initial = gatherState(byUserID: "user_b")
+    let members = (initial.live?.members ?? []) + [.init(
+      id: "user_c",
+      nickname: "현우",
+      state: "here",
+      zoneID: nil,
+      updatedAt: now
+    )]
+    func makeCrew(visibleMembers: [FestivalLiveBoardSnapshot.Crew.Member]) -> FestivalCrew {
+      return FestivalCrew(
+        id: "crew_a",
+        festivalID: "fst_a",
+        name: "펜타 크루",
+        ownerID: "user_a",
+        members: [],
+        inviteCode: nil,
+        inviteExpiresAt: nil,
+        live: .init(
+          id: "crew_a",
+          name: "펜타 크루",
+          members: visibleMembers,
+          ownerID: "user_a",
+          memberCount: members.count
+        ),
+        memberCount: members.count
+      )
+    }
+    let serverCrew = makeCrew(visibleMembers: serverFiltered ? members.filter { $0.id != "user_c" } : members)
+    initial.crew = makeCrew(visibleMembers: serverFiltered ? members.filter { $0.id == "user_a" } : members)
+    initial.live = initial.crew?.live
+    initial.load = .loaded
+    initial.blockedMemberIDs = serverFiltered ? [] : ["user_b", "user_c"]
+    let store = TestStore(initialState: initial) {
+      FestivalCrewFeature()
+    } withDependencies: {
+      $0.festivalCrewUseCase = CrewSpy(detail: serverCrew)
+    }
+    let beforeUnblock = FestivalCrewPresentation(
+      crew: store.state,
+      now: now
+    )
+    #expect(beforeUnblock.members.map(\.id) == ["user_a"])
+    #expect(beforeUnblock.hiddenMemberCount == 2)
+
+    let unblock = FestivalCrewFeature.Action.inner(.memberUnblocked(userID: "user_b"))
+    if serverFiltered {
+      await store.send(unblock)
+    } else {
+      await store.send(.inner(.memberUnblocked(userID: "unrelated")))
+      await store.send(unblock) { $0.blockedMemberIDs = ["user_c"] }
+    }
+    await store.receive(\.async.load)
+    if serverFiltered {
+      await store.receive(\.inner.loaded) {
+        $0.crew = serverCrew
+        $0.live = serverCrew.live
+      }
+    } else {
+      await store.receive(\.inner.loaded)
+    }
+
+    let afterUnblock = FestivalCrewPresentation(
+      crew: store.state,
+      now: now
+    )
+    #expect(afterUnblock.members.map(\.id) == ["user_a", "user_b"])
+    #expect(afterUnblock.hiddenMemberCount == 1)
+  }
+
   private func state(memberState: String) -> FestivalCrewFeature.State {
     let festival = try? JSONDecoder().decode(
       FestivalPackDocument.self,

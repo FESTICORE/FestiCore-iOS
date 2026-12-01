@@ -45,6 +45,73 @@ struct SettingsHomeFeatureTests {
 
     let store = TestStore(initialState: SettingsHomeFeature.State()) { SettingsHomeFeature() }
     await store.send(.view(.accountTapped))
+    await store.send(.view(.blockedListTapped))
+  }
+
+  @Test("차단 목록은 로그인한 경우 열리고 세션을 잃으면 닫힌다")
+  func accountControlsBlockedList() async {
+    let store = TestStore(initialState: signedInState()) { SettingsHomeFeature() }
+
+    await store.send(.view(.blockedListTapped)) {
+      $0.destination = .blockedList(.init())
+    }
+    await store.send(.view(.accountChanged(
+      profile: nil,
+      hasSession: false,
+      isLoading: false,
+      message: nil
+    ))) {
+      $0.hasSession = false
+      $0.destination = nil
+    }
+  }
+
+  @Test("기존 세션의 프로필이 로드돼도 차단 목록과 확인을 유지한다")
+  func profileHydrationPreservesBlockedListConfirmation() async {
+    let profile = accountProfile(userID: "user-a")
+    let target = BlockedListFeature.Target.crewMember(.init(
+      userID: "member-a",
+      nickname: "준호"
+    ))
+    var blockedList = BlockedListFeature.State()
+    blockedList.confirmationTarget = target
+    blockedList.confirmation = .alert(title: "준호 차단을 풀까요?")
+    var state = signedInState()
+    state.destination = .blockedList(blockedList)
+    state.isLoading = true
+    let store = TestStore(initialState: state) { SettingsHomeFeature() }
+
+    await store.send(.view(.accountChanged(
+      profile: profile,
+      hasSession: true,
+      isLoading: false,
+      message: nil
+    ))) {
+      $0.profile = profile
+      $0.isLoading = false
+    }
+    #expect(store.state.destination?.blockedList?.confirmationTarget == target)
+  }
+
+  @Test("로그인한 계정이 바뀌면 차단 목록을 닫는다")
+  func changingAccountClosesBlockedList() async {
+    let replacement = accountProfile(userID: "user-b")
+    var state = SettingsHomeFeature.State(
+      profile: accountProfile(userID: "user-a"),
+      hasSession: true
+    )
+    state.destination = .blockedList(.init())
+    let store = TestStore(initialState: state) { SettingsHomeFeature() }
+
+    await store.send(.view(.accountChanged(
+      profile: replacement,
+      hasSession: true,
+      isLoading: false,
+      message: nil
+    ))) {
+      $0.profile = replacement
+      $0.destination = nil
+    }
   }
 
   @Test(
@@ -237,6 +304,24 @@ struct SettingsHomeFeatureTests {
     await store.send(.destination(.presented(.noticeList(.delegate(.backRequested))))) {
       $0.destination = nil
     }
+  }
+
+  private func accountProfile(userID: String) -> AuthProfile {
+    return AuthProfile(
+      user: AuthUser(
+        id: userID,
+        provider: "apple",
+        email: nil,
+        nickname: "민지",
+        nicknameConfirmed: true,
+        termsAcceptedAt: "2026-10-01",
+        termsVersion: "2026-10",
+        pushOptIn: false,
+        profileImageURL: nil
+      ),
+      currentTermsVersion: "2026-10",
+      bearerMode: false
+    )
   }
 
   private func signedInState() -> SettingsHomeFeature.State {

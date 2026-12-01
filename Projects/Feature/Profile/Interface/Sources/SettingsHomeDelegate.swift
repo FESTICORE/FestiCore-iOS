@@ -12,6 +12,7 @@ import ComposableArchitecture
 @CasePathable
 public enum SettingsHomeDelegate: Equatable, Sendable {
   case backRequested
+  case blocksChanged(unblockedCrewMemberID: String?)
   case logoutRequested
   case withdrawRequested
   case profileRefreshRequested

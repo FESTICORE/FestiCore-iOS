@@ -39,6 +39,20 @@ public protocol FestivalCrewRepositoryInterface: Sendable {
     userID: String
   ) async throws
 
+  /// 신고 사유를 선택해 다른 크루원을 신고한다.
+  func reportMember(
+    crewID: String,
+    userID: String,
+    reason: FestivalCrewReportReason,
+    note: String?
+  ) async throws
+
+  /// 다른 크루원을 내 화면에서 차단한다.
+  func blockMember(
+    crewID: String,
+    userID: String
+  ) async throws
+
   /// 크루장을 다른 크루원에게 넘긴다.
   func transfer(
     crewID: String,
@@ -63,6 +77,26 @@ public protocol FestivalCrewRepositoryInterface: Sendable {
 
   /// 내가 크루에서 나간다. 크루장은 넘기거나 해산해야 나갈 수 있다.
   func leave(crewID: String) async throws
+}
+
+public extension FestivalCrewRepositoryInterface {
+  func reportMember(
+    crewID _: String,
+    userID _: String,
+    reason _: FestivalCrewReportReason,
+    note _: String?
+  ) async throws {
+    reportIssue("festivalCrewRepository.reportMember 미등록")
+    throw FestivalCrewError.unavailable
+  }
+
+  func blockMember(
+    crewID _: String,
+    userID _: String
+  ) async throws {
+    reportIssue("festivalCrewRepository.blockMember 미등록")
+    throw FestivalCrewError.unavailable
+  }
 }
 
 public enum FestivalCrewRepositoryDependency: TestDependencyKey {

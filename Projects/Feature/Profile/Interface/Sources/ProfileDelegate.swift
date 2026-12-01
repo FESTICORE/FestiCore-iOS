@@ -23,6 +23,7 @@ public enum ProfileDelegate: Equatable, Sendable {
     flagID: String
   )
   case searchRequested
+  case blocksChanged(unblockedCrewMemberID: String?)
   /// 받은 팩이 없을 때 '페스티벌 둘러보기'. 라이브 탭의 페스티벌 목록(S00)을 연다.
   case festivalListRequested
   case loginRequested

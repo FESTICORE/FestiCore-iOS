@@ -12,11 +12,11 @@ public struct FCToast: View {
   /// 토스트 한 건. 같은 문구도 새로 띄울 수 있게 `id`로 구분한다.
   public struct Item: Identifiable, Equatable, Sendable {
     public let id = UUID()
-    public let icon: ImageAsset
+    public let icon: ImageAsset?
     public let message: String
 
     public init(
-      icon: ImageAsset,
+      icon: ImageAsset?,
       message: String
     ) {
       self.icon = icon
@@ -33,11 +33,16 @@ public struct FCToast: View {
 
   public var body: some View {
     HStack(spacing: FestiCoreSpacing.paddingP8) {
-      Image(asset: item.icon)
-        .resizable()
-        .frame(width: Metric.iconSize, height: Metric.iconSize)
-        .foregroundStyle(iconColor)
-        .accessibilityHidden(true)
+      if let icon = item.icon {
+        Image(asset: icon)
+          .resizable()
+          .frame(
+            width: Metric.iconSize,
+            height: Metric.iconSize
+          )
+          .foregroundStyle(iconColor)
+          .accessibilityHidden(true)
+      }
       Text(item.message)
         .festiCoreFont(.baseFootnoteMedium)
     }
