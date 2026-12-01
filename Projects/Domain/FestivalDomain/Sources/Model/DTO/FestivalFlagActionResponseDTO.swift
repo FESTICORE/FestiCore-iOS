@@ -43,3 +43,18 @@ struct FestivalPinnedFlagDataDTO: Decodable, Sendable {
     )
   }
 }
+
+typealias FestivalFlagBlockResponseDTO = BaseResponseDTO<FestivalFlagBlockDataDTO>
+
+/// `POST flags/:flagId/block` 응답 data
+struct FestivalFlagBlockDataDTO: Decodable, Sendable {
+  let flagId: String
+  let blockedFlagIds: [String]
+}
+
+typealias FestivalBlockedFlagsResponseDTO = BaseResponseDTO<FestivalBlockedFlagsDataDTO>
+
+/// `GET flags/blocked` 응답 data
+struct FestivalBlockedFlagsDataDTO: Decodable, Sendable {
+  let flagIds: [String]
+}

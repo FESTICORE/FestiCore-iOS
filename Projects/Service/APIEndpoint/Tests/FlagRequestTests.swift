@@ -175,6 +175,22 @@ struct FlagRequestTests {
     #expect(body["note"] == nil)
   }
 
+  @Test("차단은 본문 없는 POST, 차단 목록은 GET이며 로그인 토큰을 붙이고 재시도하지 않는다")
+  func block() throws {
+    let block = FlagUserRequest.block(flagID: "flg_1")
+    let blockRequest = try block.asURLRequest(baseURL: baseURL)
+    #expect(blockRequest.url?.absoluteString == "https://festicore-dev.up.railway.app/api/v1/flags/flg_1/block")
+    #expect(blockRequest.httpMethod == "POST")
+    #expect(block.authorization == .automatic)
+    #expect(block.maxRetryAttempts == 0)
+
+    let blocked = FlagUserRequest.blocked
+    let blockedRequest = try blocked.asURLRequest(baseURL: baseURL)
+    #expect(blockedRequest.url?.absoluteString == "https://festicore-dev.up.railway.app/api/v1/flags/blocked")
+    #expect(blockedRequest.httpMethod == "GET")
+    #expect(blocked.authorization == .automatic)
+  }
+
   @Test("대표 깃발 지정은 PUT이며 해제할 때 flagId null을 명시한다")
   func pinnedFlag() throws {
     let pin = FlagUserRequest.pinnedFlag(body: PinnedFlagBody(flagId: "flg_1"))

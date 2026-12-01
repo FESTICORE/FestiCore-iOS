@@ -189,6 +189,24 @@ public struct FestivalLiveBoardSnapshot: Equatable, Sendable {
   }
 }
 
+public extension FestivalLiveBoardSnapshot {
+  /// 차단한 사용자의 깃발을 활성·팔로우·디렉토리 목록에서 뺀다.
+  func excludingFlags(_ flagIDs: Set<String>) -> FestivalLiveBoardSnapshot {
+    guard !flagIDs.isEmpty else { return self }
+    return FestivalLiveBoardSnapshot(
+      festivalID: festivalID,
+      activeFlags: activeFlags.filter { !flagIDs.contains($0.id) },
+      followedFlags: followedFlags.filter { !flagIDs.contains($0.id) },
+      crew: crew,
+      serverAt: serverAt,
+      pinnedFlagID: pinnedFlagID.flatMap { flagIDs.contains($0) ? nil : $0 },
+      directoryFlags: directoryFlags.filter { !flagIDs.contains($0.id) },
+      receivedAt: receivedAt,
+      bearerFlagIDs: bearerFlagIDs
+    )
+  }
+}
+
 public enum FestivalLiveBoardError: Error, Equatable, Sendable {
   case deviceNotRegistered
   case festivalNotFound

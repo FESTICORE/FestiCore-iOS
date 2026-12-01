@@ -125,6 +125,15 @@ public extension FCAlertState where Action == FCAlertAction {
     )
   }
 
+  /// 깃발 기수 차단 확인
+  static func blockUser() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "이 사용자를 차단할까요?",
+      message: "차단하면 이 사용자의 깃발이 더 이상 보이지 않아요.",
+      confirmTitle: "차단"
+    )
+  }
+
   /// 로그아웃 확인
   static func logout() -> FCAlertState<FCAlertAction> {
     .alert(

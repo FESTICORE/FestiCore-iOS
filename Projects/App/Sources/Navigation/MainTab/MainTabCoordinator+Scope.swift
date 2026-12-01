@@ -194,6 +194,9 @@ extension MainTabCoordinator {
     case .delegate(.termsAcceptanceRequested):
       return .send(.session(.view(.retryProfile)))
 
+    case .delegate(.flagBlocked):
+      return refreshBlockedFlagLists(state: state)
+
     default:
       return .none
     }

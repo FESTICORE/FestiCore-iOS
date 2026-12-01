@@ -8,7 +8,7 @@
 import Dependencies
 import FestivalDomainInterface
 
-/// 깃발 상세 조회·신고·대표 깃발 지정을 저장소에 맡긴다.
+/// 깃발 상세 조회·신고·차단·대표 깃발 지정을 저장소에 맡긴다.
 public struct FestivalFlagDetailUseCaseImpl: FestivalFlagDetailUseCaseInterface {
   @Dependency(\.festivalFlagDetailRepository) private var repository
 
@@ -30,5 +30,17 @@ public struct FestivalFlagDetailUseCaseImpl: FestivalFlagDetailUseCaseInterface 
 
   public func setPinnedFlag(_ flagID: String?) async throws(FestivalFlagPinError) -> String? {
     return try await repository.setPinnedFlag(flagID)
+  }
+
+  public func block(flagID: String) async throws(FestivalFlagBlockError) -> [String] {
+    return try await repository.block(flagID: flagID)
+  }
+
+  public func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String] {
+    return try await repository.blockedFlagIDs()
+  }
+
+  public func clearBlockedFlags() {
+    repository.clearBlockedFlags()
   }
 }

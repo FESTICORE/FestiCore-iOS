@@ -59,6 +59,10 @@ public struct FestivalFlagDetailView: View {
       )) { reportStore in
         FestivalFlagReportView(store: reportStore)
       }
+      .fcAlert($store.scope(
+        state: \.blockAlert,
+        action: \.blockAlert
+      ))
       .onAppear { send(.onAppear) }
       .onDisappear { send(.onDisappear) }
   }
@@ -142,6 +146,9 @@ private extension FestivalFlagDetailView {
               transferButton
             }
             reportButton
+            if store.showsBlockMenu {
+              blockButton
+            }
           }
           .padding(
             .top,
@@ -255,6 +262,19 @@ private extension FestivalFlagDetailView {
   var reportButton: some View {
     return Button { AnalyticsScreen.flagDetail.trackAction(.openReport) { send(.reportTapped) } } label: {
       Text("신고하기")
+        .festiCoreFont(.baseFootnoteMedium)
+        .festiCoreLineBox(.baseFootnoteMedium)
+        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
+  /// 내 깃발이 아닌 상세에만 보이는 '사용자 차단'. 누르면 확인 팝업을 띄운다.
+  var blockButton: some View {
+    return Button { send(.blockTapped) } label: {
+      Text("사용자 차단")
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
@@ -387,6 +407,11 @@ private extension FestivalFlagDetailView {
     case .alreadyReported: return info("이미 신고한 깃발이에요")
     case .reportFailed: return info("신고하지 못했어요. 잠시 후 다시 시도해 주세요")
     case .pinFailed: return info("잠금화면 표시를 바꾸지 못했어요")
+    case .blocked: return FCToast.Item(
+      icon: .check,
+      message: "차단했어요"
+    )
+    case .blockFailed: return info("차단하지 못했어요. 잠시 후 다시 시도해 주세요")
     case .transferred: return FCToast.Item(
       icon: .check,
       message: "다른 페스티벌로 옮겼어요"

@@ -18,6 +18,12 @@ public protocol FestivalFlagDetailRepositoryInterface: Sendable {
   ) async throws(FestivalFlagReportError)
   /// 잠금화면 대표 깃발을 바꾸고 서버가 저장한 대표 깃발 ID를 돌려준다. nil이면 해제한다.
   func setPinnedFlag(_ flagID: String?) async throws(FestivalFlagPinError) -> String?
+  /// 깃발의 기수를 차단하고 내가 차단한 사용자의 전체 깃발 ID를 돌려준다.
+  func block(flagID: String) async throws(FestivalFlagBlockError) -> [String]
+  /// 내가 차단한 사용자의 전체 깃발 ID를 받는다.
+  func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String]
+  /// 앱의 차단 목록을 비운다. 로그아웃·탈퇴·계정 전환 때 쓴다.
+  func clearBlockedFlags()
 }
 
 public enum FestivalFlagDetailRepositoryDependency: TestDependencyKey {
@@ -52,5 +58,19 @@ private struct UnregisteredFestivalFlagDetailRepository: FestivalFlagDetailRepos
   func setPinnedFlag(_: String?) async throws(FestivalFlagPinError) -> String? {
     reportIssue("festivalFlagDetailRepository.setPinnedFlag 미등록")
     throw .unavailable
+  }
+
+  func block(flagID _: String) async throws(FestivalFlagBlockError) -> [String] {
+    reportIssue("festivalFlagDetailRepository.block 미등록")
+    throw .unavailable
+  }
+
+  func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String] {
+    reportIssue("festivalFlagDetailRepository.blockedFlagIDs 미등록")
+    throw .unavailable
+  }
+
+  func clearBlockedFlags() {
+    reportIssue("festivalFlagDetailRepository.clearBlockedFlags 미등록")
   }
 }
