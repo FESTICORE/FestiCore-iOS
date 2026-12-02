@@ -2810,6 +2810,83 @@ struct AppCoordinatorTests {
     }
   }
 
+  @Test func eligibleVerifiedBookmarkSavesWithoutProfileFetch() async {
+    let box = BookmarkBox(ids: [])
+    var home = MainTabCoordinator.State(selectedTab: .flag)
+    home.authFlow.profile = eligibleProfile(id: "user-a")
+    home.authFlow.verifiedUserID = "user-a"
+    home.authFlow.lastVerifiedUserID = "user-a"
+    let store = TestStore(initialState: AppCoordinator.State.home(home)) {
+      AppCoordinator()
+    } withDependencies: {
+      $0.useAppCoordinatorFestivalUseCases()
+      $0.analyticsUseCase = .recording()
+      $0.continuousClock = TestClock()
+      $0.authUseCase = FailingProfileAuthUseCase(failure: .server)
+      $0.authService = StubAuthService(
+        loggedIn: true,
+        userID: "user-a"
+      )
+      $0.festivalBookedStore = FestivalBookedStore(
+        load: { _ in box.ids },
+        save: { ids, _ in box.ids = ids }
+      )
+    }
+    store.exhaustivity = .off
+
+    await store.send(.scope(.home(.festival(.delegate(.bookmarkRequested("festival"))))))
+    await store.receive(\.scope.home.session.view.bookmarkRequested)
+    await store.receive(\.scope.home.session.delegate.pendingBookmarkResolved)
+    await store.receive(\.scope.home.completePendingBookmark)
+    guard case let .home(updated) = store.state else {
+      Issue.record("홈 상태가 아님")
+      return
+    }
+    // 프로필을 조회하지 않으므로 요청 세대와 로딩 표시가 바뀌지 않는다.
+    #expect(updated.authFlow.generation == 0)
+    #expect(!updated.authFlow.isLoading)
+    #expect(updated.authFlow.pendingFestivalID == nil)
+    #expect(box.ids == ["festival"])
+  }
+
+  @Test func eligibleVerifiedBookmarkWithLegacyBookmarksStillFetchesProfile() async {
+    let box = BookmarkBox(ids: [])
+    var home = MainTabCoordinator.State(selectedTab: .flag)
+    home.authFlow.profile = eligibleProfile(id: "user-a")
+    home.authFlow.verifiedUserID = "user-a"
+    home.authFlow.lastVerifiedUserID = "user-a"
+    let store = TestStore(initialState: AppCoordinator.State.home(home)) {
+      AppCoordinator()
+    } withDependencies: {
+      $0.useAppCoordinatorFestivalUseCases()
+      $0.analyticsUseCase = .recording()
+      $0.authUseCase = FailingProfileAuthUseCase(failure: .server)
+      $0.authService = StubAuthService(
+        loggedIn: true,
+        userID: "user-a"
+      )
+      $0.festivalBookedStore = FestivalBookedStore(
+        load: { _ in box.ids },
+        save: { ids, _ in box.ids = ids },
+        legacyBookmarks: { ["legacy"] }
+      )
+    }
+    store.exhaustivity = .off
+
+    await store.send(.scope(.home(.festival(.delegate(.bookmarkRequested("festival"))))))
+    await store.receive(\.scope.home.session.view.bookmarkRequested)
+    guard case let .home(requested) = store.state else {
+      Issue.record("홈 상태가 아님")
+      return
+    }
+    // 이전 기기 예약 이전이 필요하면 기존처럼 프로필을 조회한다.
+    #expect(requested.authFlow.generation == 1)
+    #expect(requested.authFlow.isLoading)
+    #expect(requested.authFlow.pendingFestivalID == "festival")
+    #expect(box.ids.isEmpty)
+    await store.skipReceivedActions()
+  }
+
   @Test func accountOperationFinishesAfterFlowDismissChangesGeneration() async {
     var home = MainTabCoordinator.State(selectedTab: .my)
     home.authFlow.generation = 1

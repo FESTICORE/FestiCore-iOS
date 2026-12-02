@@ -522,6 +522,17 @@ private extension SessionCoordinator {
     state: inout State
   ) -> Effect<Action> {
     guard state.accountOperationGeneration == nil else { return .none }
+    // 이미 가입 자격이 확인된 계정은 프로필을 다시 받지 않고 바로 반영한다. 진행 중인 다른 요청은 건드리지 않는다.
+    if let userID = state.verifiedUserID,
+       state.profile?.user.id == userID,
+       state.profile?.isEligible == true,
+       bookedStore.legacyBookmarks().isEmpty {
+      state.pendingFestivalID = id
+      state.pendingShouldBeBooked = !bookedStore.load(for: userID).contains(id)
+      state.pendingOwnerID = userID
+      state.resetSignUpRetryState()
+      return .send(.delegate(.pendingBookmarkResolved(state.resolvePendingBookmark(userID: userID))))
+    }
     let generation = state.beginRequest()
     state.pendingFestivalID = id
     if let userID = state.verifiedUserID, state.profile?.isEligible == true {
