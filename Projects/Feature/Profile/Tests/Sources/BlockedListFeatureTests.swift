@@ -33,6 +33,7 @@ struct BlockedListFeatureTests {
     let store = TestStore(initialState: BlockedListFeature.State()) {
       BlockedListFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalFlagDetailUseCase = MockFestivalFlagDetailUseCase(
         blockedList: { return list },
         unblockFlag: { id in requests.withValue { $0.append("flag:\(id)") } },
@@ -113,6 +114,7 @@ struct BlockedListFeatureTests {
     let store = TestStore(initialState: state) {
       BlockedListFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalFlagDetailUseCase = MockFestivalFlagDetailUseCase(
         unblockFlag: { _ throws(FestivalFlagBlockError) in throw .unavailable }
       )

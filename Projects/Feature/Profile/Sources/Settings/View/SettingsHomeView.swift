@@ -108,7 +108,7 @@ private extension SettingsHomeView {
       FCListRow("계정") { AnalyticsScreen.settingsHome.trackAction(.openAccount) { send(.accountTapped) } }
         .value(store.profile?.user.nickname)
       rowDivider
-      FCListRow("차단 목록") { send(.blockedListTapped) }
+      FCListRow("차단 목록") { AnalyticsScreen.settingsHome.trackAction(.openBlockedList) { send(.blockedListTapped) } }
     }
   }
 

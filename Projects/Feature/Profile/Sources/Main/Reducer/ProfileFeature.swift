@@ -553,6 +553,10 @@ extension ProfileFeature {
       return .send(.async(.setBearerMode(false)))
 
     case .presented(.alert):
+      analyticsUseCase.track(.uiAction(
+        action: .cancel,
+        screen: .profile
+      ))
       state.destination = nil
       return .none
 

@@ -122,6 +122,7 @@ struct FestivalCrewFeatureTests {
     let store = TestStore(initialState: initial) {
       FestivalCrewFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalCrewUseCase = CrewSpy(dissolve: { dissolved.setValue(true) })
     }
     await store.send(.view(.menuTapped)) {

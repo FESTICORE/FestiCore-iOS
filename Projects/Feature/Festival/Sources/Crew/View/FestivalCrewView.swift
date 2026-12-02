@@ -503,7 +503,9 @@ private extension FestivalCrewView {
         selection: Binding(
           get: { store.memberSheet?.reason.flatMap(Self.memberReportReasons.firstIndex(of:)) },
           set: { index in
-            send(.memberReportReasonSelected(index.map { Self.memberReportReasons[$0] }))
+            AnalyticsScreen.crew.trackAction(.select) {
+              send(.memberReportReasonSelected(index.map { Self.memberReportReasons[$0] }))
+            }
           }
         ),
         options: ["닉네임이 불쾌해요", "괴롭히거나 사칭해요", "기타"],

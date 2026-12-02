@@ -11,6 +11,7 @@ struct FestivalFollowGuideFeatureTests {
     let store = TestStore(initialState: FestivalFeature.State(selectedFestivalID: "festival-a")) {
       FestivalFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalGuideVisibilityUseCase = MockFestivalGuideVisibilityUseCase(
         isHidden: { hidden.value.contains($0) },
         hide: { id in hidden.withValue { _ = $0.insert(id) } }
@@ -62,6 +63,7 @@ struct FestivalFollowGuideFeatureTests {
     let store = TestStore(initialState: FestivalFeature.State(selectedFestivalID: "festival-a")) {
       FestivalFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalGuideVisibilityUseCase = MockFestivalGuideVisibilityUseCase(
         isHidden: { hidden.value.contains($0) },
         hide: { id in hidden.withValue { _ = $0.insert(id) } }

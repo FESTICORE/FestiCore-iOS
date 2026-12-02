@@ -53,6 +53,7 @@ public enum AnalyticsScreen: String, Sendable, CaseIterable {
   case packDetail = "pack_detail"
   case prepChecklist = "prep_checklist"
   case settingsHome = "settings_home"
+  case blockedList = "blocked_list"
   case schedulePick = "schedule_pick"
   case timetableSetDetail = "timetable_set_detail"
   case timetableSetList = "timetable_set_list"

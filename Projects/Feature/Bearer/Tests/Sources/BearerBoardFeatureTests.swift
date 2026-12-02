@@ -229,7 +229,11 @@ struct BearerBoardFeatureTests {
   func closeWithPending() async {
     var state = loaded(board(.active))
     state.pending = [BearerStatusRequest(change: .rest, idempotencyKey: "key-1", clientAt: now)]
-    let store = TestStore(initialState: state) { BearerBoardFeature() }
+    let store = TestStore(initialState: state) {
+      BearerBoardFeature()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+    }
 
     await store.send(.view(.closeTapped)) { $0.destination = .closeConfirm(.bearerClosePending(count: 1)) }
     await store.send(.destination(.presented(.closeConfirm(.confirmTapped)))) { $0.destination = nil }
@@ -276,6 +280,7 @@ struct BearerBoardFeatureTests {
     let store = TestStore(initialState: loaded(board(.active))) {
       BearerBoardFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.date = .constant(now)
       $0.continuousClock = TestClock()
       $0.bearerUseCase = BearerUseCaseStub(makeStatusRequest: requests(), enqueueStatus: { _, _, _ in })

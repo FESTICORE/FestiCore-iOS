@@ -90,7 +90,7 @@ private extension FestivalZoneMapView {
             onZoneTap: { zoneID in
               AnalyticsScreen.zoneMap.trackAction(.selectZone) { send(.zoneTapped(zoneID)) }
             },
-            onBackgroundTap: { send(.mapBackgroundTapped) }
+            onBackgroundTap: { AnalyticsScreen.zoneMap.trackAction(.clearSelection) { send(.mapBackgroundTapped) } }
           )
           .padding(
             .vertical,

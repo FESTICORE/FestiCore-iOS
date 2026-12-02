@@ -230,8 +230,20 @@ public struct FestivalFlagDetailFeature {
         return .none
 
       case .blockAlert(.presented(.confirmTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .confirm,
+          screen: .flagDetail
+        ))
         state.blockAlert = nil
         return startBlocking(state: &state)
+
+      case .blockAlert(.presented(.cancelTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .cancel,
+          screen: .flagDetail
+        ))
+        state.blockAlert = nil
+        return .none
 
       case .blockAlert:
         state.blockAlert = nil

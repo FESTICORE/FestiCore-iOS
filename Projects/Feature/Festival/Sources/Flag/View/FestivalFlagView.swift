@@ -47,7 +47,7 @@ public struct FestivalFlagView: View {
       }
       .scrollIndicators(.hidden)
       .fcScrollBottomInset()
-      .refreshable { send(.refresh) }
+      .refreshable { AnalyticsScreen.festivalFlag.trackAction(.refresh) { send(.refresh) } }
       .simultaneousGesture(
         TapGesture().onEnded { send(.sortMenuDismissed) },
         isEnabled: store.directory.isSortMenuPresented

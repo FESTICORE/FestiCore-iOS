@@ -741,6 +741,10 @@ private extension FestivalCrewFeature {
         delegate: delegate
       )
     case .presented(.confirm(.confirmTapped)), .presented(.reportReceived(.confirmTapped)):
+      analyticsUseCase.track(.uiAction(
+        action: .confirm,
+        screen: .crew
+      ))
       let confirm = state.pendingConfirm
       state.pendingConfirm = nil
       state.destination = nil
@@ -750,6 +754,10 @@ private extension FestivalCrewFeature {
       }
       return confirmed(confirm)
     case .presented(.confirm(.cancelTapped)), .presented(.reportReceived(.cancelTapped)), .presented(.alert):
+      analyticsUseCase.track(.uiAction(
+        action: .cancel,
+        screen: .crew
+      ))
       state.pendingConfirm = nil
       state.destination = nil
       return .none

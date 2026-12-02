@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -25,7 +26,7 @@ public struct BlockedListView: View {
         .back,
         title: "차단 목록"
       )
-      .onBack { send(.backTapped) }
+      .onBack { AnalyticsScreen.blockedList.trackAction(.back) { send(.backTapped) } }
       content
     }
     .frame(
@@ -34,6 +35,7 @@ public struct BlockedListView: View {
       alignment: .top
     )
     .background(FestiCoreSemanticColor.backgroundNormal.color)
+    .festiAnalyticsScreen(.blockedList)
     .onAppear { send(.onAppear) }
   }
 }
@@ -52,7 +54,7 @@ private extension BlockedListView {
         Text("차단 목록을 불러오지 못했어요")
           .festiCoreFont(.baseBodyBold)
           .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
-        FCButton("다시 시도") { send(.retryTapped) }
+        FCButton("다시 시도") { AnalyticsScreen.blockedList.trackAction(.retry) { send(.retryTapped) } }
           .style(.secondary)
           .size(.medium)
       }
@@ -166,7 +168,7 @@ private extension BlockedListView {
         .festiCoreLineBox(.baseCalloutBold)
         .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
       Spacer()
-      FCButton("차단 해제") { send(.unblockTapped(target)) }
+      FCButton("차단 해제") { AnalyticsScreen.blockedList.trackAction(.unblock) { send(.unblockTapped(target)) } }
         .style(.secondary)
         .size(.medium)
         .isEnabled(store.pendingUnblock == nil)

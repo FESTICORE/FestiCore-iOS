@@ -226,7 +226,7 @@ private extension FestivalFlagDetailView {
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
-      FCButton("차단 목록 보기") { send(.blockedListTapped) }
+      FCButton("차단 목록 보기") { AnalyticsScreen.flagDetail.trackAction(.openBlockedList) { send(.blockedListTapped) } }
         .style(.secondary)
         .size(.medium)
         .padding(
@@ -324,7 +324,7 @@ private extension FestivalFlagDetailView {
 
   /// 내 깃발이 아닌 상세에만 보이는 '차단하기'. 누르면 확인 팝업을 띄운다.
   var blockButton: some View {
-    return Button { send(.blockTapped) } label: {
+    return Button { AnalyticsScreen.flagDetail.trackAction(.block) { send(.blockTapped) } } label: {
       Text("차단하기")
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)

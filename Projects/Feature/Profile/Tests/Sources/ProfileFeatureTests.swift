@@ -556,7 +556,10 @@ struct ProfileFeatureTests {
     }
     await store.send(.destination(.presented(.alert(.cancelTapped)))) { $0.destination = nil }
     #expect(store.state.isBearerMode)
-    #expect(analytics.value.isEmpty)
+    #expect(analytics.value == [.uiAction(
+      action: .cancel,
+      screen: .profile
+    )])
   }
 
   @Test("기수 모드를 바꾸지 못하면 토글을 원래 값으로 두고 오류를 보인다")

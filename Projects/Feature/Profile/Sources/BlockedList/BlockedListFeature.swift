@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreSharedUI
 import FestivalDomainInterface
 
@@ -74,6 +75,7 @@ public struct BlockedListFeature {
     case blocksChanged(unblockedCrewMemberID: String?)
   }
 
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.festivalFlagDetailUseCase) private var useCase
 
   public var body: some ReducerOf<Self> {
@@ -94,10 +96,22 @@ public struct BlockedListFeature {
       case .confirmation(.presented(.confirmTapped)):
         guard let target = state.confirmationTarget,
               state.pendingUnblock == nil else { return .none }
+        analyticsUseCase.track(.uiAction(
+          action: .confirm,
+          screen: .blockedList
+        ))
         state.confirmation = nil
         state.confirmationTarget = nil
         state.pendingUnblock = target
         return .send(.async(.unblock(target)))
+      case .confirmation(.presented(.cancelTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .cancel,
+          screen: .blockedList
+        ))
+        state.confirmation = nil
+        state.confirmationTarget = nil
+        return .none
       case .confirmation:
         state.confirmation = nil
         state.confirmationTarget = nil

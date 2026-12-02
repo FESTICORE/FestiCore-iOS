@@ -315,6 +315,10 @@ extension BearerFestivalTransferFeature {
       return .send(.async(.transfer(request)))
 
     case .presented(.confirm(.cancelTapped)):
+      analyticsUseCase.track(.uiAction(
+        action: .cancel,
+        screen: .bearerFestivalTransfer
+      ))
       state.destination = nil
       return .none
 
