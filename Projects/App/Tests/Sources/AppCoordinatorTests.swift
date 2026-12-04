@@ -1861,6 +1861,16 @@ struct AppCoordinatorTests {
     #expect(state.shouldReserveTabBarSpace)
   }
 
+  @Test func myBlockedListHidesBottomTabs() {
+    var state = MainTabCoordinator.State(selectedTab: .my)
+    // #705: 설정 > 차단 목록은 다른 설정 하위 화면처럼 탭바 없이 표시한다.
+    var settings = SettingsHomeFeature.State()
+    settings.destination = .blockedList(BlockedListFeature.State())
+    state.profileState.destination = .settings(settings)
+    #expect(state.shouldHideTabBar)
+    #expect(!state.shouldReserveTabBarSpace)
+  }
+
   @Test func myLockScreenHidesBottomTabsWithSheetOrAlert() {
     var state = MainTabCoordinator.State(selectedTab: .my)
     // #557: 잠금화면 설정은 탭바 없이 표시한다.
