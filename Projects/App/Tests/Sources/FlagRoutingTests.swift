@@ -97,7 +97,8 @@ struct FlagRoutingTests {
     await store.receive(\.profileCoordinator.profile.destination.presented.settings.view.blockedListTapped)
     #expect(store.state.selectedTab == .my)
     #expect(store.state.profileCoordinatorState.routes.last?.screen.blockedList != nil)
-    #expect(!store.state.shouldHideTabBar)
+    // #705: 차단 목록은 설정 하위 화면이라 탭바를 숨긴다.
+    #expect(store.state.shouldHideTabBar)
   }
 
   @Test("상세 뒤로 가기와 스와이프는 디렉토리로 돌아가도 탭바를 유지한다")
