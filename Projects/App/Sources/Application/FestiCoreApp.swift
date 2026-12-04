@@ -11,6 +11,7 @@ import UIKit
 import ComposableArchitecture
 
 import FeatureAssembly
+import FestiCoreAds
 import FestiCoreAnalytics
 import FestiCoreStorageInterface
 import FestivalDomainInterface

@@ -1,14 +1,16 @@
 //
 //  AdMobController.swift
-//  FestiCore
+//  FestiCoreAds
 //
 //  Created by FestiCore on 12/2/26.
 //
 
 #if FESTICORE_ADMOB_SDK
+import AppTrackingTransparency
 import FestiCoreDesignKit
 import GoogleMobileAds
 import SwiftUI
+import UIKit
 import UserMessagingPlatform
 
 /// 앱 시작과 광고 개인정보 재설정 사이에서 하나의 UMP 및 SDK 초기화 흐름을 유지한다.
@@ -27,6 +29,7 @@ final class AdMobController {
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var hasUpdatedConsent = false
   @ObservationIgnored private var hasStartedSDK = false
+  @ObservationIgnored private var hasRequestedTracking = false
   @ObservationIgnored private var isRefreshing = false
 
   var views: [Placement: AnyView] {
@@ -71,6 +74,8 @@ final class AdMobController {
     }
     requiresPrivacyOptions = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
     guard !Task.isCancelled else { return }
+    await requestTrackingAuthorizationIfNeeded()
+    guard !Task.isCancelled else { return }
     await requestAds(unitID)
   }
 }
@@ -89,10 +94,28 @@ private extension AdMobController {
   var unitID: String? {
     guard let mode = Bundle.main.object(forInfoDictionaryKey: "FestiCoreAdMode") as? String,
           mode == "production" || isLocalTest else { return nil }
+    let unitID = Bundle.main.object(forInfoDictionaryKey: "FestiCoreAdNativeUnitID") as? String ?? ""
     if mode == "production" {
-      guard Bundle.main.object(forInfoDictionaryKey: "FestiCoreEnvironment") as? String == "production" else { return nil }
+      guard Bundle.main.object(forInfoDictionaryKey: "FestiCoreEnvironment") as? String == "production",
+            hasValidProductionIDs(unitID: unitID) else { return nil }
     }
-    return Bundle.main.object(forInfoDictionaryKey: "FestiCoreAdNativeUnitID") as? String
+    return unitID.isEmpty ? nil : unitID
+  }
+
+  /// 운영 빌드는 xcconfig의 실제 ID가 비었거나 Google 테스트 ID면 광고를 띄우지 않는다.
+  func hasValidProductionIDs(unitID: String) -> Bool {
+    let appID = Bundle.main.object(forInfoDictionaryKey: "GADApplicationIdentifier") as? String ?? ""
+    let testPublisher = "ca-app-pub-3940256099942544"
+    return !appID.hasPrefix(testPublisher) && !unitID.hasPrefix(testPublisher)
+      && appID.range(
+        of: #"^ca-app-pub-[0-9]{16}~[0-9]{10}$"#,
+        options: .regularExpression
+      ) != nil
+      && unitID.range(
+        of: #"^ca-app-pub-[0-9]{16}/[0-9]{10}$"#,
+        options: .regularExpression
+      ) != nil
+      && appID.split(separator: "~").first == unitID.split(separator: "/").first
   }
 
   func requestAds(_ unitID: String) async {
@@ -124,6 +147,16 @@ private extension AdMobController {
       loaders[placement] = request
       request.load()
     }
+  }
+
+  /// UMP 동의 뒤, SDK 시작 전에 ATT를 한 번만 묻는다. 거부해도 광고는 비개인화로 요청한다.
+  func requestTrackingAuthorizationIfNeeded() async {
+    guard !hasRequestedTracking,
+          ConsentInformation.shared.canRequestAds,
+          ATTrackingManager.trackingAuthorizationStatus == .notDetermined,
+          UIApplication.shared.applicationState == .active else { return }
+    hasRequestedTracking = true
+    _ = await ATTrackingManager.requestTrackingAuthorization()
   }
 
   func invalidateAds() {

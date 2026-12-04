@@ -66,6 +66,7 @@ public enum ExtensionModule: String, CaseIterable {
 }
 
 public enum ServiceModule: String, CaseIterable {
+  case ads = "FestiCoreAds"
   case api = "API"
   case apiEndpoint = "APIEndpoint"
   case analytics = "FestiCoreAnalytics"
