@@ -117,12 +117,12 @@ private extension SignUpView {
         .frame(height: 1)
       VStack(spacing: .zero) {
         FCConsentRow(LegalDocument.terms.title, isChecked: store.acceptedServiceTerms) {
-          send(.serviceTermsChanged(!store.acceptedServiceTerms))
+          AnalyticsScreen.signUp.trackAction(.select) { send(.serviceTermsChanged(!store.acceptedServiceTerms)) }
         }
         .tag("필수")
         .onDetail(legalLink(.terms))
         FCConsentRow(LegalDocument.privacy.title, isChecked: store.acceptedPrivacyTerms) {
-          send(.privacyTermsChanged(!store.acceptedPrivacyTerms))
+          AnalyticsScreen.signUp.trackAction(.select) { send(.privacyTermsChanged(!store.acceptedPrivacyTerms)) }
         }
         .tag("필수")
         .onDetail(legalLink(.privacy))
@@ -130,7 +130,7 @@ private extension SignUpView {
           LegalDocument.location.title,
           isChecked: store.acceptedLocationTerms
         ) {
-          send(.locationTermsChanged(!store.acceptedLocationTerms))
+          AnalyticsScreen.signUp.trackAction(.select) { send(.locationTermsChanged(!store.acceptedLocationTerms)) }
         }
         .tag("필수")
         .onDetail(legalLink(.location))

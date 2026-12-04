@@ -431,6 +431,72 @@ final class FestivalS01VisualCaptureTests: XCTestCase {
     }
   }
 
+  func testCaptureFlagModerationInBothThemes() async throws {
+    let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-07T09:50:00Z"))
+    let basic = flagDetailState(
+      .basic,
+      now: now
+    )
+    var report = basic
+    report.destination = .report(.init(selectedReason: .fake))
+    var received = basic
+    received.reportCompletion = .flagReportReceived()
+    var duplicate = basic
+    duplicate.toast = .alreadyReported
+    var blocked = basic
+    blocked.blockAlert = .blockFlag(named: "호락호락")
+    let states = [
+      ("S16-A-flag-actions", basic),
+      ("S16-B-flag-report", report),
+      ("S16-C-report-received", received),
+      ("S16-D-duplicate-report", duplicate),
+      ("S17-A-flag-block-confirmation", blocked),
+    ]
+    for scheme in [ColorScheme.light, .dark] {
+      let theme = scheme == .light ? "light" : "dark"
+      for (
+        name,
+        state
+      ) in states {
+        let store = Store(initialState: state) {
+          EmptyReducer<FestivalFlagDetailFeature.State, FestivalFlagDetailFeature.Action>()
+        }
+        try await capture(
+          FestivalFlagDetailView(store: store)
+            .safeAreaInset(edge: .bottom) {
+              FCTabBar(selection: .constant(.flag))
+            },
+          name: "\(name)-\(theme)",
+          size: CGSize(
+            width: 393,
+            height: 1_100
+          ),
+          colorScheme: scheme
+        )
+      }
+
+      var state = FestivalFlagFeature.State(festivalID: "festival")
+      state.snapshot = try XCTUnwrap(fixture(.basic).liveBoard)
+      state.viewState = .loaded
+      state.directory.toast = .blocked(flagName: "호락호락")
+      let store = Store(initialState: state) {
+        EmptyReducer<FestivalFlagFeature.State, FestivalFlagFeature.Action>()
+      }
+      try await capture(
+        FestivalFlagView(store: store)
+          .safeAreaInset(edge: .bottom) {
+            FCTabBar(selection: .constant(.flag))
+          },
+        name: "S17-B-flag-blocked-\(theme)",
+        size: CGSize(
+          width: 393,
+          height: 852
+        ),
+        colorScheme: scheme
+      )
+    }
+  }
+
   func testCaptureFlagDetailStates() async throws {
     let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-07T09:50:00Z"))
     for scenario in FlagDetailScenario.allCases {
@@ -1187,10 +1253,17 @@ extension FestivalS01VisualCaptureTests {
     // 줄 몇 개뿐인 설정 화면(S13)은 128px로 줄이면 글자가 거의 남지 않는다.
     // 계정(S13-D)은 줄 두 개·계정 삭제·로그아웃뿐이라 밝은 픽셀이 4개 안팎이다.
     let settingsMinimum = name.hasPrefix("S13-D") ? 4 : 5
-    let isSettingsCapture = name.hasPrefix("S13-")
+    // S17-E는 같은 설정 화면이다. S16-E/G는 메뉴 뒤의 본문 대부분이 디밍된다.
+    let isSettingsCapture = name.hasPrefix("S13-") || name.hasPrefix("S17-E-settings")
+    let isCrewMenuCapture = name.hasPrefix("S16-E-crew-moderation") || name.hasPrefix("S16-G-crew-moderation")
+    let minimumBrightPixels = if isSettingsCapture || isCrewMenuCapture {
+      settingsMinimum
+    } else {
+      isSparseCapture ? 15 : 30
+    }
     XCTAssertGreaterThanOrEqual(
       brightPixels,
-      isSettingsCapture ? settingsMinimum : (isSparseCapture ? 15 : 30),
+      minimumBrightPixels,
       "밝은 UI 내용이 없는 캡처: \(name)"
     )
     XCTAssertGreaterThan(

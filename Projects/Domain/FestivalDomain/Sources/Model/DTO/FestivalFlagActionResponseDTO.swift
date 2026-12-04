@@ -58,3 +58,19 @@ typealias FestivalBlockedFlagsResponseDTO = BaseResponseDTO<FestivalBlockedFlags
 struct FestivalBlockedFlagsDataDTO: Decodable, Sendable {
   let flagIds: [String]
 }
+
+/// `GET flags/blocked/list` 응답 data
+struct FestivalBlockedListDataDTO: Decodable, Sendable {
+  struct Flag: Decodable, Sendable {
+    let flagId: String
+    let name: String
+  }
+
+  struct CrewMember: Decodable, Sendable {
+    let userId: String
+    let nickname: String
+  }
+
+  let flags: [Flag]
+  let crewMembers: [CrewMember]
+}

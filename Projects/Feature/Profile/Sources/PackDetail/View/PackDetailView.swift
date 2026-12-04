@@ -17,10 +17,16 @@ import SwiftUI
 /// Figma Pack 팩 상세 A~F
 @ViewAction(for: PackDetailFeature.self)
 public struct PackDetailView: View {
+  @Environment(\.fcNativeAds) private var nativeAds
+  @State private var scrollPosition: ScrollPosition
   @Bindable public var store: StoreOf<PackDetailFeature>
 
   public init(store: StoreOf<PackDetailFeature>) {
     self.store = store
+    self._scrollPosition = State(initialValue: ScrollPosition(
+      id: store.tab.rawValue,
+      anchor: .leading
+    ))
   }
 
   public var body: some View {
@@ -45,7 +51,11 @@ extension PackDetailView {
     return Binding(
       get: { store.tab.rawValue },
       set: { tabIndex in
-        AnalyticsScreen.packDetail.trackAction(.selectTab) { send(.tabSelected(Self.tab(at: tabIndex))) }
+        selectTab(tabIndex)
+        scrollPosition.scrollTo(
+          id: tabIndex,
+          anchor: .leading
+        )
       }
     )
   }
@@ -69,22 +79,47 @@ extension PackDetailView {
       messageContent("기기에 받은 팩이 없어요", actionTitle: nil, action: nil)
     case .loaded:
       if let detail = store.detail {
-        // 탭 바와 같은 선택 값을 써서 본문을 좌우로 넘기면 탭도 함께 바뀐다.
-        TabView(selection: tabSelection) {
-          ForEach(
-            PackDetailFeature.Tab.allCases,
-            id: \.self
-          ) { tab in
-            page(
-              tab,
-              detail: detail
-            )
-            .tag(tab.rawValue)
+        // 페이지마다 현재 뷰포트 폭을 사용해 좌우 여백과 이웃 페이지 노출을 막는다.
+        ScrollView(.horizontal) {
+          LazyHStack(spacing: 0) {
+            ForEach(
+              PackDetailFeature.Tab.allCases,
+              id: \.rawValue
+            ) { tab in
+              page(
+                tab,
+                detail: detail
+              )
+              .containerRelativeFrame(.horizontal)
+            }
           }
+          .scrollTargetLayout()
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.paging)
+        .scrollPosition($scrollPosition)
+        .onChange(of: store.tab) { _, tab in
+          scrollToTab(tab.rawValue)
+        }
+        .onScrollPhaseChange { _, phase in
+          guard phase == .idle, scrollPosition.isPositionedByUser,
+                let index = scrollPosition.viewID(type: Int.self), index != store.tab.rawValue else { return }
+          selectTab(index)
+        }
       }
     }
+  }
+
+  private func selectTab(_ index: Int) {
+    AnalyticsScreen.packDetail.trackAction(.selectTab) { send(.tabSelected(Self.tab(at: index))) }
+  }
+
+  private func scrollToTab(_ index: Int) {
+    guard scrollPosition.viewID(type: Int.self) != index else { return }
+    scrollPosition.scrollTo(
+      id: index,
+      anchor: .leading
+    )
   }
 
   /// 탭 한 장. 탭마다 스크롤 위치를 따로 둔다.
@@ -324,6 +359,9 @@ extension PackDetailView {
           }
         }
       }
+    }
+    if !store.isEditingChecklist, let ad = nativeAds[.packChecklist] {
+      ad
     }
   }
 

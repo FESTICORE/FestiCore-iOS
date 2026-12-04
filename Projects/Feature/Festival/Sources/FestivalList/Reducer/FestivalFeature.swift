@@ -574,6 +574,10 @@ public struct FestivalFeature {
         )
 
       case .alert(.presented(.confirmTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .confirm,
+          screen: .liveBoard
+        ))
         if let festivalID = state.selectedFestivalID {
           guideVisibilityUseCase.hide(for: festivalID)
           state.isFollowedFlagGuideHidden = true
@@ -581,7 +585,15 @@ public struct FestivalFeature {
         state.alert = nil
         return .none
 
-      case .alert(.presented(.cancelTapped)), .alert(.dismiss):
+      case .alert(.presented(.cancelTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .cancel,
+          screen: .liveBoard
+        ))
+        state.alert = nil
+        return .none
+
+      case .alert(.dismiss):
         state.alert = nil
         return .none
 
@@ -660,6 +672,10 @@ public struct FestivalFeature {
         return .none
 
       case .followGuideAlert(.presented(.confirmTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .confirm,
+          screen: .liveBoard
+        ))
         if let id = state.selectedFestivalID {
           state.hiddenFollowGuideFestivalIDs.insert(id)
           guideVisibilityUseCase.hide(for: id)

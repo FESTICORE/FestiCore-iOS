@@ -19,6 +19,9 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
   case pinnedFlag(body: PinnedFlagBody)
   case block(flagID: String)
   case blocked
+  case blockedForSession(sessionID: UUID)
+  case blockedList(sessionID: UUID)
+  case unblock(flagID: String, sessionID: UUID)
 
   public var path: String { return api.path }
 
@@ -27,12 +30,29 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
     case .report: return .post
     case .pinnedFlag: return .put
     case .block: return .post
-    case .blocked: return .get
+    case .blocked, .blockedForSession, .blockedList: return .get
+    case .unblock: return .delete
     }
   }
 
   /// 로그인 토큰을 붙이고 만료되면 갱신한다. 토큰이 없으면 서버가 401로 로그인 필요를 알린다.
-  public var authorization: FestiCoreAuthorization { return .automatic }
+  public var authorization: FestiCoreAuthorization {
+    switch self {
+    case .blockedForSession(let sessionID), .blockedList(let sessionID): return .sessionBound(sessionID)
+    case .unblock(
+      _,
+      let sessionID
+    ): return .sessionBound(sessionID)
+    default: return .automatic
+    }
+  }
+
+  public var cachePolicy: URLRequest.CachePolicy? {
+    switch self {
+    case .blockedForSession, .blockedList: return .reloadIgnoringLocalCacheData
+    default: return nil
+    }
+  }
 
   public var maxRetryAttempts: Int { return 0 }
 
@@ -43,7 +63,7 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
       body
     ): return body
     case let .pinnedFlag(body): return body
-    case .block, .blocked: return nil
+    case .block, .blocked, .blockedForSession, .blockedList, .unblock: return nil
     }
   }
 
@@ -55,7 +75,9 @@ public enum FlagUserRequest: FestiCoreDataRequest, Sendable {
     ): return .report(flagID: flagID)
     case .pinnedFlag: return .pinnedFlag
     case let .block(flagID): return .block(flagID: flagID)
-    case .blocked: return .blocked
+    case .blocked, .blockedForSession: return .blocked
+    case .blockedList: return .blockedList
+    case .unblock(let flagID, _): return .unblock(flagID: flagID)
     }
   }
 }

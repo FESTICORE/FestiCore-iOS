@@ -227,7 +227,8 @@ private extension FestivalCrewCreateFeature {
       return "크루 이름을 1~\(FestivalCrew.maxNameLength)자로 입력해 주세요."
     case .termsRequired:
       return "최신 이용약관에 동의한 뒤 다시 시도해 주세요."
-    case .unauthenticated, .invalidResponse, .forbidden, .cooldown, .unavailable, .notFound, .full, .gatherExpired:
+    case .unauthenticated, .invalidResponse, .forbidden, .cooldown, .unavailable, .notFound, .full, .gatherExpired,
+         .alreadyReported, .cannotBlockCrewOwner, .cannotBlockSelf:
       return nil
     }
   }

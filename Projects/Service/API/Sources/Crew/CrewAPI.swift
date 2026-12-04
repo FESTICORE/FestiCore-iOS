@@ -13,6 +13,9 @@ public enum CrewAPI: Sendable, Equatable {
     crewID: String,
     userID: String
   )
+  case memberReport(crewID: String, userID: String)
+  case memberBlock(crewID: String, userID: String)
+  case unblockMember(userID: String)
   case transfer(String)
   case invite(code: String)
   case join
@@ -32,6 +35,15 @@ public enum CrewAPI: Sendable, Equatable {
       crewID,
       userID
     ): return "api/v1/crews/\(crewID)/members/\(userID)"
+    case let .memberReport(
+      crewID,
+      userID
+    ): return "api/v1/crews/\(crewID)/members/\(userID)/report"
+    case let .memberBlock(
+      crewID,
+      userID
+    ): return "api/v1/crews/\(crewID)/members/\(userID)/block"
+    case let .unblockMember(userID): return "api/v1/crews/blocked/\(userID)"
     case let .transfer(id): return "api/v1/crews/\(id)/transfer"
     case let .invite(code): return "api/v1/crews/invite/\(code)"
     case .join: return "api/v1/crews/join"

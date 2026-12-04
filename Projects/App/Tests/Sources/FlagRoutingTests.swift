@@ -34,8 +34,9 @@ struct FlagRoutingTests {
     #expect(store.state.shouldReserveTabBarSpace)
   }
 
-  @Test("상세에서 차단하면 깃발 디렉토리와 라이브 보드를 다시 받고, 지연 뒤 뒤로 가기로 상세를 닫는다")
+  @Test("차단 성공 시 깃발을 즉시 숨긴 디렉토리로 돌아가 안내하고 목록을 다시 받는다")
   func blockedDetailRefreshesListsAndCloses() async throws {
+    let clock = TestClock()
     var state = try Self.flagTabState()
     state.flagState.isVisible = true
     state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
@@ -44,13 +45,22 @@ struct FlagRoutingTests {
     } withDependencies: {
       $0.festivalLiveBoardService = BlockRoutingLiveBoardService()
       $0.analyticsUseCase.track = { _ in }
+      $0.continuousClock = clock
     }
     store.exhaustivity = .off
 
     await store.send(.flagCoordinator(.router(.routeAction(
       id: 1,
-      action: .detail(.delegate(.blocked(flagID: "flg_1")))
+      action: .detail(.delegate(.blocked(
+        flagIDs: ["flg_1"],
+        flagName: "호락호락"
+      )))
     ))))
+    #expect(store.state.flagCoordinatorState.routes.count == 1)
+    #expect(store.state.flagState.snapshot?.directoryFlags.isEmpty == true)
+    #expect(store.state.flagState.snapshot?.pinnedFlagID == nil)
+    await store.receive { $0.flagDirectoryAction == .directory(.view(.flagBlocked(flagName: "호락호락"))) }
+    #expect(store.state.flagState.directory.toast == .blocked(flagName: "호락호락"))
     await store.receive(\.flagCoordinator.delegate.flagBlocked)
     await store.receive { $0.flagDirectoryAction == .view(.refresh) }
     await store.receive { action in
@@ -60,13 +70,34 @@ struct FlagRoutingTests {
       ))) = action else { return false }
       return true
     }
-    #expect(store.state.flagCoordinatorState.routes.count == 2)
+    await clock.advance(by: .seconds(2))
+    await store.receive { $0.flagDirectoryAction == .directory(.inner(.toastExpired)) }
+    #expect(store.state.flagState.directory.toast == nil)
+  }
+
+  @Test("차단된 깃발 링크에서 마이 설정의 차단 목록을 연다")
+  func blockedLinkOpensMyBlockedList() async throws {
+    var state = try Self.flagTabState()
+    state.profileCoordinatorState.root.hasSession = true
+    var detail = Self.detailState()
+    detail.content = .failed(.blocked)
+    state.flagCoordinatorState.routes.push(.detail(detail))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    }
+    store.exhaustivity = .off
 
     await store.send(.flagCoordinator(.router(.routeAction(
       id: 1,
-      action: .detail(.delegate(.backRequested))
+      action: .detail(.view(.blockedListTapped))
     ))))
-    #expect(store.state.flagCoordinatorState.routes.count == 1)
+    await store.receive(\.flagCoordinator.delegate.blockedListRequested)
+    await store.receive(\.selectTab)
+    await store.receive(\.profileCoordinator.profile.view.blockedListRequested)
+    await store.receive(\.profileCoordinator.profile.destination.presented.settings.view.blockedListTapped)
+    #expect(store.state.selectedTab == .my)
+    #expect(store.state.profileCoordinatorState.routes.last?.screen.blockedList != nil)
+    #expect(!store.state.shouldHideTabBar)
   }
 
   @Test("상세 뒤로 가기와 스와이프는 디렉토리로 돌아가도 탭바를 유지한다")

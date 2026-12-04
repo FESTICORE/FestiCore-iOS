@@ -38,6 +38,10 @@ public struct FestivalCrewView: View {
       }
     }
     .overlay(alignment: .top) { toast }
+    .overlay(alignment: .bottom) { moderationToast }
+    .fcModal(item: memberSheet) { sheet in
+      memberModerationSheet(sheet)
+    }
     .animation(
       .easeOut(duration: Metric.toastAnimation),
       value: store.toast
@@ -61,6 +65,10 @@ public struct FestivalCrewView: View {
     .fcAlert($store.scope(
       state: \.destination?.confirm,
       action: \.destination.confirm
+    ))
+    .fcAlert($store.scope(
+      state: \.destination?.reportReceived,
+      action: \.destination.reportReceived
     ))
     .task { send(.onAppear) }
   }
@@ -285,7 +293,24 @@ private extension FestivalCrewView {
         ForEach(presentation.members) { member in
           memberRow(member)
         }
-        if presentation.members.count == 1, !presentation.isArchived {
+        if presentation.hiddenMemberCount > 0 {
+          Text("차단한 크루원 \(presentation.hiddenMemberCount)명은 보이지 않아요")
+            .festiCoreFont(.baseFootnoteRegular)
+            .festiCoreLineBox(.baseFootnoteRegular)
+            .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+            .frame(
+              maxWidth: .infinity,
+              alignment: .leading
+            )
+            .padding(
+              .horizontal,
+              FestiCoreSpacing.paddingP16
+            )
+            .padding(
+              .vertical,
+              FestiCoreSpacing.paddingP8
+            )
+        } else if presentation.members.count == 1, !presentation.isArchived {
           aloneEmpty
         }
       }
@@ -389,6 +414,38 @@ private extension FestivalCrewView {
           if member.isMe {
             FCTag("나")
           }
+          if member.isLeader {
+            FCTag("크루장")
+          }
+          Spacer(minLength: 0)
+          if !member.isMe, store.sessionUserID != nil {
+            Button {
+              AnalyticsScreen.crew.trackAction(.openMenu) { send(.memberMenuTapped(member.id)) }
+            } label: {
+              HStack(spacing: 2.1875) {
+                ForEach(
+                  0 ..< 3,
+                  id: \.self
+                ) { _ in
+                  Circle()
+                    .frame(
+                      width: 4.375,
+                      height: 4.375
+                    )
+                }
+              }
+              .accessibilityHidden(true)
+              .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+                .opacity(member.isInactive ? 1 : 0.6)
+                .frame(
+                  width: 24,
+                  height: 24
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(member.nickname) 메뉴")
+          }
         }
         HStack(spacing: FestiCoreSpacing.paddingP8) {
           if let zone = member.zone {
@@ -401,6 +458,17 @@ private extension FestivalCrewView {
               .festiCoreLineBox(.baseFootnoteBold)
               .foregroundStyle(primary.color)
           }
+          Spacer(minLength: .zero)
+          if let time = member.time {
+            Text(time)
+              .festiCoreFont(.baseCaption1Regular)
+              .festiCoreLineBox(.baseCaption1Regular)
+              .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+              .fixedSize(
+                horizontal: true,
+                vertical: false
+              )
+          }
         }
       }
       .lineLimit(1)
@@ -408,14 +476,6 @@ private extension FestivalCrewView {
         maxWidth: .infinity,
         alignment: .leading
       )
-      if let time = member.time {
-        Text(time)
-          .festiCoreFont(.baseCaption1Regular)
-          .festiCoreLineBox(.baseCaption1Regular)
-          .foregroundStyle(member.isInactive
-            ? FestiCoreSemanticColor.labelDisable.color
-            : FestiCoreSemanticColor.labelAssistive.color)
-      }
     }
     .padding(
       .vertical,
@@ -426,8 +486,96 @@ private extension FestivalCrewView {
       FestiCoreSpacing.paddingP16
     )
     .opacity(member.isInactive ? Metric.inactiveOpacity : 1)
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .contain)
   }
+
+  var memberSheet: Binding<FestivalCrewFeature.MemberSheet?> {
+    return Binding(
+      get: { store.memberSheet },
+      set: { if $0 == nil { send(.memberSheetDismissed) } }
+    )
+  }
+
+  @ViewBuilder
+  func memberModerationSheet(_ sheet: FestivalCrewFeature.MemberSheet) -> some View {
+    if sheet.isReporting {
+      FCReportSheet(
+        selection: Binding(
+          get: { store.memberSheet?.reason.flatMap(Self.memberReportReasons.firstIndex(of:)) },
+          set: { index in
+            AnalyticsScreen.crew.trackAction(.select) {
+              send(.memberReportReasonSelected(index.map { Self.memberReportReasons[$0] }))
+            }
+          }
+        ),
+        options: ["닉네임이 불쾌해요", "괴롭히거나 사칭해요", "기타"],
+        onSubmit: { _ in AnalyticsScreen.crew.trackAction(.submit) { send(.memberReportSubmitted) } }
+      )
+    } else {
+      VStack(
+        alignment: .leading,
+        spacing: 0
+      ) {
+        Text(sheet.target.isLeader ? "\(sheet.target.nickname) · 크루장" : sheet.target.nickname)
+          .festiCoreFont(.baseHeadlineBold)
+          .festiCoreLineBox(.baseHeadlineBold)
+          .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
+          .padding(
+            .horizontal,
+            FestiCoreSpacing.paddingP16
+          )
+          .frame(
+            height: 48,
+            alignment: .leading
+          )
+          .offset(y: 4)
+          .accessibilityAddTraits(.isHeader)
+        FCListRow("신고하기") {
+          AnalyticsScreen.crew.trackAction(.openReport) { send(.memberReportTapped) }
+        }
+        if !sheet.target.isLeader {
+          Button {
+            AnalyticsScreen.crew.trackAction(.confirm) { send(.memberBlockTapped) }
+          } label: {
+            Text("차단하기")
+              .festiCoreFont(.baseBodyRegular)
+              .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
+              .padding(
+                .horizontal,
+                FestiCoreSpacing.paddingP16
+              )
+              .frame(
+                maxWidth: .infinity,
+                alignment: .leading
+              )
+              .frame(height: 56)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
+        Text(sheet.target.isLeader
+          ? "크루장은 차단할 수 없어요. 신고는 상대에게 알려지지 않아요."
+          : "신고와 차단은 상대에게 알려지지 않아요.")
+          .festiCoreFont(.baseCaption1Regular)
+          .festiCoreLineBox(.baseCaption1Regular)
+          .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+          .padding(
+            .horizontal,
+            FestiCoreSpacing.paddingP16
+          )
+          .padding(
+            .vertical,
+            FestiCoreSpacing.paddingP8
+          )
+      }
+      .padding(
+        .top,
+        -FestiCoreSpacing.paddingP16
+      )
+    }
+  }
+
+  static let memberReportReasons: [FestivalCrewReportReason] = [.nickname, .harassment, .other]
 
   var statusPanel: some View {
     // Figma S07 My Status(457-20938): 위 12·아래 8·좌우 16, 간격 10, 안내 Caption1/Medium
@@ -495,13 +643,29 @@ private extension FestivalCrewView {
 
   @ViewBuilder
   var toast: some View {
-    if let toast = store.toast {
+    if let toast = store.toast, !isModerationToast(toast) {
       FCToast(toastItem(toast))
         .padding(
           .top,
           Metric.toastTop
         )
         .transition(.move(edge: .top).combined(with: .opacity))
+    }
+  }
+
+  @ViewBuilder
+  var moderationToast: some View {
+    if let toast = store.toast, isModerationToast(toast) {
+      FCToast(toastItem(toast))
+        .padding(FestiCoreSpacing.paddingP16)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+  }
+
+  func isModerationToast(_ toast: FestivalCrewFeature.Toast) -> Bool {
+    switch toast {
+    case .memberBlocked, .reportReceived, .alreadyReported: return true
+    default: return false
     }
   }
 
@@ -531,6 +695,21 @@ private extension FestivalCrewView {
       return FCToast.Item(
         icon: .circleInfo16,
         message: "상태를 보내지 못했어요. 다시 눌러 주세요"
+      )
+    case let .memberBlocked(nickname):
+      return FCToast.Item(
+        icon: nil,
+        message: "\(nickname)님을 차단했어요"
+      )
+    case .reportReceived:
+      return FCToast.Item(
+        icon: nil,
+        message: "신고를 접수했어요"
+      )
+    case .alreadyReported:
+      return FCToast.Item(
+        icon: nil,
+        message: "이미 신고한 크루원이에요"
       )
     case .gatherExpired:
       return FCToast.Item(

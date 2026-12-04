@@ -219,12 +219,13 @@ struct WebSocketTransportTests {
     _ = try await connection.receive()
     connection.cancel()
 
-    #expect(events.values == [
-      .opened(id: id),
-      .sent(id: id),
-      .received(id: id)
-    ])
-    #expect(!String(describing: events.values).contains("private-"))
+    // 서버 응답과 클라이언트 송신 완료 콜백은 서로 다른 시점에 이어진다.
+    let recorded = events.values
+    #expect(recorded.count == 3)
+    #expect(recorded.first == .opened(id: id))
+    #expect(recorded.contains(.sent(id: id)))
+    #expect(recorded.contains(.received(id: id)))
+    #expect(!String(describing: recorded).contains("private-"))
   }
 
   @Test("handshake 로그는 경로만 남기고 인증 헤더·쿼리·오류 상세를 가린다")

@@ -9,6 +9,7 @@ import SwiftUI
 @ViewAction(for: FestivalFeature.self)
 struct FestivalListView: View {
   @Bindable var store: StoreOf<FestivalFeature>
+  @Environment(\.fcNativeAds) private var nativeAds
   @Dependency(\.date) private var date
 
   init(store: StoreOf<FestivalFeature>) {
@@ -183,7 +184,14 @@ private extension FestivalListView {
     } else if visibleFestivals.isEmpty {
       emptyCard()
     } else {
-      ForEach(visibleFestivals) { festival in
+      let festivals = visibleFestivals
+      ForEach(festivals.prefix(2)) { festival in
+        festivalCard(festival)
+      }
+      if let ad = nativeAds[.festivalList] {
+        ad
+      }
+      ForEach(festivals.dropFirst(2)) { festival in
         festivalCard(festival)
       }
       if store.listInteraction.selectedFilter == .all, let cursor = store.catalogNextCursor {

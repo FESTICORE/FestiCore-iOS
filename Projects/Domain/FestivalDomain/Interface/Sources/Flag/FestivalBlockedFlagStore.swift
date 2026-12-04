@@ -20,6 +20,12 @@ public final class FestivalBlockedFlagStore: Sendable {
     storage.setValue(Set(flagIDs))
   }
 
+  public func remove(_ flagID: String) {
+    storage.withValue { ids in
+      _ = ids.remove(flagID)
+    }
+  }
+
   public func clear() {
     storage.setValue([])
   }

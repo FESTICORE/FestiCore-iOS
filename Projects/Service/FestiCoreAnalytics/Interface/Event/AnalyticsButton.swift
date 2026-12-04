@@ -56,6 +56,7 @@ public enum AnalyticsButton: String, Sendable, CaseIterable {
   case add
   case alternate
   case back
+  case block
   case cancel
   case cancelPhoto = "cancel_photo"
   case changePreference = "change_preference"
@@ -75,6 +76,7 @@ public enum AnalyticsButton: String, Sendable, CaseIterable {
   case openActivity = "open_activity"
   case openAppearance = "open_appearance"
   case openBearer = "open_bearer"
+  case openBlockedList = "open_blocked_list"
   case openClaim = "open_claim"
   case openCrew = "open_crew"
   case openEditor = "open_editor"
@@ -122,7 +124,9 @@ public enum AnalyticsButton: String, Sendable, CaseIterable {
   case skip
   case start
   case stop
+  case swipePage = "swipe_page"
   case submit
+  case unblock
   case update
   case openGather = "open_gather"
   case signIn = "sign_in"

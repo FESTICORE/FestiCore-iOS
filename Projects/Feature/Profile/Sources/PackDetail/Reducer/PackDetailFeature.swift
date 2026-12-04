@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreLocationInterface
 import FestiCoreSharedUI
 import FestivalDomainInterface
@@ -142,6 +143,7 @@ public struct PackDetailFeature {
   /// 이동 계약은 ProfileInterface에 있다.
   public typealias DelegateAction = PackDetailDelegate
 
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.festivalPackDetailUseCase) private var packDetailUseCase
   @Dependency(\.uuid) private var uuid
   @Dependency(\.openURL) private var openURL
@@ -424,6 +426,10 @@ extension PackDetailFeature {
     case .presented(.alert(.confirmTapped)):
       state.destination = nil
       guard !state.isDeleting else { return .none }
+      analyticsUseCase.track(.uiAction(
+        action: .confirm,
+        screen: .packDetail
+      ))
       state.isDeleting = true
       // 확인 팝업이 떠 있는 동안 시작한 업데이트가 지운 팩을 다시 받지 않게 멈춘다.
       state.isUpdating = false
@@ -433,6 +439,10 @@ extension PackDetailFeature {
       }
 
     case .presented(.alert(.cancelTapped)):
+      analyticsUseCase.track(.uiAction(
+        action: .cancel,
+        screen: .packDetail
+      ))
       state.destination = nil
       return .none
 

@@ -285,6 +285,12 @@ struct FestivalCoordinator {
 
     case .router(.routeAction(
       id: _,
+      action: .crew(.delegate(.memberVisibilityChanged))
+    )):
+      return reloadLiveBoard(state)
+
+    case .router(.routeAction(
+      id: _,
       action: .crew(.delegate(.crewClosed))
     )):
       state.routes.removeAll { $0.screen.is(\.crew) }

@@ -14,6 +14,7 @@ import SwiftUI
 
 @ViewAction(for: FestivalFlagFeature.self)
 public struct FestivalFlagView: View {
+  @Environment(\.fcNativeAds) private var nativeAds
   @Bindable public var store: StoreOf<FestivalFlagFeature>
 
   public init(store: StoreOf<FestivalFlagFeature>) {
@@ -46,7 +47,7 @@ public struct FestivalFlagView: View {
       }
       .scrollIndicators(.hidden)
       .fcScrollBottomInset()
-      .refreshable { send(.refresh) }
+      .refreshable { AnalyticsScreen.festivalFlag.trackAction(.refresh) { send(.refresh) } }
       .simultaneousGesture(
         TapGesture().onEnded { send(.sortMenuDismissed) },
         isEnabled: store.directory.isSortMenuPresented
@@ -157,7 +158,13 @@ private extension FestivalFlagView {
         }
       } else {
         LazyVStack(spacing: FestiCoreSpacing.paddingP12) {
-          ForEach(rows) { row in
+          ForEach(rows.prefix(3)) { row in
+            card(row)
+          }
+          if store.viewState == .loaded, let ad = nativeAds[.flagDirectory] {
+            ad
+          }
+          ForEach(rows.dropFirst(3)) { row in
             card(row)
           }
         }
@@ -241,13 +248,27 @@ private extension FestivalFlagView {
 
   var toast: some View {
     ZStack {
-      if let message = store.directory.toast {
-        FCToast(.init(icon: .circleInfo16, message: message))
+      if let toast = store.directory.toast {
+        FCToast(toastItem(toast))
           .padding(.bottom, FestiCoreSpacing.paddingP16)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .animation(.easeOut(duration: Metric.toastDuration), value: store.directory.toast)
+  }
+
+  func toastItem(_ toast: FestivalFlagDirectory.Toast) -> FCToast.Item {
+    switch toast {
+    case let .info(message): return .init(
+      icon: .circleInfo16,
+      message: message
+    )
+    case let .blocked(flagName):
+      return .init(
+        icon: nil,
+        message: flagName.map { "\($0.withEulReul) 차단했어요" } ?? "차단했어요"
+      )
+    }
   }
 }
 

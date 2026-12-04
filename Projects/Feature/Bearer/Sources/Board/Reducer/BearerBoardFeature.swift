@@ -8,6 +8,7 @@
 import BearerDomainInterface
 import BearerInterface
 import ComposableArchitecture
+import FestiCoreAnalyticsInterface
 import FestiCoreSharedUI
 import Foundation
 
@@ -158,6 +159,7 @@ public struct BearerBoardFeature {
     case check
   }
 
+  @Dependency(\.analyticsUseCase) private var analyticsUseCase
   @Dependency(\.bearerUseCase) private var bearerUseCase
   @Dependency(\.date) private var date
   @Dependency(\.continuousClock) private var clock
@@ -464,14 +466,26 @@ extension BearerBoardFeature {
       }
 
     case .presented(.alert(.confirmTapped)):
+      analyticsUseCase.track(.uiAction(
+        action: .confirm,
+        screen: .bearerBoard
+      ))
       state.destination = nil
       return enqueue(&state, .end)
 
     case .presented(.alert(.cancelTapped)), .presented(.closeConfirm(.cancelTapped)):
+      analyticsUseCase.track(.uiAction(
+        action: .cancel,
+        screen: .bearerBoard
+      ))
       state.destination = nil
       return .none
 
     case .presented(.closeConfirm(.confirmTapped)):
+      analyticsUseCase.track(.uiAction(
+        action: .confirm,
+        screen: .bearerBoard
+      ))
       state.destination = nil
       return .send(.delegate(.closeRequested))
 

@@ -16,6 +16,7 @@ import SwiftUI
 
 @ViewAction(for: ProfileFeature.self)
 public struct ProfileView: View {
+  @Environment(\.fcNativeAds) private var nativeAds
   @Bindable public var store: StoreOf<ProfileFeature>
 
   public init(store: StoreOf<ProfileFeature>) {
@@ -54,6 +55,9 @@ extension ProfileView {
           }
 
           receivedPacks
+          if store.packLoad == .loaded, !store.isBearerMode, let ad = nativeAds[.profile] {
+            ad
+          }
         }
         .padding(.horizontal, FestiCoreSpacing.paddingP16)
         .padding(.top, FestiCoreSpacing.paddingP8)

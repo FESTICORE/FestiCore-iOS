@@ -14,6 +14,7 @@ import SwiftUI
 /// Figma S13-0 설정 홈(앱·계정·정보 그룹과 버전)
 @ViewAction(for: SettingsHomeFeature.self)
 public struct SettingsHomeView: View {
+  @Environment(\.fcAdPrivacyOptions) private var adPrivacyOptions
   @Bindable public var store: StoreOf<SettingsHomeFeature>
 
   public init(store: StoreOf<SettingsHomeFeature>) {
@@ -106,6 +107,8 @@ private extension SettingsHomeView {
     return section("계정") {
       FCListRow("계정") { AnalyticsScreen.settingsHome.trackAction(.openAccount) { send(.accountTapped) } }
         .value(store.profile?.user.nickname)
+      rowDivider
+      FCListRow("차단 목록") { AnalyticsScreen.settingsHome.trackAction(.openBlockedList) { send(.blockedListTapped) } }
     }
   }
 
@@ -113,11 +116,17 @@ private extension SettingsHomeView {
     return section("정보") {
       FCListRow("공지사항") { AnalyticsScreen.settingsHome.trackAction(.openNotice) { send(.noticeTapped) } }
       rowDivider
+      FCListRow("문의하기") { AnalyticsScreen.settingsHome.trackAction(.openLink) { send(.contactTapped) } }
+      rowDivider
       FCListRow("정보 출처") { AnalyticsScreen.settingsHome.trackAction(.openSources) { send(.sourcesTapped) } }
       rowDivider
       FCListRow("이용약관") { AnalyticsScreen.settingsHome.trackAction(.openTerms) { send(.termsTapped) } }
       rowDivider
       FCListRow("개인정보 처리방침") { AnalyticsScreen.settingsHome.trackAction(.openPrivacy) { send(.privacyTapped) } }
+      if let adPrivacyOptions {
+        rowDivider
+        FCListRow("광고 개인정보 설정") { adPrivacyOptions() }
+      }
       rowDivider
       FCListRow("위치기반서비스 이용약관") { AnalyticsScreen.settingsHome.trackAction(.openLocationTerms) { send(.locationTermsTapped) } }
     }

@@ -22,8 +22,31 @@ public protocol FestivalFlagDetailRepositoryInterface: Sendable {
   func block(flagID: String) async throws(FestivalFlagBlockError) -> [String]
   /// 내가 차단한 사용자의 전체 깃발 ID를 받는다.
   func blockedFlagIDs() async throws(FestivalFlagBlockError) -> [String]
+  /// 설정에서 내 차단 목록과 표시 이름을 조회한다.
+  func blockedList() async throws(FestivalFlagBlockError) -> FestivalBlockedList
+  /// 이 깃발을 차단 목록에서 해제한다.
+  func unblockFlag(flagID: String) async throws(FestivalFlagBlockError)
+  /// 이 크루원을 차단 목록에서 해제한다.
+  func unblockCrewMember(userID: String) async throws(FestivalFlagBlockError)
   /// 앱의 차단 목록을 비운다. 로그아웃·탈퇴·계정 전환 때 쓴다.
   func clearBlockedFlags()
+}
+
+public extension FestivalFlagDetailRepositoryInterface {
+  func blockedList() async throws(FestivalFlagBlockError) -> FestivalBlockedList {
+    reportIssue("festivalFlagDetailRepository.blockedList 미등록")
+    throw .unavailable
+  }
+
+  func unblockFlag(flagID _: String) async throws(FestivalFlagBlockError) {
+    reportIssue("festivalFlagDetailRepository.unblockFlag 미등록")
+    throw .unavailable
+  }
+
+  func unblockCrewMember(userID _: String) async throws(FestivalFlagBlockError) {
+    reportIssue("festivalFlagDetailRepository.unblockCrewMember 미등록")
+    throw .unavailable
+  }
 }
 
 public enum FestivalFlagDetailRepositoryDependency: TestDependencyKey {

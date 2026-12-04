@@ -196,6 +196,8 @@ private extension FCHomeCard {
         action.style = isDark ? .inkOutline : .secondary
       case .primary, .accent, .inverse, .ink:
         action.style = isDark ? .ink : .accent
+      case .destructive:
+        break
       }
       return action
     }

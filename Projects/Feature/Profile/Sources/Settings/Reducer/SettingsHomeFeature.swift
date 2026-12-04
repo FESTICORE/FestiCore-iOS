@@ -63,6 +63,7 @@ public struct SettingsHomeFeature {
     case alert(FCConfirmAlert)
     case account(AccountSettingsFeature)
     case appearance(AppearanceSettingsFeature)
+    case blockedList(BlockedListFeature)
     case legalDocument(WebFeature)
     case lockScreen(LockScreenSettingsFeature)
     case noticeList(NoticeListFeature)
@@ -90,7 +91,9 @@ public struct SettingsHomeFeature {
     case analyticsCollectionChanged(Bool)
     case appearanceTapped
     case accountTapped
+    case blockedListTapped
     case noticeTapped
+    case contactTapped
     /// Figma S13-0 '정보 출처': 축제 정보의 수집 출처 공개 문서를 연다.
     case sourcesTapped
     case termsTapped
@@ -114,6 +117,7 @@ public struct SettingsHomeFeature {
   public typealias DelegateAction = SettingsHomeDelegate
 
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
+  @Dependency(\.openURL) private var openURL
   @Dependency(\.festivalNotificationSettingsUseCase) private var notificationSettingsUseCase
 
   public var body: some ReducerOf<Self> {
@@ -153,10 +157,17 @@ extension SettingsHomeFeature {
     switch action {
     case let .accountChanged(profile, hasSession, isLoading, message):
       let lostSession = state.hasSession && !hasSession
+      let previousID = state.profile?.user.id
+      let changedAccount = previousID != nil && profile != nil && previousID != profile?.user.id
       state.profile = profile
       state.hasSession = hasSession
       state.isLoading = isLoading
       state.message = message
+      if state.destination?.blockedList != nil,
+         lostSession || changedAccount || !state.showsAccount {
+        state.destination = nil
+        return .none
+      }
       guard state.destination?.account != nil else { return .none }
       // 로그아웃되면 열려 있던 계정 화면과 확인 팝업을 닫는다.
       if lostSession {
@@ -206,9 +217,19 @@ extension SettingsHomeFeature {
       ))
       return .none
 
+    case .blockedListTapped:
+      guard state.showsAccount, state.destination?.blockedList == nil else { return .none }
+      state.destination = .blockedList(.init())
+      return .none
+
     case .noticeTapped:
       state.destination = .noticeList(.init())
       return .none
+
+    case .contactTapped:
+      // 운영 이용약관에 공개된 서비스 문의 주소.
+      guard let url = URL(string: "mailto:suhwj81@gmail.com") else { return .none }
+      return .run { _ in await openURL(url) }
 
     case .sourcesTapped:
       return showLegalDocument(
@@ -264,7 +285,11 @@ extension SettingsHomeFeature {
         return .send(.delegate(.profileUpdated(user)))
       }
 
-    case .presented(.appearance(.delegate(.backRequested))),
+    case let .presented(.blockedList(.delegate(.blocksChanged(userID)))):
+      return .send(.delegate(.blocksChanged(unblockedCrewMemberID: userID)))
+
+    case .presented(.blockedList(.delegate(.backRequested))),
+         .presented(.appearance(.delegate(.backRequested))),
          .presented(.legalDocument(.delegate(.backToRoot))),
          .presented(.lockScreen(.delegate(.backRequested))),
          .presented(.noticeList(.delegate(.backRequested))):

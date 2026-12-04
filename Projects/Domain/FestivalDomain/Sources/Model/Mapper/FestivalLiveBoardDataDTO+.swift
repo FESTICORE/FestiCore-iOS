@@ -121,7 +121,8 @@ extension FestivalLiveBoardCrewDTO {
           )
         }
       },
-      gatherAvailableAt: gatherAvailableAt?.isoDate
+      gatherAvailableAt: gatherAvailableAt?.isoDate,
+      memberCount: memberCount
     )
   }
 }

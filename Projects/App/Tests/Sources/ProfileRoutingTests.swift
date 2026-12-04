@@ -243,6 +243,38 @@ struct ProfileRoutingTests {
     }
   }
 
+  @Test("차단 목록의 크루원 해제는 다른 탭에 남은 크루에 대상 ID를 전달한다")
+  func crewUnblockReachesRetainedLiveTabRoute() async {
+    var state = MainTabCoordinator.State(selectedTab: .my)
+    state.profileState.hasSession = true
+    var settingsState = SettingsHomeFeature.State(hasSession: true)
+    settingsState.destination = .blockedList(.init())
+    state.profileState.destination = .settings(settingsState)
+    state.festivalState.routes.push(.crew(.init(
+      crewID: "crew-a",
+      festival: nil,
+      sessionUserID: "user-a"
+    )))
+    let crewRouteIndex = state.festivalState.routes.count - 1
+    let store = TestStore(initialState: state) { MainTabCoordinator() }
+    store.exhaustivity = .off
+
+    await store.send(.profileCoordinator(.router(.routeAction(
+      id: 2,
+      action: .blockedList(.delegate(.blocksChanged(unblockedCrewMemberID: "member-a")))
+    ))))
+    await store.receive {
+      guard case let .festival(.router(.routeAction(
+        id: index,
+        action: .crew(.inner(.memberUnblocked(userID: userID)))
+      ))) = $0 else { return false }
+      return index == crewRouteIndex && userID == "member-a"
+    }
+    #expect(store.state.selectedTab == .my)
+    #expect(store.state.festivalState.routes.last?.screen.crew != nil)
+    await store.finish()
+  }
+
   @Test("법적 문서는 API 주소를 보존하며 설정 홈 위에 push로 표시한다")
   func legalDocumentIsPushRoute() {
     let url = URL(string: "https://festicore-dev.up.railway.app/api/v1/legal/privacy")!

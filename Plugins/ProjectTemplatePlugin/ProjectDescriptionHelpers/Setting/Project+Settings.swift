@@ -8,8 +8,14 @@
 import ProjectDescription
 
 public extension Settings {
-  static var appMainSettings: Settings {
-    .settings(
+  static func appMainSettings(
+    includesAds: Bool,
+    stageTestAds: Bool
+  ) -> Settings {
+    let adConditions = stageTestAds
+      ? "FESTICORE_ADMOB_SDK FESTICORE_ADMOB_STAGE_TEST_SDK $(FESTICORE_ADMOB_STAGE_CONDITION)"
+      : (includesAds ? "FESTICORE_ADMOB_SDK" : "")
+    return .settings(
       base: [
         "AS_AUTHENTICATION_SERVICES_ENABLED": "YES",
         "CODE_SIGN_STYLE": "Manual",
@@ -18,13 +24,15 @@ public extension Settings {
         "CURRENT_PROJECT_VERSION": "$(FESTICORE_BUILD_NUMBER)",
         "OTHER_LDFLAGS": "$(inherited) -ObjC",
         // 앱도 모듈과 같이 Point-Free Sharing을 별칭으로 가져온다(딥링크 대기 저장소의 @Shared).
-        "OTHER_SWIFT_FLAGS": "$(inherited) -module-alias Sharing=FestiCorePointFreeSharing"
+        "OTHER_SWIFT_FLAGS": "$(inherited) -module-alias Sharing=FestiCorePointFreeSharing",
+        "SWIFT_ACTIVE_COMPILATION_CONDITIONS": .string("$(inherited) \(adConditions)")
       ],
       configurations: [
         .debug(
           name: BuildEnvironment.stage.configurationName,
           settings: [
             "FESTICORE_APNS_ENVIRONMENT": "development",
+            "FESTICORE_ADMOB_STAGE_CONDITION": "FESTICORE_ADMOB_STAGE_CONFIGURATION",
             "PROVISIONING_PROFILE_SPECIFIER": .string("match Development \(Project.Environment.mainBundleId)")
           ],
           xcconfig: BuildEnvironment.stage.xcconfigPath

@@ -48,6 +48,13 @@ struct ProfileCoordinatorView: View {
             .hidden,
             for: .navigationBar
           )
+      case let .blockedList(blockedListStore):
+        BlockedListView(store: blockedListStore)
+          .swipeBackButtonHidden()
+          .toolbar(
+            .hidden,
+            for: .navigationBar
+          )
       case let .legalDocument(webStore):
         WebView(store: webStore)
           .swipeBackButtonHidden()

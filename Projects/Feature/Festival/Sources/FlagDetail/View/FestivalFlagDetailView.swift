@@ -15,6 +15,7 @@ import SwiftUI
 /// Figma S05 깃발 상세. 공유·잠금화면 표시·신고하기를 포함한다.
 @ViewAction(for: FestivalFlagDetailFeature.self)
 public struct FestivalFlagDetailView: View {
+  @Environment(\.fcNativeAds) private var nativeAds
   @Bindable public var store: StoreOf<FestivalFlagDetailFeature>
   /// 사진이 Top Bar 뒤를 채우는 동안 Top Bar를 사진 위 스타일로 바꾼다(Figma S05 A-스크롤).
   @State private var isTopBarOnImage = false
@@ -59,10 +60,20 @@ public struct FestivalFlagDetailView: View {
       )) { reportStore in
         FestivalFlagReportView(store: reportStore)
       }
-      .fcAlert($store.scope(
-        state: \.blockAlert,
-        action: \.blockAlert
-      ))
+      .fcAlert(
+        $store.scope(
+          state: \.blockAlert,
+          action: \.blockAlert
+        ),
+        textAlignment: .center
+      )
+      .fcAlert(
+        $store.scope(
+          state: \.reportCompletion,
+          action: \.reportCompletion
+        ),
+        textAlignment: .center
+      )
       .onAppear { send(.onAppear) }
       .onDisappear { send(.onDisappear) }
   }
@@ -80,8 +91,8 @@ private extension FestivalFlagDetailView {
   var topBar: some View {
     // 오프라인 안내가 Top Bar 아래를 가리면 사진 위 스타일을 쓰지 않는다.
     let bar = FCTopBar(
-      isTopBarOnImage && store.offlineText == nil ? .backOnImage : .back,
-      title: store.detail?.name ?? ""
+      isTopBarOnImage && store.detail != nil && store.offlineText == nil ? .backOnImage : .back,
+      title: store.content == .failed(.blocked) ? "깃발" : store.detail?.name ?? ""
     )
     .onBack { AnalyticsScreen.flagDetail.trackAction(.back) { send(.backTapped) } }
 
@@ -105,6 +116,9 @@ private extension FestivalFlagDetailView {
     case .failed(.notFound):
       notFoundContent
 
+    case .failed(.blocked):
+      blockedContent
+
     case .failed(.unavailable):
       retryContent
 
@@ -115,6 +129,7 @@ private extension FestivalFlagDetailView {
 
   /// 사진 히어로 아래에 지금 카드와 오늘 계획을 쌓는다.
   func loadedContent(_ detail: FestivalFlagDetail) -> some View {
+    let ad = store.isOffline ? nil : nativeAds[.flagDetail]
     return ScrollView {
       VStack(
         alignment: .leading,
@@ -140,19 +155,26 @@ private extension FestivalFlagDetailView {
 
           planSection(detail)
 
+          if let ad {
+            ad
+          }
+
           // Figma 신고 줄은 위 패딩 8을 갖는다. 이동 전용 시안이 없어 옮기기 줄도 신고 줄 스타일을 쓴다.
           VStack(spacing: FestiCoreSpacing.paddingP12) {
             if store.showsTransferMenu {
               transferButton
             }
-            reportButton
-            if store.showsBlockMenu {
-              blockButton
+            HStack(spacing: FestiCoreSpacing.paddingP16) {
+              reportButton
+              if store.showsBlockMenu {
+                blockButton
+              }
             }
+            .frame(maxWidth: .infinity)
           }
           .padding(
             .top,
-            FestiCoreSpacing.paddingP8
+            ad == nil ? FestiCoreSpacing.paddingP8 : .zero
           )
         }
         .padding(
@@ -190,6 +212,36 @@ private extension FestivalFlagDetailView {
     .frame(
       maxHeight: .infinity,
       alignment: .top
+    )
+  }
+
+  /// Figma S17 I: 차단한 깃발의 상세·공유는 가리고 설정으로 안내한다.
+  var blockedContent: some View {
+    return VStack(spacing: FestiCoreSpacing.paddingP8) {
+      Text("차단한 기수의 깃발이에요")
+        .festiCoreFont(.baseHeadlineBold)
+        .festiCoreLineBox(.baseHeadlineBold)
+        .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
+      Text("차단 목록에서 차단을 풀면 볼 수 있어요")
+        .festiCoreFont(.baseFootnoteRegular)
+        .festiCoreLineBox(.baseFootnoteRegular)
+        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+      FCButton("차단 목록 보기") { AnalyticsScreen.flagDetail.trackAction(.openBlockedList) { send(.blockedListTapped) } }
+        .style(.secondary)
+        .size(.medium)
+        .padding(
+          .top,
+          FestiCoreSpacing.paddingP8
+        )
+    }
+    .multilineTextAlignment(.center)
+    .padding(
+      .horizontal,
+      FestiCoreSpacing.paddingP16
+    )
+    .frame(
+      maxWidth: .infinity,
+      maxHeight: .infinity
     )
   }
 
@@ -265,20 +317,18 @@ private extension FestivalFlagDetailView {
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
-        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
   }
 
-  /// 내 깃발이 아닌 상세에만 보이는 '사용자 차단'. 누르면 확인 팝업을 띄운다.
+  /// 내 깃발이 아닌 상세에만 보이는 '차단하기'. 누르면 확인 팝업을 띄운다.
   var blockButton: some View {
-    return Button { send(.blockTapped) } label: {
-      Text("사용자 차단")
+    return Button { AnalyticsScreen.flagDetail.trackAction(.block) { send(.blockTapped) } } label: {
+      Text("차단하기")
         .festiCoreFont(.baseFootnoteMedium)
         .festiCoreLineBox(.baseFootnoteMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
-        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -404,13 +454,12 @@ private extension FestivalFlagDetailView {
       icon: .check,
       message: "신고를 접수했어요"
     )
-    case .alreadyReported: return info("이미 신고한 깃발이에요")
+    case .alreadyReported: return .init(
+      icon: nil,
+      message: "이미 신고한 깃발이에요"
+    )
     case .reportFailed: return info("신고하지 못했어요. 잠시 후 다시 시도해 주세요")
     case .pinFailed: return info("잠금화면 표시를 바꾸지 못했어요")
-    case .blocked: return FCToast.Item(
-      icon: .check,
-      message: "차단했어요"
-    )
     case .blockFailed: return info("차단하지 못했어요. 잠시 후 다시 시도해 주세요")
     case .transferred: return FCToast.Item(
       icon: .check,

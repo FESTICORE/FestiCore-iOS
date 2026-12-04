@@ -83,6 +83,13 @@ struct ProfileCoordinator {
 
       case let .router(.routeAction(
         id: id,
+        action: .blockedList(childAction)
+      )) where id == 2:
+        guard state.destination?.settings?.destination?.blockedList != nil else { return .none }
+        return sendToSettings(.destination(.presented(.blockedList(childAction))))
+
+      case let .router(.routeAction(
+        id: id,
         action: .legalDocument(childAction)
       )) where id == 2:
         return sendToSettings(.destination(.presented(.legalDocument(childAction))))

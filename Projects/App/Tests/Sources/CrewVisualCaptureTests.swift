@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import FestiCoreDesignKit
+import FestiCoreSharedUI
 import FestivalDomainInterface
 import Foundation
 import SwiftUI
@@ -9,6 +10,117 @@ import XCTest
 /// Figma S07 크루·S08 크루 참여 확인을 고정 상태로 렌더한다. 시안(Coloring · Light, 375×812)과 같은 라이트 모드로 그린다.
 /// S08은 최신 .fig의 393×852와 고정 시각을 사용하고 기하 회귀도 검증한다.
 extension FestivalS01VisualCaptureTests {
+  func testCaptureCrewModerationInBothThemes() async throws {
+    let now = Date()
+    let crewID = "figure-crew"
+    let target = FestivalCrewFeature.MemberTarget(
+      id: "member",
+      nickname: "민지",
+      isLeader: false
+    )
+    let leader = FestivalCrewFeature.MemberTarget(
+      id: "leader",
+      nickname: "한솔",
+      isLeader: true
+    )
+    let members: [FestivalLiveBoardSnapshot.Crew.Member] = [
+      .init(
+        id: leader.id,
+        nickname: leader.nickname,
+        state: "here",
+        zoneID: nil,
+        updatedAt: now
+      ),
+      .init(
+        id: target.id,
+        nickname: target.nickname,
+        state: "eating",
+        zoneID: nil,
+        updatedAt: now.addingTimeInterval(-3_700)
+      ),
+      .init(
+        id: "me",
+        nickname: "수빈",
+        state: "here",
+        zoneID: nil,
+        updatedAt: now
+      ),
+      .init(
+        id: "another",
+        nickname: "로이",
+        state: "here",
+        zoneID: nil,
+        updatedAt: now
+      ),
+    ]
+    let live = FestivalLiveBoardSnapshot.Crew(
+      id: crewID,
+      name: "락린이들",
+      members: members,
+      ownerID: leader.id
+    )
+    let base = FestivalCrewFeature.State(
+      crewID: crewID,
+      festival: nil,
+      sessionUserID: "me",
+      live: live
+    )
+    for scheme in [ColorScheme.light, .dark] {
+      let theme = scheme == .light ? "light" : "dark"
+      for frame in ["S07-I", "S16-E", "S16-F", "S16-G", "S17-C", "S17-D"] {
+        var state = base
+        switch frame {
+        case "S07-I":
+          state.crew = .init(
+            id: crewID,
+            festivalID: "festival",
+            name: live.name,
+            ownerID: leader.id,
+            members: [],
+            inviteCode: nil,
+            inviteExpiresAt: nil,
+            live: live,
+            archivedAt: now
+          )
+        case "S16-E":
+          state.memberSheet = .init(target: target)
+        case "S16-F":
+          state.memberSheet = .init(
+            target: target,
+            isReporting: true,
+            reason: .nickname
+          )
+        case "S16-G":
+          state.memberSheet = .init(target: leader)
+        case "S17-C":
+          state.destination = .confirm(.alert(
+            title: "민지님을 차단할까요?",
+            message: "민지님의 상태와 모여! 알림을 받지 않아요.\n상대에게는 알리지 않으며,\n내 상태는 상대에게 계속 보여요.",
+            confirmTitle: "차단하기",
+            style: .destructiveConfirmation
+          ))
+        case "S17-D":
+          state.blockedMemberIDs = [target.id]
+          state.toast = .memberBlocked(target.nickname)
+        default:
+          XCTFail("Unknown capture")
+        }
+        let view = FestivalCrewView(store: Store(initialState: state) {
+          EmptyReducer<FestivalCrewFeature.State, FestivalCrewFeature.Action>()
+        })
+        try await capture(
+          view,
+          name: "\(frame)-crew-moderation-\(theme)",
+          size: CGSize(
+          width: 393,
+          height: 852
+        ),
+          colorScheme: scheme
+        )
+      }
+    }
+  }
+
   func testCrewJoinReferenceFixtureMatchesLatestFigma() {
     let invite = crewInviteFixture
     XCTAssertEqual(

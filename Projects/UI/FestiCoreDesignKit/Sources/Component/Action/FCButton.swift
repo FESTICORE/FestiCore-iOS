@@ -19,6 +19,7 @@ public struct FCButton: View {
     case ink
     /// 흰 카드 위의 검정 테두리 버튼.
     case inkOutline
+    case destructive
   }
 
   public enum Size: Sendable {
@@ -87,6 +88,7 @@ private extension FCButton {
     case .inverse: return FestiCoreSemanticColor.inverseBackground.color
     case .ink: return FestiCoreSemanticColor.staticInk.color
     case .inkOutline: return FestiCoreSemanticColor.staticWhite.color
+    case .destructive: return FestiCoreSemanticColor.statusNegative.color
     }
   }
 
@@ -96,7 +98,7 @@ private extension FCButton {
     case .secondary, .ghost: return .labelNormal
     case .accent: return .staticInk
     case .inverse: return .inverseLabel
-    case .ink: return .staticWhite
+    case .ink, .destructive: return .staticWhite
     case .inkOutline: return .staticInk
     }
   }

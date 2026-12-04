@@ -12,6 +12,7 @@ struct FestivalCrewPresentation: Equatable {
     let time: String?
     /// 내 줄이면 이름 옆에 "나" 태그를 붙인다.
     let isMe: Bool
+    let isLeader: Bool
     /// 귀가 중이거나 60분 넘게 바뀌지 않은 크루원은 흐리게 그린다.
     let isInactive: Bool
   }
@@ -39,6 +40,7 @@ struct FestivalCrewPresentation: Equatable {
   let summary: String
   /// 카드 머리의 "4 / 12"
   let memberCount: String
+  let hiddenMemberCount: Int
   /// 크루가 끝나 기록만 보는 상태(S07 I). 모여!·초대·내 상태를 숨긴다.
   let isArchived: Bool
   let members: [Member]
@@ -51,7 +53,12 @@ struct FestivalCrewPresentation: Equatable {
     now: Date
   ) {
     let live = crew.live
-    let count = live?.members.count ?? crew.crew?.members.count ?? 0
+    let count = live?.memberCount ?? crew.crew?.memberCount ?? 0
+    let visibleMembers = (live?.members ?? []).filter { !crew.blockedMemberIDs.contains($0.id) }
+    hiddenMemberCount = live == nil ? 0 : max(
+      0,
+      count - visibleMembers.count
+    )
     let archivedAt = crew.crew?.archivedAt
     isArchived = archivedAt != nil
     memberCount = "\(count) / \(FestivalCrew.maxMembers)"
@@ -64,7 +71,8 @@ struct FestivalCrewPresentation: Equatable {
       } ?? ""
       summary = "\(count)명\(until)"
     }
-    members = (live?.members ?? []).map { member in
+    let ownerID = crew.crew?.ownerID ?? live?.ownerID
+    members = visibleMembers.map { member in
       return Member(
         id: member.id,
         nickname: member.nickname,
@@ -78,12 +86,13 @@ struct FestivalCrewPresentation: Equatable {
           )
           : member.updatedAt?.formatted(.monthDayTime),
         isMe: member.id == crew.sessionUserID,
+        isLeader: member.id == ownerID,
         isInactive: member.state == FestivalCrewState.leaving.rawValue
           || member.updatedAt.map { now.timeIntervalSince($0) >= Self.inactiveInterval } ?? false
       )
     }
     gather = live?.gatherRequest.flatMap { request in
-      guard archivedAt == nil, request.id == nil || request.id != crew.expiredGatherID,
+      guard archivedAt == nil, !crew.blockedMemberIDs.contains(request.byUserID), request.id == nil || request.id != crew.expiredGatherID,
             now < request.expiresAt ?? request.at.addingTimeInterval(Self.gatherLifetime) else { return nil }
       return Self.gather(
         request,
@@ -122,7 +131,16 @@ private extension FestivalCrewPresentation {
     ).map { "\($0) · " } ?? ""
     let isSender = request.byUserID == crew.sessionUserID
     let canRespond = !isSender && request.id != nil && crew.sessionUserID != nil
-    let summary = request.summary
+    let sent = request.summary
+    let hidden = request.responses.filter { crew.blockedMemberIDs.contains($0.userID) }
+    let going = max(
+      0,
+      sent.going - hidden.filter { $0.response == .going }.count
+    )
+    let ack = max(
+      0,
+      sent.ack - hidden.filter { $0.response == .ack }.count
+    )
     return Gather(
       title: "\(sender): \(place)모여!",
       detail: "\(time)크루원 모두에게 소리 알림을 보냈어요",
@@ -134,9 +152,9 @@ private extension FestivalCrewPresentation {
         )
         : nil,
       summary: isSender
-        ? (summary.going + summary.ack == 0
+        ? (going + ack == 0
           ? "아직 응답한 크루원이 없어요"
-          : "가는 중 \(summary.going)명 · 확인 \(summary.ack)명")
+          : "가는 중 \(going)명 · 확인 \(ack)명")
         : nil
     )
   }
@@ -162,5 +180,16 @@ extension String {
       return self + "이"
     }
     return self + ((scalar.value - 0xAC00) % 28 == 0 ? "가" : "이")
+  }
+
+  var withEulReul: String {
+    guard let last else { return self }
+    if let digit = last.wholeNumberValue, last.isASCII {
+      return self + ([2, 4, 5, 9].contains(digit) ? "를" : "을")
+    }
+    guard let scalar = unicodeScalars.last, (0xAC00 ... 0xD7A3).contains(scalar.value) else {
+      return self + "를"
+    }
+    return self + ((scalar.value - 0xAC00) % 28 == 0 ? "를" : "을")
   }
 }

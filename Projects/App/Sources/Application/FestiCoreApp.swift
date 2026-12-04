@@ -51,6 +51,7 @@ private struct RootView: View {
 
   var body: some View {
     AppCoordinatorView(store: store)
+      .modifier(FestiCoreAdsRoot(isHome: store.state.animationID == "home"))
       .preferredColorScheme(AppearanceMode(storedValue: storedAppearanceMode).colorScheme)
       .onOpenURL { url in
         // festicore:// 딥링크가 아니면 OAuth 콜백으로 넘긴다.

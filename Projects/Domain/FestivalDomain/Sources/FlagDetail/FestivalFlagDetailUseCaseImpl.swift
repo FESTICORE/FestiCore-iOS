@@ -40,6 +40,18 @@ public struct FestivalFlagDetailUseCaseImpl: FestivalFlagDetailUseCaseInterface 
     return try await repository.blockedFlagIDs()
   }
 
+  public func blockedList() async throws(FestivalFlagBlockError) -> FestivalBlockedList {
+    return try await repository.blockedList()
+  }
+
+  public func unblockFlag(flagID: String) async throws(FestivalFlagBlockError) {
+    try await repository.unblockFlag(flagID: flagID)
+  }
+
+  public func unblockCrewMember(userID: String) async throws(FestivalFlagBlockError) {
+    try await repository.unblockCrewMember(userID: userID)
+  }
+
   public func clearBlockedFlags() {
     repository.clearBlockedFlags()
   }

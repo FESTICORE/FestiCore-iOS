@@ -206,6 +206,7 @@ struct PackDetailFeatureTests {
     let store = TestStore(initialState: state) {
       PackDetailFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalPackDetailUseCase = MockFestivalPackDetailUseCase(
         updatePack: { _ in
           try await Task.sleep(nanoseconds: 60_000_000_000)
@@ -236,6 +237,7 @@ struct PackDetailFeatureTests {
     let store = TestStore(initialState: state) {
       PackDetailFeature()
     } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
       $0.festivalPackDetailUseCase = MockFestivalPackDetailUseCase(
         deletePack: { id in deleted.withValue { $0.append(id) } }
       )

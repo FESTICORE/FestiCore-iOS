@@ -133,7 +133,10 @@ struct BearerFestivalTransferFeatureTests {
       $0.destination = nil
     }
     #expect(!store.state.isSaving)
-    #expect(analytics.value.isEmpty)
+    #expect(analytics.value == [.uiAction(
+      action: .cancel,
+      screen: .bearerFestivalTransfer
+    )])
   }
 
   @Test("연결이 끊겨 실패하면 같은 멱등키로 다시 보낸다")

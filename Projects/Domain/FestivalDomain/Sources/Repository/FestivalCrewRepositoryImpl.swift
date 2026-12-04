@@ -182,6 +182,48 @@ public struct FestivalCrewRepositoryImpl: FestivalCrewRepositoryInterface {
     )
   }
 
+  public func reportMember(
+    crewID: String,
+    userID: String,
+    reason: FestivalCrewReportReason,
+    note: String?
+  ) async throws {
+    let sessionID = try await authenticatedSessionID()
+    let response = try await send(
+      .reportMember(
+        crewID: crewID,
+        userID: userID,
+        body: CrewMemberReportBody(
+          reason: reason,
+          note: note
+        ),
+        sessionID: sessionID
+      ),
+      as: BaseResponseDTO<FestivalCrewMemberReportDataDTO>.self
+    )
+    guard response.code == "SUCCESS", !response.data.reportId.isEmpty else {
+      throw FestivalCrewError.invalidResponse
+    }
+  }
+
+  public func blockMember(
+    crewID: String,
+    userID: String
+  ) async throws {
+    let sessionID = try await authenticatedSessionID()
+    let response = try await send(
+      .blockMember(
+        crewID: crewID,
+        userID: userID,
+        sessionID: sessionID
+      ),
+      as: BaseResponseDTO<FestivalCrewMemberBlockDataDTO>.self
+    )
+    guard response.code == "SUCCESS", response.data.userId == userID else {
+      throw FestivalCrewError.invalidResponse
+    }
+  }
+
   public func transfer(
     crewID: String,
     toUserID: String
@@ -318,10 +360,13 @@ private extension FestivalCrewRepositoryImpl {
   static func map(_ error: FestiCoreNetworkError) -> any Error {
     guard case let .response(response) = error else { return error }
     switch response.httpStatus {
+    case 400 where response.code == "CANNOT_BLOCK_CREW_OWNER": return FestivalCrewError.cannotBlockCrewOwner
+    case 400 where response.code == "CANNOT_BLOCK_SELF": return FestivalCrewError.cannotBlockSelf
     case 400: return FestivalCrewError.invalidInput
     case 401: return FestivalCrewError.unauthenticated
     case 403: return response.code == "TERMS_REQUIRED" ? FestivalCrewError.termsRequired : FestivalCrewError.forbidden
     case 404: return FestivalCrewError.notFound
+    case 409 where response.code == "ALREADY_REPORTED": return FestivalCrewError.alreadyReported
     case 409: return response.code == "CREW_FULL" ? FestivalCrewError.full : FestivalCrewError.alreadyInCrew
     case 410: return FestivalCrewError.festivalEnded
     case 429: return FestivalCrewError.cooldown

@@ -50,6 +50,11 @@ public struct FestivalFlagDirectory {
     case active, resting, scheduled, endedToday
   }
 
+  public enum Toast: Equatable {
+    case info(String)
+    case blocked(flagName: String?)
+  }
+
   /// 팔로우 성공 응답. 팔로우 여부와 팔로워 수는 따로 서버 값으로 돌아간다.
   struct FollowOverride: Equatable {
     var isFollowing: Bool?
@@ -66,7 +71,7 @@ public struct FestivalFlagDirectory {
     public var sort: Sort = .active
     public var isSortMenuPresented = false
     public var zoneNames: [String: String] = [:]
-    public var toast: String?
+    public var toast: Toast?
     var pendingFollows: [String: Int?] = [:]
     var followOverrides: [String: FollowOverride] = [:]
 
@@ -101,6 +106,7 @@ public struct FestivalFlagDirectory {
       FestivalFlagFollowResult,
       baseCount: Int?
     )
+    case flagBlocked(flagName: String?)
     /// 부모가 선택 축제 팩의 구역 이름을 알린다. 카드의 구역 칩에 쓴다.
     case zoneNamesChanged([String: String])
   }
@@ -207,6 +213,10 @@ extension FestivalFlagDirectory {
       )
       return .none
 
+    case let .flagBlocked(flagName):
+      state.toast = .blocked(flagName: flagName)
+      return .send(.async(.expireToast))
+
     case let .zoneNamesChanged(zoneNames):
       state.zoneNames = zoneNames
       return .none
@@ -277,10 +287,10 @@ extension FestivalFlagDirectory {
       case .failure(.termsRequired):
         return .send(.delegate(.termsAcceptanceRequested))
       case .failure(.limitReached):
-        state.toast = "팔로우는 100개까지 할 수 있어요"
+        state.toast = .info("팔로우는 100개까지 할 수 있어요")
         return .send(.async(.expireToast))
       case .failure:
-        state.toast = "팔로우를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요"
+        state.toast = .info("팔로우를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요")
         return .send(.async(.expireToast))
       }
 

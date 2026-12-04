@@ -99,7 +99,13 @@ private extension NotificationInboxView {
             .accessibilityAddTraits(.isHeader)
           ForEach(section.items, id: \.id) { item in
             let isRead = item.readAt != nil || store.locallyReadIDs.contains(item.id)
-            Button { send(.rowTapped(item.id)) } label: {
+            Button {
+              if store.isEditing {
+                AnalyticsScreen.notificationInbox.trackAction(.select) { send(.rowTapped(item.id)) }
+              } else {
+                send(.rowTapped(item.id))
+              }
+            } label: {
               FCNotificationRow(
                 title: item.title,
                 message: item.body,
@@ -127,7 +133,7 @@ private extension NotificationInboxView {
             .padding(FestiCoreSpacing.paddingP16)
             .accessibilityLabel("알림을 더 불러오는 중")
         } else if store.nextCursor != nil, !store.isEditing {
-          FCButton("알림 더 보기") { send(.loadMoreTapped) }
+          FCButton("알림 더 보기") { AnalyticsScreen.notificationInbox.trackAction(.showMore) { send(.loadMoreTapped) } }
             .style(.ghost)
             .size(.medium)
             .padding(FestiCoreSpacing.paddingP16)

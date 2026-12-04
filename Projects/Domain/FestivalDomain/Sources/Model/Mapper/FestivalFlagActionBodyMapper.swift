@@ -18,3 +18,22 @@ enum FestivalFlagActionBodyMapper {
     return PinnedFlagBody(flagId: flagID)
   }
 }
+
+extension FestivalBlockedListDataDTO {
+  func toDomain() -> FestivalBlockedList {
+    return FestivalBlockedList(
+      flags: flags.map {
+        FestivalBlockedFlag(
+          flagID: $0.flagId,
+          name: $0.name
+        )
+      },
+      crewMembers: crewMembers.map {
+        FestivalBlockedCrewMember(
+          userID: $0.userId,
+          nickname: $0.nickname
+        )
+      }
+    )
+  }
+}

@@ -47,7 +47,9 @@ private extension OnboardingView {
   var pageSelection: Binding<Int> {
     return Binding(
       get: { store.page },
-      set: { store.send(.view(.pageChanged($0))) }
+      set: { page in
+        AnalyticsScreen.onboarding.trackAction(.swipePage) { send(.pageChanged(page)) }
+      }
     )
   }
 

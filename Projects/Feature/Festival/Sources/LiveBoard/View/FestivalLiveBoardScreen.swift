@@ -10,6 +10,7 @@ import UserNotificationDomainInterface
 /// S01 라이브 보드. 시각은 서버 시각으로 보정하고 30초마다 다시 계산한다.
 @ViewAction(for: FestivalFeature.self)
 struct FestivalLiveBoardScreen: View {
+  @Environment(\.fcNativeAds) private var nativeAds
   @Bindable var store: StoreOf<FestivalFeature>
 
   init(store: StoreOf<FestivalFeature>) {
@@ -192,6 +193,9 @@ private extension FestivalLiveBoardScreen {
                   now: now,
                   festivalEnded: phase == .ended
                 )
+                if !model.isPackLoading, model.liveBoard != nil, let ad = nativeAds[.liveBoard] {
+                  ad
+                }
                 FestivalLiveBoardActiveFlagSection(
                   store: store.scope(
                     state: \.liveBoardState,

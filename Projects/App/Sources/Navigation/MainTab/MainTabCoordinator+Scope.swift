@@ -197,6 +197,12 @@ extension MainTabCoordinator {
     case .delegate(.flagBlocked):
       return refreshBlockedFlagLists(state: state)
 
+    case .delegate(.blockedListRequested):
+      return .concatenate(
+        .send(.selectTab(.my)),
+        .send(.profileCoordinator(.profile(.view(.blockedListRequested))))
+      )
+
     default:
       return .none
     }
@@ -217,6 +223,18 @@ extension MainTabCoordinator {
     case let .profile(.delegate(.socialLoginRequested(provider))):
       // 카드에서 제공자를 이미 골랐으니 로그인 시트 없이 바로 Apple·Google 로그인을 시작한다.
       return .send(.auth(.view(.startDirectLogin(provider))))
+
+    case let .profile(.delegate(.blocksChanged(userID))):
+      let refreshLists = refreshBlockedFlagLists(state: state)
+      guard let userID else { return refreshLists }
+      let refreshCrews: [Effect<Action>] = state.festivalState.routes.enumerated().compactMap { index, route in
+        guard route.screen.is(\.crew) else { return nil }
+        return .send(.festival(.router(.routeAction(
+          id: index,
+          action: .crew(.inner(.memberUnblocked(userID: userID)))
+        ))))
+      }
+      return .merge([refreshLists] + refreshCrews)
 
     case .profile(.delegate(.bearerRequested)):
       return handleBearerRequested(state: &state)

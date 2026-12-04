@@ -77,6 +77,27 @@ struct FestivalFlagDetailFeatureTests {
     }
   }
 
+  @Test("차단한 깃발은 이미 받은 상세를 가리고 차단 목록으로 안내한다")
+  func blockedLinkMasksPreviouslyLoadedDetail() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    let store = makeStore(
+      state: state,
+      detail: { _ throws(FestivalFlagDetailError) in throw .blocked }
+    )
+
+    await store.send(.view(.retryTapped)) {
+      $0.loadGeneration = 1
+    }
+    await store.receive(\.async.load)
+    await store.receive(\.inner.loadFailed) {
+      $0.content = .failed(.blocked)
+    }
+    #expect(store.state.detail == nil)
+    await store.send(.view(.blockedListTapped))
+    await store.receive(\.delegate.blockedListRequested)
+  }
+
   @Test("받은 상세가 있는데 다시 불러오지 못하면 마지막 상세를 두고 오프라인으로 알린다")
   func refreshFailureKeepsLastDetailAsOffline() async {
     var state = Self.state()
@@ -392,12 +413,10 @@ struct FestivalFlagDetailFeatureTests {
   func reportSubmitsReason() async {
     let calls = LockIsolated<[FestivalFlagReportReason]>([])
     let analytics = LockIsolated<[AnalyticsEvent]>([])
-    let clock = TestClock()
     var state = Self.state()
     state.content = .loaded(Self.detail())
     let store = makeStore(
       state: state,
-      clock: clock,
       report: { _, reason throws(FestivalFlagReportError) in
         calls.withValue { $0.append(reason) }
       },
@@ -421,15 +440,16 @@ struct FestivalFlagDetailFeatureTests {
     await store.receive(\.async.report)
     await store.receive(\.inner.reported) {
       $0.isReportPending = false
+      $0.reportCompletion = .flagReportReceived()
     }
-    await store.receive(\.async.showToast) { $0.toast = .reported }
+    await store.send(.reportCompletion(.presented(.cancelTapped))) {
+      $0.reportCompletion = nil
+    }
     #expect(calls.value == [.inappropriate])
     #expect(analytics.value == [.uiAction(
       action: .submit,
       screen: .flagReport
     )])
-    await clock.advance(by: .seconds(2))
-    await store.receive(\.inner.toastExpired) { $0.toast = nil }
   }
 
   @Test("신고 실패는 중복·로그인·약관·일시 오류로 나눠 처리한다")
@@ -522,7 +542,7 @@ struct FestivalFlagDetailFeatureTests {
     )
 
     await store.send(.view(.blockTapped)) {
-      $0.blockAlert = .blockUser()
+      $0.blockAlert = .blockFlag(named: Self.detail().name)
     }
     await store.send(.blockAlert(.presented(.cancelTapped))) {
       $0.blockAlert = nil
@@ -530,42 +550,49 @@ struct FestivalFlagDetailFeatureTests {
     #expect(calls.value.isEmpty)
   }
 
-  @Test("차단을 확인하면 API를 부르고 성공하면 부모에 알린 뒤 안내가 보이도록 1초 뒤 상세를 닫는다")
-  func blockConfirmedRequestsAndCloses() async {
+  @Test(
+    "상세 확인 또는 신고 완료에서 차단하면 대상 깃발을 요청하고 상세를 닫는다",
+    arguments: [false, true]
+  )
+  func blockConfirmedRequestsAndCloses(fromReportCompletion: Bool) async {
     let calls = LockIsolated<[String]>([])
-    let clock = TestClock()
     var state = Self.state()
     state.content = .loaded(Self.detail())
+    if fromReportCompletion { state.reportCompletion = .flagReportReceived() }
     let store = makeStore(
       state: state,
-      clock: clock,
       block: { flagID throws(FestivalFlagBlockError) in
         calls.withValue { $0.append(flagID) }
-        return [flagID]
+        return ["flg_related"]
       }
     )
 
-    await store.send(.view(.blockTapped)) {
-      $0.blockAlert = .blockUser()
-    }
-    await store.send(.blockAlert(.presented(.confirmTapped))) {
-      $0.blockAlert = nil
-      $0.isBlockPending = true
+    if fromReportCompletion {
+      await store.send(.reportCompletion(.presented(.confirmTapped))) {
+        $0.reportCompletion = nil
+        $0.isBlockPending = true
+      }
+    } else {
+      await store.send(.view(.blockTapped)) {
+        $0.blockAlert = .blockFlag(named: Self.detail().name)
+      }
+      await store.send(.blockAlert(.presented(.confirmTapped))) {
+        $0.blockAlert = nil
+        $0.isBlockPending = true
+      }
     }
     await store.receive(\.async.block)
     await store.receive(\.inner.blocked) {
       $0.isBlockPending = false
     }
-    await store.receive(\.delegate.blocked)
-    await store.receive(\.async.showToast) { $0.toast = .blocked }
+    await store.receive(.delegate(.blocked(
+      flagIDs: ["flg_1", "flg_related"],
+      flagName: Self.detail().name
+    )))
     #expect(calls.value == ["flg_1"])
-    await clock.advance(by: .seconds(1))
-    await store.receive(\.delegate.backRequested)
-    await clock.advance(by: .seconds(1))
-    await store.receive(\.inner.toastExpired) { $0.toast = nil }
   }
 
-  @Test("차단 요청은 화면을 닫아도 끝까지 보내고 닫는 지연만 멈춘다")
+  @Test("차단 요청은 화면을 닫아도 끝까지 보낸다")
   func blockRequestSurvivesLeavingScreen() async {
     let completed = LockIsolated(false)
     let clock = TestClock()
@@ -583,7 +610,7 @@ struct FestivalFlagDetailFeatureTests {
     )
 
     await store.send(.view(.blockTapped)) {
-      $0.blockAlert = .blockUser()
+      $0.blockAlert = .blockFlag(named: Self.detail().name)
     }
     await store.send(.blockAlert(.presented(.confirmTapped))) {
       $0.blockAlert = nil
@@ -621,7 +648,7 @@ struct FestivalFlagDetailFeatureTests {
       )
 
       await store.send(.view(.blockTapped)) {
-        $0.blockAlert = .blockUser()
+        $0.blockAlert = .blockFlag(named: Self.detail().name)
       }
       await store.send(.blockAlert(.presented(.confirmTapped))) {
         $0.blockAlert = nil

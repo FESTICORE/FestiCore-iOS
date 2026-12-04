@@ -30,6 +30,7 @@ public struct FestivalFlagDetailFeature {
     /// 첫 조회 실패 종류.
     public enum Failure: Equatable {
       case notFound
+      case blocked
       case unavailable
     }
 
@@ -43,7 +44,6 @@ public struct FestivalFlagDetailFeature {
       case reportFailed
       case pinFailed
       case transferred
-      case blocked
       case blockFailed
     }
 
@@ -75,6 +75,7 @@ public struct FestivalFlagDetailFeature {
     public var now: Date
     @Presents public var destination: Destination.State?
     @Presents var blockAlert: FCAlertState<FCAlertAction>?
+    @Presents var reportCompletion: FCAlertState<FCAlertAction>?
     var followOverride: FollowOverride?
     var pin = PinState()
     /// 조회마다 올린다. 화면을 닫았거나 다시 연 뒤 늦게 온 응답을 버린다.
@@ -98,6 +99,7 @@ public struct FestivalFlagDetailFeature {
     case inner(InnerAction)
     case destination(PresentationAction<Destination.Action>)
     case blockAlert(PresentationAction<FCAlertAction>)
+    case reportCompletion(PresentationAction<FCAlertAction>)
     case delegate(DelegateAction)
   }
 
@@ -110,6 +112,7 @@ public struct FestivalFlagDetailFeature {
     case retryTapped
     case followTapped
     case backTapped
+    case blockedListTapped
     case lockScreenToggled(Bool)
     case reportTapped
     case blockTapped
@@ -154,7 +157,7 @@ public struct FestivalFlagDetailFeature {
     )
     case reported
     case reportFailed(FestivalFlagReportError)
-    case blocked
+    case blocked([String])
     case blockFailed(FestivalFlagBlockError)
     case clockTicked(Date)
     case toastExpired
@@ -181,8 +184,6 @@ public struct FestivalFlagDetailFeature {
     case pin
     case report
     case block
-    /// 차단 안내를 보여 준 뒤 상세를 닫는 지연. 요청과 따로 취소한다.
-    case blockClose
     case toast
   }
 
@@ -220,11 +221,29 @@ public struct FestivalFlagDetailFeature {
           action: destinationAction
         )
 
+      case .reportCompletion(.presented(.confirmTapped)):
+        state.reportCompletion = nil
+        return startBlocking(state: &state)
+
+      case .reportCompletion:
+        state.reportCompletion = nil
+        return .none
+
       case .blockAlert(.presented(.confirmTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .confirm,
+          screen: .flagDetail
+        ))
         state.blockAlert = nil
-        guard !state.isBlockPending else { return .none }
-        state.isBlockPending = true
-        return .send(.async(.block))
+        return startBlocking(state: &state)
+
+      case .blockAlert(.presented(.cancelTapped)):
+        analyticsUseCase.track(.uiAction(
+          action: .cancel,
+          screen: .flagDetail
+        ))
+        state.blockAlert = nil
+        return .none
 
       case .blockAlert:
         state.blockAlert = nil
@@ -242,6 +261,16 @@ public struct FestivalFlagDetailFeature {
       \.$blockAlert,
       action: \.blockAlert
     ) { FCConfirmAlert() }
+    .ifLet(
+      \.$reportCompletion,
+      action: \.reportCompletion
+    ) { FCConfirmAlert() }
+  }
+
+  private func startBlocking(state: inout State) -> Effect<Action> {
+    guard state.showsBlockMenu, state.context.hasSession, !state.isBlockPending else { return .none }
+    state.isBlockPending = true
+    return .send(.async(.block))
   }
 }
 
@@ -273,15 +302,15 @@ extension FestivalFlagDetailFeature {
       state.isFollowPending = false
       state.isReportPending = false
       state.isBlockPending = false
+      state.reportCompletion = nil
       state.pin = State.PinState()
       return .merge(
         .cancel(id: CancelID.load),
         .cancel(id: CancelID.clock),
         .cancel(id: CancelID.follow),
         .cancel(id: CancelID.pin),
-        .cancel(id: CancelID.report),
-        // 차단 요청은 화면을 닫아도 끝까지 보내 차단 목록에 반영한다. 닫는 지연만 멈춘다.
-        .cancel(id: CancelID.blockClose)
+        // 차단 요청은 화면을 닫아도 끝까지 보내 차단 목록에 반영한다.
+        .cancel(id: CancelID.report)
       )
 
     case .retryTapped:
@@ -297,6 +326,10 @@ extension FestivalFlagDetailFeature {
 
     case .backTapped:
       return .send(.delegate(.backRequested))
+
+    case .blockedListTapped:
+      guard state.content == .failed(.blocked), state.context.hasSession else { return .none }
+      return .send(.delegate(.blockedListRequested))
 
     case let .lockScreenToggled(isOn):
       guard state.showsLockScreenToggle,
@@ -317,9 +350,9 @@ extension FestivalFlagDetailFeature {
       return .none
 
     case .blockTapped:
-      guard state.showsBlockMenu, !state.isBlockPending else { return .none }
+      guard state.showsBlockMenu, let detail = state.detail, !state.isBlockPending else { return .none }
       guard state.context.hasSession else { return .send(.delegate(.reportLoginRequested)) }
-      state.blockAlert = .blockUser()
+      state.blockAlert = .blockFlag(named: detail.name)
       return .none
 
     case .transferTapped:
@@ -357,6 +390,7 @@ extension FestivalFlagDetailFeature {
     state.pin = State.PinState()
     state.destination = nil
     state.blockAlert = nil
+    state.reportCompletion = nil
     state.content = .loading
     state.isOffline = false
     state.loadGeneration += 1
@@ -365,7 +399,6 @@ extension FestivalFlagDetailFeature {
       .cancel(id: CancelID.pin),
       .cancel(id: CancelID.report),
       .cancel(id: CancelID.block),
-      .cancel(id: CancelID.blockClose),
       .send(.async(.load(generation: state.loadGeneration)))
     )
   }
@@ -484,8 +517,8 @@ extension FestivalFlagDetailFeature {
       let flagID = state.flagID
       return .run { [detailUseCase] send in
         do {
-          _ = try await detailUseCase.block(flagID: flagID)
-          await send(.inner(.blocked))
+          let flagIDs = try await detailUseCase.block(flagID: flagID)
+          await send(.inner(.blocked(flagIDs)))
         } catch let error as FestivalFlagBlockError {
           await send(.inner(.blockFailed(error)))
         } catch {
@@ -552,7 +585,14 @@ extension FestivalFlagDetailFeature {
       error
     ):
       guard generation == state.loadGeneration else { return .none }
-      if error == .notFound {
+      if error == .blocked {
+        state.content = .failed(.blocked)
+        state.isOffline = false
+        state.destination = nil
+        state.blockAlert = nil
+        state.reportCompletion = nil
+        state.transferFestivalID = nil
+      } else if error == .notFound {
         state.content = .failed(.notFound)
         state.isOffline = false
       } else if state.detail != nil {
@@ -586,7 +626,11 @@ extension FestivalFlagDetailFeature {
     case .reported:
       guard state.isReportPending else { return .none }
       state.isReportPending = false
-      return .send(.async(.showToast(.reported)))
+      guard state.showsBlockMenu, state.context.hasSession, !state.isBlockPending, state.blockAlert == nil else {
+        return .send(.async(.showToast(.reported)))
+      }
+      state.reportCompletion = .flagReportReceived()
+      return .none
 
     case let .reportFailed(error):
       guard state.isReportPending else { return .none }
@@ -602,22 +646,13 @@ extension FestivalFlagDetailFeature {
         return .send(.async(.showToast(.reportFailed)))
       }
 
-    case .blocked:
+    case let .blocked(flagIDs):
       guard state.isBlockPending else { return .none }
       state.isBlockPending = false
-      // 부모가 목록을 다시 받도록 바로 알리고, 토스트가 보이도록 잠시 뒤 상세를 닫는다.
-      return .merge(
-        .send(.delegate(.blocked(flagID: state.flagID))),
-        .send(.async(.showToast(.blocked))),
-        .run { [clock] send in
-          try await clock.sleep(for: .seconds(1))
-          await send(.delegate(.backRequested))
-        }
-        .cancellable(
-          id: CancelID.blockClose,
-          cancelInFlight: true
-        )
-      )
+      return .send(.delegate(.blocked(
+        flagIDs: Set(flagIDs).union([state.flagID]),
+        flagName: state.detail?.name
+      )))
 
     case let .blockFailed(error):
       guard state.isBlockPending else { return .none }
@@ -884,5 +919,16 @@ extension FestivalFlagDetailFeature {
       let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
       board.coBearers.isEmpty else { return nil }
     return owned.festivalID
+  }
+}
+
+extension FCAlertState where Action == FCAlertAction {
+  static func blockFlag(named name: String) -> Self {
+    return .alert(
+      title: "\(name.withEulReul) 차단할까요?",
+      message: "이 기수의 깃발이 목록, 라이브 보드, 알림에서\n보이지 않고 팔로우도 끊겨요.",
+      confirmTitle: "차단하기",
+      style: .destructiveConfirmation
+    )
   }
 }

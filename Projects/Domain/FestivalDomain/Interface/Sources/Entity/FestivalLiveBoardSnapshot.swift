@@ -142,17 +142,24 @@ public struct FestivalLiveBoardSnapshot: Equatable, Sendable {
     public let id: String
     public let name: String
     public let members: [Member]
+    public let memberCount: Int
     public let ownerID: String?
     public let gatherRequest: GatherRequest?
     public let gatherAvailableAt: Date?
 
     public init(
-      id: String, name: String, members: [Member], ownerID: String? = nil,
-      gatherRequest: GatherRequest? = nil, gatherAvailableAt: Date? = nil
+      id: String,
+      name: String,
+      members: [Member],
+      ownerID: String? = nil,
+      gatherRequest: GatherRequest? = nil,
+      gatherAvailableAt: Date? = nil,
+      memberCount: Int? = nil
     ) {
       self.id = id
       self.name = name
       self.members = members
+      self.memberCount = memberCount ?? members.count
       self.ownerID = ownerID
       self.gatherRequest = gatherRequest
       self.gatherAvailableAt = gatherAvailableAt
