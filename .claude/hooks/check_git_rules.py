@@ -22,6 +22,8 @@ import subprocess
 import sys
 
 BRANCH_RE = re.compile(r"^feature/[a-z0-9]+(-[a-z0-9]+)*$")
+# 배포 워크플로가 release/X.Y.Z push로 운영 업로드·심사 제출을 시작한다. 커밋 없이 푸시만 허용한다(#707).
+RELEASE_BRANCH_RE = re.compile(r"^release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 PROTECTED = {"main", "develop"}
 HANGUL_RE = re.compile(r"[가-힣]")
 ISSUE_SUFFIX_RE = re.compile(r"\S #[0-9]+( \(#[0-9]+\))?$")
@@ -286,7 +288,8 @@ def main():
     first_git = min(commit_matches + push_matches, key=lambda m: m.start())
     os.chdir(command_dir(skeleton, first_git, base))
     branch = current_branch(".")
-    if branch and branch != "HEAD":
+    release_push_only = not commits and bool(branch) and bool(RELEASE_BRANCH_RE.match(branch))
+    if branch and branch != "HEAD" and not release_push_only:
         check_branch(branch)
 
     if any(PUSH_DELETE_RE.search(part) for part in pushes):
