@@ -17,11 +17,11 @@ spec.loader.exec_module(release)
 class ReleaseCandidateTests(unittest.TestCase):
     def test_push_and_dispatch_routes(self):
         branches = {
-            ("push", "develop", ""): ("stage", ""),
-            ("push", "release/1.0.0", ""): ("release", "1.0.0"),
-            ("workflow_dispatch", "feature/check", "stage"): ("stage", ""),
-            ("workflow_dispatch", "develop", "prod"): ("prod-manual", ""),
-            ("workflow_dispatch", "release/1.0.0", "submit_review"): ("submit", "1.0.0"),
+            ("push", "develop", ""): "stage",
+            ("push", "release", ""): "release",
+            ("workflow_dispatch", "feature/check", "stage"): "stage",
+            ("workflow_dispatch", "develop", "prod"): "prod-manual",
+            ("workflow_dispatch", "release", "submit_review"): "submit",
         }
         for (event, branch, target), result in branches.items():
             with self.subTest(event=event, branch=branch, target=target):
@@ -29,12 +29,15 @@ class ReleaseCandidateTests(unittest.TestCase):
 
     def test_prod_never_routes_from_a_pr_or_noncanonical_release(self):
         invalid = [
-            ("pull_request", "refs/heads/release/1.0.0", "submit_review"),
+            ("pull_request", "refs/heads/release", "submit_review"),
             ("push", "refs/heads/feature/check", ""),
-            ("push", "refs/heads/release/01.0.0", ""),
-            ("push", "refs/heads/release/1.0.0/extra", ""),
-            ("push", "refs/heads/release/1.0.$(id)", ""),
-            ("workflow_dispatch", "refs/heads/release/1.0.0", "prod"),
+            ("push", "refs/heads/release/1.0.0", ""),
+            ("push", "refs/heads/release-1.0.0", ""),
+            ("push", "refs/heads/feature/release", ""),
+            ("workflow_dispatch", "refs/heads/release/1.0.0", "submit_review"),
+            ("workflow_dispatch", "refs/heads/release", "prod"),
+            ("workflow_dispatch", "refs/heads/release", "download_metadata"),
+            ("push", "refs/tags/1.0.0", ""),
             ("workflow_dispatch", "refs/heads/develop", "submit_review"),
             ("workflow_dispatch", "refs/tags/1.0.0", "prod"),
             ("workflow_dispatch", "refs/heads/develop", "download_metadata"),
@@ -93,7 +96,7 @@ class ReleaseCandidateTests(unittest.TestCase):
         notes = "[v 1.0.1]\n[개선 사항]\n- 개선"
         with TemporaryDirectory() as root:
             env = {
-                "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/release/1.0.1",
+                "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/release",
                 "RELEASE_DIRECTORY": f"{root}/release", "GITHUB_OUTPUT": f"{root}/output",
             }
             with (
@@ -120,16 +123,58 @@ class ReleaseCandidateTests(unittest.TestCase):
             patch.object(Path, "read_text", return_value="FESTICORE_VERSION = 1.0.0\n"),
             patch.object(release, "read_notes", return_value=(True, "축제 앱")),
         ):
-            self.assertEqual(release.release_source(env, "submit", "1.0.0"), ("1.0.0", True, "축제 앱"))
+            self.assertEqual(release.release_source(env, "submit"), ("1.0.0", True, "축제 앱"))
             for field, value in {
                 "GITHUB_SHA": "b" * 40, "EXPECTED_SHA": "b" * 40,
                 "GITHUB_RUN_ATTEMPT": "2", "EXPECTED_VERSION": "2.0.0",
             }.items():
                 with self.subTest(field=field), self.assertRaises(ValueError):
-                    release.release_source(dict(env, **{field: value}), "submit", "1.0.0")
+                    release.release_source(dict(env, **{field: value}), "submit")
+
+    def test_release_version_comes_from_app_settings(self):
+        head = "a" * 40
+        env = {"GITHUB_SHA": head, "GITHUB_RUN_ATTEMPT": "1"}
+        configs = {"Prod": "1.0.1", "Stage": "1.0.1"}
+
+        def read_text(path, *args, **kwargs):
+            return f"// 설정\nFESTICORE_VERSION = {configs[path.stem]}\n"
+
+        with (
+            patch.object(release, "git", return_value=head),
+            patch.object(release, "version_in_source", return_value="1.0.1"),
+            patch.object(Path, "read_text", read_text),
+            patch.object(release, "read_notes", return_value=(False, "축제 앱")) as notes,
+        ):
+            self.assertEqual(release.release_source(env, "release"), ("1.0.1", False, "축제 앱"))
+            notes.assert_called_once_with("1.0.1", head)
+            for name in configs:
+                with self.subTest(config=name), self.assertRaises(ValueError):
+                    configs[name] = "1.0.2"
+                    try:
+                        release.release_source(env, "release")
+                    finally:
+                        configs[name] = "1.0.1"
+
+    def test_prepare_on_release_push_reads_version_from_settings(self):
+        notes = "[v 1.0.1]\n[개선 사항]\n- 개선"
+        with TemporaryDirectory() as root:
+            env = {
+                "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/release", "GITHUB_SHA": "a" * 40,
+                "GITHUB_RUN_ATTEMPT": "1", "RELEASE_DIRECTORY": f"{root}/release", "GITHUB_OUTPUT": f"{root}/output",
+            }
+            with (
+                patch.dict(release.os.environ, env, clear=True),
+                patch("sys.argv", ["release-candidate.py", "prepare"]),
+                patch.object(release, "git", return_value="a" * 40),
+                patch.object(release, "version_in_source", return_value="1.0.1"),
+                patch.object(Path, "read_text", return_value="FESTICORE_VERSION = 1.0.1\n"),
+                patch.object(release, "read_notes", return_value=(False, notes)),
+            ):
+                release.main()
+            self.assertIn("route=release\nversion=1.0.1\ninitial=false\n", Path(root, "output").read_bytes().decode())
 
     def test_receipt_must_match_upload_evidence_and_pinned_candidate(self):
-        env = {"GITHUB_SHA": "a" * 40, "GITHUB_REF": "refs/heads/release/1.0.0"}
+        env = {"GITHUB_SHA": "a" * 40, "GITHUB_REF": "refs/heads/release"}
         expected = release.receipt(env, "1.0.0", "123", "새로운 축제 앱", "42")
         actual = dict(expected, ipa_sha256="b" * 64)
         release.verify_receipt(actual, expected)
@@ -145,16 +190,16 @@ class ReleaseCandidateTests(unittest.TestCase):
             release.receipt(env, "1.0.0", "123", "내용", "1; true")
 
     def test_origin_is_same_repository_first_successful_push(self):
-        expected = {"run_id": 42, "sha": "a" * 40, "ref": "refs/heads/release/1.0.0"}
+        expected = {"run_id": 42, "sha": "a" * 40, "ref": "refs/heads/release"}
         repository = "FESTICORE/FestiCore-iOS"
         origin = {
-            "id": 42, "run_attempt": 1, "head_sha": "a" * 40, "head_branch": "release/1.0.0",
+            "id": 42, "run_attempt": 1, "head_sha": "a" * 40, "head_branch": "release",
             "event": "push", "path": release.WORKFLOW, "status": "completed", "conclusion": "success",
             "head_repository": {"full_name": repository},
         }
         release.verify_origin(origin, expected, repository)
         for field, value in {
-            "id": 43, "run_attempt": 2, "head_branch": "develop", "event": "workflow_dispatch",
+            "id": 43, "run_attempt": 2, "head_branch": "release/1.0.0", "event": "workflow_dispatch",
             "path": "other.yml", "conclusion": "cancelled", "head_repository": None,
         }.items():
             with self.subTest(field=field), self.assertRaises(ValueError):
@@ -165,7 +210,7 @@ class ReleaseCandidateTests(unittest.TestCase):
         notes = "축제 탐색과 시간표"
         env = {
             "GITHUB_EVENT_NAME": "push", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": sha,
-            "GITHUB_REF": "refs/heads/release/1.0.0", "GITHUB_RUN_ID": "42", "BUILD_NUMBER": "123",
+            "GITHUB_REF": "refs/heads/release", "GITHUB_RUN_ID": "42", "BUILD_NUMBER": "123",
             "APP_REVIEW_APPROVED_SHA": sha, "APP_REVIEW_POLICY_SHA256": "c" * 64,
         }
         expected = release.receipt(env, "1.0.0", "123", notes, "42")

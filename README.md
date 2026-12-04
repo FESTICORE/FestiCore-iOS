@@ -211,16 +211,24 @@ Xcode에서 `FestiCore-Stage` 스킴과 iPhone Duo 시뮬레이터를 선택합�
 | 실행 경로 | 동작 |
 | --- | --- |
 | `develop` push | Fastlane `QA`로 Stage TestFlight에 업로드하고 내부·외부 베타 배포 경로를 실행 |
-| `release/X.Y.Z` push | 릴리스 브랜치·앱 버전·Prod 설정을 검증하고 릴리스 노트를 자동 생성해 `prod_testflight`로 업로드 및 내부 배포 |
+| `release` push (`develop` → `release` PR 머지) | 앱 설정(`appVersion` · Prod · Stage `FESTICORE_VERSION`)에서 버전을 읽어 일치를 검증하고 릴리스 노트를 자동 생성해 `prod_testflight`로 업로드, 내부 배포, 자동 심사 제출, 버전 태그와 GitHub Release 생성 |
 | 수동 `stage` | 일반 브랜치에서 Stage TestFlight 업로드 및 내부·외부 베타 배포 |
 | 수동 `prod` | 일반 브랜치에서 Prod TestFlight 업로드 및 내부 배포 |
-| 수동 `submit_review` | 같은 릴리스 브랜치에서 원본 업로드를 확인한 뒤 `submit_for_review` 실행 |
+| 수동 `submit_review` | `release` 브랜치에서 원본 업로드를 확인한 뒤 `submit_for_review` 실행 |
+
+운영 배포 순서는 다음과 같습니다. `release/X.Y.Z` 브랜치는 더 쓰지 않습니다.
+
+1. develop에서 `Config/Prod.xcconfig` · `Config/Stage.xcconfig`의 `FESTICORE_VERSION`과 `appVersion`을 배포할 버전으로 올리는 PR을 머지합니다.
+2. `develop` → `release` PR을 만들고 일반 머지(merge commit)합니다. 브랜치는 지우지 않습니다.
+3. `release` push로 iOS Deploy가 업로드·심사 제출·태그·GitHub Release를 진행합니다.
+
+`release`는 PR로만 바꾸는 보호 브랜치입니다. 버전을 올리지 않고 머지하면 같은 버전의 재업로드로 처리돼 심사 후보와 버전 태그가 새 커밋으로 옮겨집니다.
 
 릴리스 노트는 직접 쓰지 않습니다. App Store 새소식은 [`fastlane/release_notes.yml`](fastlane/release_notes.yml)의 `app_store.ko` 문구 중 하나를 버전 해시로 골라 `%{version}`을 채우므로, 같은 버전은 재업로드·재제출해도 같은 문구입니다. 원격에 현재보다 작은 숫자 버전 태그가 없으면 최초 릴리스로, 있으면 가장 큰 이전 태그를 비교 기준(조상 커밋이어야 함)으로 둔 후속 릴리스로 판별합니다. `develop`과 수동 `prod` TestFlight 안내는 같은 파일의 커밋 제목 카테고리 문구를 빌드 번호로 돌려 씁니다. GitHub Release 본문은 생성된 App Store 문구와 빌드 번호·배포 커밋·App Store Connect 링크입니다. 릴리스 업로드와 `submit_review`는 GitHub Actions 실행의 첫 번째 시도에만 허용됩니다. 업로드는 후보 SHA·버전·빌드 번호·노트 해시를 영수증에 남깁니다.
 
 자동 심사는 App Privacy와 심사 조건을 확인한 승인 SHA 및 공개 정책 해시가 해당 릴리스와 일치할 때 진행합니다. 자동·수동 심사 모두 App Store Connect에서 같은 버전이 제출 준비 중(`PREPARE_FOR_SUBMISSION`)이어야 하며, 수동 출시(`MANUAL`), 콘텐츠 권리, 기본 카테고리, HTTPS 지원 URL과 수출 규정 답변이 준비돼 있어야 합니다. 후속 릴리스는 이전 공개 버전과 한국어(`ko`) 단일 로케일이 필요합니다. 제출 레인은 진행 중인 심사나 기존 제출 항목을 확인하고 정확한 처리 완료 빌드만 선택합니다. Apple 승인 후 운영자가 공개합니다.
 
-수동 복구 전에는 App Store Connect에서 기존 심사 상태와 선택 빌드를 먼저 확인합니다. 첫 번째 시도에서 성공으로 완료된 원본 릴리스 실행의 `expected_sha`, `version`, `build_number`, `origin_run_id`를 같은 릴리스 브랜치의 새 `submit_review` 실행에 지정합니다. [iOS Deploy](.github/workflows/ios-deploy.yml) · [Fastlane](fastlane/Fastfile) · [릴리스 노트 문구](fastlane/release_notes.yml)
+수동 복구 전에는 App Store Connect에서 기존 심사 상태와 선택 빌드를 먼저 확인합니다. 첫 번째 시도에서 성공으로 완료된 원본 릴리스 실행의 `expected_sha`, `version`, `build_number`, `origin_run_id`를 `release` 브랜치의 새 `submit_review` 실행에 지정합니다. 그 사이 `release`가 다른 커밋으로 바뀌었으면 복구할 수 없습니다. [iOS Deploy](.github/workflows/ios-deploy.yml) · [Fastlane](fastlane/Fastfile) · [릴리스 노트 문구](fastlane/release_notes.yml)
 
 ## 개발 가이드
 

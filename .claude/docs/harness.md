@@ -72,7 +72,7 @@ CLI에 연결된 공유 iOS 스킬(개인 환경의 스킬)은 현재 환경과 
 
 `git commit` · `git push` 검사 순서:
 
-1. 브랜치: `develop` · `main`에서 커밋 · 푸시 금지, 이름은 `feature/<작업명>`(영문 소문자 kebab-case). `develop` · `main`으로 직접 푸시 · 삭제 금지.
+1. 브랜치: `develop` · `main` · `release`에서 커밋 · 푸시 금지, 이름은 `feature/<작업명>`(영문 소문자 kebab-case). `develop` · `main` · `release`로 직접 푸시 · 삭제 금지.
 2. 커밋 제목: 한국어로 쓰고 끝에 `#이슈번호`(예: `… #396`). 스쿼시 머지 제목의 ` (#510)`도 허용한다. `feat:` 같은 접두사는 요구하지 않는다.
 3. 메시지 어디에도 `Co-Authored-By`(대소문자 무관, `--trailer` 포함)를 넣지 않는다.
 4. `.DS_Store`가 스테이징돼 있으면 막는다.
@@ -94,10 +94,10 @@ Claude 훅은 `git commit` 명령만 보고, 명령이 시작될 때 브랜치�
 `pre-commit`:
 
 1. `check-swift-conventions.py --staged`: 스테이징된 Swift 파일 규칙.
-2. `pre_commit_gate.py`: 커밋 순간 브랜치가 `develop` · `main`이면 막는다(전체 ref로 비교). 그다음 커밋될 index의 코드 파일을 `verify.json`의 `code`(통과 시점 파일별 `모드 blob`)와 대조한다. 하나라도 다르면 막는다. 지운 파일은 verify 때도 지워져 있어야 한다. 통과 기록이 없거나 `code`가 없는 옛 기록이면 코드 커밋을 막는다. 문서(`.md` · `DesignExports/`)만 담은 커밋은 보지 않는다.
+2. `pre_commit_gate.py`: 커밋 순간 브랜치가 `develop` · `main` · `release`면 막는다(전체 ref로 비교). 그다음 커밋될 index의 코드 파일을 `verify.json`의 `code`(통과 시점 파일별 `모드 blob`)와 대조한다. 하나라도 다르면 막는다. 지운 파일은 verify 때도 지워져 있어야 한다. 통과 기록이 없거나 `code`가 없는 옛 기록이면 코드 커밋을 막는다. 문서(`.md` · `DesignExports/`)만 담은 커밋은 보지 않는다.
 
 - 검증 뒤 작업 트리만 더 고치고 스테이징하지 않았다면, index가 검증 내용과 같으므로 커밋된다.
-- `pre-push`: push 대상이 `develop` · `main`이면 막는다. `pre-merge-commit`: 보호 브랜치에서 병합 커밋을 막는다(`pre_commit_gate.py --branch-only`).
+- `pre-push`: push 대상이 `develop` · `main` · `release`면 막는다. `pre-merge-commit`: 보호 브랜치에서 병합 커밋을 막는다(`pre_commit_gate.py --branch-only`).
 - 커밋 메시지를 편집하는 사이에 브랜치가 바뀌는 아주 짧은 틈은 남지만 push는 `pre-push`가 막는다.
 
 직접 검사 (Codex 등 Claude 훅이 없는 환경은 커밋 전에 실행한다):

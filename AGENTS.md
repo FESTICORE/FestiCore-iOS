@@ -21,7 +21,7 @@
 
 Claude는 `.claude/hooks/check-git-rules.sh` 훅이 아래 규칙을 강제한다. Codex에는 이 훅이 걸리지 않으니 직접 지킨다. Codex에는 `.codex/hooks.json`의 Swift 규칙 검사만 걸린다.
 
-- `develop` · `main`에 직접 커밋 · 푸시하지 않는다.
+- `develop` · `main` · `release`에 직접 커밋 · 푸시하지 않는다. `release`는 develop → release PR로만 바꾼다.
 - 브랜치 이름은 `feature/<작업명>`(영문 소문자 kebab-case)으로 짓는다.
 - 커밋 제목과 본문은 한국어로 쓰고 제목 끝에 `#이슈번호`를 붙인다. `Co-Authored-By`를 넣지 않는다.
 - `.DS_Store`를 커밋하지 않는다.
