@@ -1,13 +1,13 @@
 //
 //  FestiCoreAdConfigurationTests.swift
-//  FestiCoreTests
+//  FestiCoreAdsTests
 //
 //  Created by FestiCore on 12/2/26.
 //
 
 import Foundation
 import Testing
-@testable import FestiCore
+@testable import FestiCoreAds
 
 struct FestiCoreAdConfigurationTests {
   @Test

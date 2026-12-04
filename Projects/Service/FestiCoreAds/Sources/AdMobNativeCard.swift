@@ -1,6 +1,6 @@
 //
 //  AdMobNativeCard.swift
-//  FestiCore
+//  FestiCoreAds
 //
 //  Created by FestiCore on 12/2/26.
 //

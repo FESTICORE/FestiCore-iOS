@@ -1,6 +1,6 @@
 //
 //  FestiCoreAdsRoot.swift
-//  FestiCore
+//  FestiCoreAds
 //
 //  Created by FestiCore on 12/2/26.
 //
@@ -14,13 +14,17 @@ import SwiftUI
 #if FESTICORE_ADMOB_SDK
 import FestiCoreDesignKit
 
-struct FestiCoreAdsRoot: ViewModifier {
+public struct FestiCoreAdsRoot: ViewModifier {
   let isHome: Bool
 
   @Environment(\.scenePhase) private var scenePhase
   @State private var ads = AdMobController()
 
-  func body(content: Content) -> some View {
+  public init(isHome: Bool) {
+    self.isHome = isHome
+  }
+
+  public func body(content: Content) -> some View {
     return content
       .environment(
         \.fcNativeAds,
@@ -37,10 +41,14 @@ struct FestiCoreAdsRoot: ViewModifier {
   }
 }
 #else
-struct FestiCoreAdsRoot: ViewModifier {
+public struct FestiCoreAdsRoot: ViewModifier {
   let isHome: Bool
 
-  func body(content: Content) -> some View {
+  public init(isHome: Bool) {
+    self.isHome = isHome
+  }
+
+  public func body(content: Content) -> some View {
     return content
   }
 }

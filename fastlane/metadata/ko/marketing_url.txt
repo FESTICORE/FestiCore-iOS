@@ -1,0 +1,1 @@
+https://festicore.up.railway.app/api/v1/legal/privacy

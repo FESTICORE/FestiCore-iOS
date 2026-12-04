@@ -12,36 +12,16 @@ import ProjectTemplatePlugin
 import ProjectDescription
 import Foundation
 
-let adMode = ProjectDescription.Environment.festicoreAdMode.getString(default: "")
-let configuredAdAppID = ProjectDescription.Environment.festicoreAdmobAppId.getString(default: "")
-let configuredAdUnitID = ProjectDescription.Environment.festicoreAdmobNativeUnitId.getString(default: "")
-let publisherPrefix = "ca-app-pub-3940256099942544"
-let appID = adMode == "stage-test" ? "\(publisherPrefix)~1458002511" : configuredAdAppID
-let unitID = adMode == "stage-test" ? "\(publisherPrefix)/3986624511" : configuredAdUnitID
-let validProdIDs = !appID.hasPrefix(publisherPrefix) && !unitID.hasPrefix(publisherPrefix)
-  && appID.range(
-    of: #"^ca-app-pub-[0-9]{16}~[0-9]{10}$"#,
-    options: .regularExpression
-  ) != nil
-  && unitID.range(
-    of: #"^ca-app-pub-[0-9]{16}/[0-9]{10}$"#,
-    options: .regularExpression
-  ) != nil
-  && appID.split(separator: "~").first == unitID.split(separator: "/").first
-let includesAds = adMode == "stage-test" || (adMode == "production" && validProdIDs)
-let adsDependencies: [TargetDependency] = includesAds ? [
-  .external(name: "GoogleMobileAds"),
-  .external(name: "GoogleUserMessagingPlatform")
-] : []
 let appInfoPlist: InfoPlist = {
-  guard includesAds, case let .extendingDefault(info) = InfoPlist.appInfoPlist else {
+  guard AdMobBuild.includesAds, case let .extendingDefault(info) = InfoPlist.appInfoPlist else {
     return .appInfoPlist
   }
   var configuredInfo = info
-  configuredInfo["GADApplicationIdentifier"] = .string(appID)
+  configuredInfo["GADApplicationIdentifier"] = .string("$(FESTICORE_ADMOB_APP_ID)")
   configuredInfo["GADDelayAppMeasurementInit"] = .boolean(true)
-  configuredInfo["FestiCoreAdMode"] = .string(adMode)
-  configuredInfo["FestiCoreAdNativeUnitID"] = .string(unitID)
+  configuredInfo["FestiCoreAdMode"] = .string(AdMobBuild.mode)
+  configuredInfo["FestiCoreAdNativeUnitID"] = .string("$(FESTICORE_ADMOB_NATIVE_UNIT_ID)")
+  configuredInfo["NSUserTrackingUsageDescription"] = .string("맞춤형 광고를 보여 드리기 위해 기기 식별자를 사용합니다.")
   configuredInfo["SKAdNetworkItems"] = .array(skAdNetworkIdentifiers.map {
     .dictionary(["SKAdNetworkIdentifier": .string($0)])
   })
@@ -51,10 +31,7 @@ let appInfoPlist: InfoPlist = {
 let project = Project.makeAppModule(
   name: Project.Environment.appName,
   bundleId: .mainBundleID(),
-  settings: .appMainSettings(
-    includesAds: includesAds,
-    stageTestAds: adMode == "stage-test"
-  ),
+  settings: .appMainSettings,
   dependencies: [
     .feature(.assembly),
     .domain(.auth, .interface),
@@ -70,6 +47,7 @@ let project = Project.makeAppModule(
     .core(.logger),
     .core(.utility),
     .core(.assembly),
+    .service(.ads),
     .service(.analytics),
     .service(.analytics, .interface),
     .service(.assembly),
@@ -81,7 +59,7 @@ let project = Project.makeAppModule(
     .SPM.tcaFlow,
     .SPM.dependencies,
     .SPM.sharing
-  ] + adsDependencies,
+  ],
   sources: ["Sources/**"],
   resources: ["Resources/**"],
   infoPlist: appInfoPlist,

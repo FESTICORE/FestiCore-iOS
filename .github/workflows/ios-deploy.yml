@@ -88,6 +88,8 @@ jobs:
           ROUTE: ${{ steps.candidate.outputs.route }}
           VERSION: ${{ steps.candidate.outputs.version }}
         run: |
+          # 운영 빌드만 광고 SDK와 실제 광고 단위를 넣는다. Stage(QA)는 지금처럼 광고 없이 만든다.
+          if [[ "$ROUTE" == release || "$ROUTE" == prod-manual ]]; then export TUIST_FESTICORE_AD_MODE=production; fi
           if [[ "$ROUTE" == release ]]; then
             test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
             exec bundle exec fastlane ios prod_testflight "version:$VERSION" release_candidate:true
