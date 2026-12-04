@@ -32,6 +32,7 @@ public enum CoreModule: String, CaseIterable {
 }
 
 public enum DomainModule: String, CaseIterable {
+  case appUpdate = "AppUpdateDomain"
   case auth = "AuthDomain"
   case bearer = "BearerDomain"
   case festival = "FestivalDomain"

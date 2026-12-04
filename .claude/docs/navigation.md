@@ -2,7 +2,7 @@
 
 앱은 `FestiCoreApp`에서 `AppCoordinator` Store를 만들고 `AppCoordinatorView`를 표시한다. 루트 화면 전환은 `AppCoordinator.State`의 enum case와 `store.state` 분기가 담당한다.
 
-`AppCoordinator`는 Splash, Onboarding, Home의 루트 전환을 enum 상태로 관리한다. 탭 안에서 다른 화면으로 이동할 때는 App 계층의 Coordinator가 `TCAFlowRouter` 경로를 소유한다. Feature의 View에서 `NavigationStack`이나 `fullScreenCover`로 상세 화면을 직접 열지 않는다.
+`AppCoordinator`는 Splash, Onboarding, Home의 루트 전환을 enum 상태로 관리한다. `SplashFeature`는 애니메이션과 함께 `appUpdateUseCase`로 App Store 최신 버전을 확인하고, 둘 다 끝나야 `presentHome`을 보낸다. 새 버전이 있으면 `FCAlertState.appUpdate` 팝업을 띄운다. "지금 업데이트"는 App Store 앱 페이지를 열고 스플래시에 머문다. "나중에 할게요"는 원래 시작 흐름을 잇는다(Attendance_iOS와 같은 선택 업데이트). 조회 실패·결과 없음은 팝업 없이 진행한다. 탭 안에서 다른 화면으로 이동할 때는 App 계층의 Coordinator가 `TCAFlowRouter` 경로를 소유한다. Feature의 View에서 `NavigationStack`이나 `fullScreenCover`로 상세 화면을 직접 열지 않는다.
 
 `FestivalCoordinator`는 축제 목록을 루트로 두고 라이브 보드와 알림함을 `push`한다. 뒤로 가기는 경로를 `goBack()`으로 닫는다. 기수 보드처럼 화면 전체를 덮는 목적지만 `presentCover`를 사용한다.
 

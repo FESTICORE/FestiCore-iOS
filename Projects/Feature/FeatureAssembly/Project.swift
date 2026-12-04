@@ -20,6 +20,7 @@ let project = Project.makeModule(
     .feature(.profile),
     .feature(.timetable),
     .feature(.web),
+    .domain(.appUpdate),
     .domain(.auth),
     .domain(.bearer),
     .domain(.festival),
