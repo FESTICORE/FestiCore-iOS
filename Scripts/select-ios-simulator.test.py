@@ -47,6 +47,19 @@ class SimulatorSelectionTests(unittest.TestCase):
             check=False,
         )
 
+    def test_skips_newer_runtime_that_does_not_support_duo(self) -> None:
+        device_runtime = runtime("27.2")
+        device_runtime["identifier"] += "-iPhone19-4"
+        device_runtime["supportedDeviceTypes"] = [{"identifier": DUO_TYPE}]
+        generic = runtime("27.2")
+        generic["supportedDeviceTypes"] = [{"identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"}]
+        result = self.run_selector([generic, device_runtime], {
+            generic["identifier"]: [],
+            device_runtime["identifier"]: [device("iPhone Duo", "duo-27-2")],
+        })
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "platform=iOS Simulator,id=duo-27-2")
+
     def test_selects_booted_duo_on_newest_available_ios_runtime(self) -> None:
         old = runtime("9.3")
         latest = runtime("18.4")

@@ -19,6 +19,14 @@ def runtime_version(runtime: dict) -> tuple[int, ...]:
         raise SystemExit(f"iOS 런타임 버전 형식이 올바르지 않습니다: {runtime.get('identifier', 'unknown')}")
 
 
+def supports_duo(runtime: dict) -> bool:
+    # 같은 버전이라도 기기 전용 런타임만 iPhone Duo를 지원할 수 있다(예: iOS 27.2 일반 런타임).
+    device_types = runtime.get("supportedDeviceTypes")
+    if device_types is None:
+        return True
+    return any(device_type.get("identifier") == DUO_TYPE for device_type in device_types)
+
+
 def load_simulators() -> dict:
     if not sys.stdin.isatty():
         stdin = sys.stdin.read().strip()
@@ -41,6 +49,7 @@ def main() -> None:
     ios_runtimes = [
         runtime for runtime in simulators.get("runtimes", [])
         if runtime.get("platform") == "iOS" and runtime.get("isAvailable")
+        and supports_duo(runtime)
     ]
     if not ios_runtimes:
         raise SystemExit("사용 가능한 iOS 시뮬레이터 런타임이 없습니다.")
