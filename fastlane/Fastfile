@@ -5,6 +5,7 @@ require "json"
 require "open3"
 require "tmpdir"
 require "uri"
+require_relative "release_notes"
 
 APP_NAME = "FestiCore"
 BUNDLE_ID = "io.festiCore.co"
@@ -247,6 +248,15 @@ def update_test_notes(build, notes, exact: false)
   else
     Spaceship::ConnectAPI.post_beta_build_localizations(build_id: build.id, attributes: { locale: "ko", whatsNew: notes })
   end
+end
+
+# QA·운영 수동 TestFlight 안내는 커밋 제목 카테고리 문구를 쓴다(Attendance_iOS와 같은 방식).
+# 문구 파일을 읽지 못해도 배포는 멈추지 않고 커밋 제목으로 안내한다.
+def testflight_changelog(build_number, subject, prefix)
+  ReleaseNotes.testflight(build_number, subject, prefix: prefix)
+rescue StandardError => e
+  UI.important("release_notes.yml을 읽지 못해 커밋 제목으로 안내합니다: #{e.message}")
+  "#{prefix}#{subject}"
 end
 
 def signed_ipa(scheme, configuration, version, build_number, api_key, output_directory: "fastlane/output", private_release: false)
@@ -559,7 +569,13 @@ platform :ios do
 
     build = wait_for_internal_testing(app, version, build_number, timeout: 40 * 60)
     notes_file = options[:changelog_file]
-    notes = notes_file ? File.read(notes_file, encoding: "UTF-8") : options[:changelog] || "FestiCore QA 빌드 #{build_number}"
+    notes = if notes_file
+      File.read(notes_file, encoding: "UTF-8")
+    elsif options[:commit_subject]
+      testflight_changelog(build_number, options[:commit_subject].to_s, options[:changelog_prefix].to_s)
+    else
+      options[:changelog] || "FestiCore QA 빌드 #{build_number}"
+    end
     update_test_notes(build, notes, exact: !notes_file.nil?)
     if group.has_access_to_all_builds
       UI.success("#{TESTFLIGHT_GROUP} 그룹은 모든 빌드를 자동으로 받습니다: #{version} (#{build_number})")
@@ -715,7 +731,9 @@ platform :ios do
       notes = File.read(options.fetch(:changelog_file), encoding: "UTF-8")
       localizations.first.update(attributes: { whatsNew: notes })
       localized = editable.get_app_store_version_localizations.find { |item| item.locale == "ko" }
-      UI.user_error!("ASC 새소식 재조회가 릴리스 노트와 다릅니다.") unless localized&.whats_new == notes
+      # ASC가 개행을 \r\n으로 바꾸거나 앞뒤 공백을 다듬어도 같은 노트로 본다(#703).
+      normalize = ->(text) { text.to_s.gsub("\r\n", "\n").strip }
+      UI.user_error!("ASC 새소식 재조회가 릴리스 노트와 다릅니다.") unless normalize.call(localized&.whats_new) == normalize.call(notes)
     else
       UI.user_error!("릴리스 노트 기준을 확인하세요.")
     end

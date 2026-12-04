@@ -100,6 +100,7 @@ jobs:
           python3 Scripts/setup-tuist-cache.test.py
           python3 Scripts/release-candidate.test.py
           ruby fastlane/download_release_metadata.test.rb
+          ruby fastlane/release_notes.test.rb
 
       # 최신 사용 가능 iOS 런타임의 CI 전용 iPhone Duo를 선택한다. 없으면 실패한다.
       - name: Select simulator

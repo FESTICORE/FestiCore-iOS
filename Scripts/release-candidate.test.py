@@ -43,27 +43,70 @@ class ReleaseCandidateTests(unittest.TestCase):
             with self.subTest(event=event, ref=ref, target=target), self.assertRaises(ValueError):
                 release.route(event, ref, target)
 
-    def test_initial_and_previous_notes_require_an_explicit_ancestor(self):
+    def test_largest_previous_numeric_remote_tag_must_be_an_ancestor(self):
         head = "a" * 40
         previous = "b" * 40
-        with patch.object(Path, "read_text", return_value="base: initial\n\n축제 일정 탐색\n"):
-            self.assertEqual(release.read_notes("1.0.0", head), (True, "축제 일정 탐색"))
-
-        with (
-            patch.object(Path, "read_text", return_value="base: v1.0.0\n\n일정 개선"),
-            patch.object(release, "git", side_effect=[previous, ""]) as git,
-        ):
-            self.assertEqual(release.read_notes("1.0.1", head), (False, "일정 개선"))
-            self.assertEqual(git.call_args_list[0].args[-1], "refs/tags/v1.0.0^{commit}")
+        remote = "\n".join([
+            f"{'1' * 40}\trefs/tags/0.9.0", f"{previous}\trefs/tags/1.0.0", f"{'2' * 40}\trefs/tags/1.0.1",
+            f"{'3' * 40}\trefs/tags/2.0.0", f"{'4' * 40}\trefs/tags/v1.0.0", f"{'5' * 40}\trefs/tags/1.0.0-rc",
+        ])
+        with patch.object(release, "git", side_effect=[remote, previous, ""]) as git:
+            self.assertEqual(release.previous_release("1.0.1", head), "1.0.0")
+            git.assert_any_call("ls-remote", "--tags", "--refs", "origin")
+            git.assert_any_call("rev-parse", "--verify", "--end-of-options", f"{previous}^{{commit}}")
             git.assert_called_with("merge-base", "--is-ancestor", previous, head)
 
-        for invalid in ["", "축제 일정 탐색", "base: ../undefined tag\n\n일정", "base: initial\n\n<b>일정</b>"]:
+        for remote in ["", f"{'2' * 40}\trefs/tags/1.0.1\n{'3' * 40}\trefs/tags/1.1.0\n{'4' * 40}\trefs/tags/v0.9.0"]:
+            with self.subTest(remote=remote), patch.object(release, "git", return_value=remote) as git:
+                self.assertIsNone(release.previous_release("1.0.1", head))
+                git.assert_called_once_with("ls-remote", "--tags", "--refs", "origin")
+
+        with patch.object(release, "git", side_effect=[f"{head}\trefs/tags/1.0.0", head]), self.assertRaises(ValueError):
+            release.previous_release("1.0.1", head)
+
+    def test_notes_are_generated_and_initial_follows_previous_tag(self):
+        head = "a" * 40
+        with patch.object(release, "generated_notes", return_value="[v 1.0.1]\n[개선 사항]\n- 개선"):
+            with patch.object(release, "previous_release", return_value=None):
+                self.assertEqual(release.read_notes("1.0.0", head), (True, "[v 1.0.1]\n[개선 사항]\n- 개선"))
+            with patch.object(release, "previous_release", return_value="1.0.0"):
+                self.assertEqual(release.read_notes("1.0.1", head), (False, "[v 1.0.1]\n[개선 사항]\n- 개선"))
+
+        for invalid in ["", "<b>일정</b>", "가" * 1400, "탭\t문자"]:
             with (
                 self.subTest(invalid=invalid),
-                patch.object(Path, "read_text", return_value=invalid),
+                patch.object(release, "previous_release", return_value=None),
+                patch.object(release, "generated_notes", return_value=invalid),
                 self.assertRaises(ValueError),
             ):
                 release.read_notes("1.0.0", head)
+
+    def test_generated_app_store_notes_are_stable_per_version(self):
+        notes = release.generated_notes("1.0.1")
+        self.assertEqual(notes, release.generated_notes("1.0.1"))
+        self.assertTrue(notes.startswith("[v 1.0.1]\n[개선 사항]\n- "))
+        self.assertNotIn("%{version}", notes)
+        self.assertEqual(notes, notes.strip())
+        self.assertGreater(len({release.generated_notes(f"1.1.{index}") for index in range(20)}), 1)
+
+    def test_prepare_writes_generated_notes_and_multiline_output(self):
+        notes = "[v 1.0.1]\n[개선 사항]\n- 개선"
+        with TemporaryDirectory() as root:
+            env = {
+                "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/release/1.0.1",
+                "RELEASE_DIRECTORY": f"{root}/release", "GITHUB_OUTPUT": f"{root}/output",
+            }
+            with (
+                patch.dict(release.os.environ, env, clear=True),
+                patch("sys.argv", ["release-candidate.py", "prepare"]),
+                patch.object(release, "release_source", return_value=("1.0.1", False, notes)),
+            ):
+                release.main()
+            self.assertEqual(Path(root, "release", "notes.txt").read_text(encoding="utf-8"), notes)
+            self.assertEqual(
+                Path(root, "output").read_text(encoding="utf-8"),
+                f"route=release\nversion=1.0.1\ninitial=false\nnotes<<FESTICORE_OUTPUT\n{notes}\nFESTICORE_OUTPUT\n",
+            )
 
     def test_submit_requires_current_sha_version_and_first_attempt(self):
         head = "a" * 40
