@@ -20,6 +20,7 @@
     { "target": { "containerPath": "container:Projects/Core/FestiCoreNetwork/FestiCoreNetwork.xcodeproj", "identifier": "34D54AFA2FE302A132BBB075", "name": "FestiCoreNetworkTests" } },
     { "target": { "containerPath": "container:Projects/Core/FestiCoreStorage/FestiCoreStorage.xcodeproj", "identifier": "C3A7A4C878250A948210E6AB", "name": "FestiCoreStorageTests" } },
     { "target": { "containerPath": "container:Projects/Core/FestiCoreUtility/FestiCoreUtility.xcodeproj", "identifier": "AFB50645B1817FE375A8436D", "name": "FestiCoreUtilityTests" } },
+    { "target": { "containerPath": "container:Projects/Domain/AppUpdateDomain/AppUpdateDomain.xcodeproj", "identifier": "215E4CDF3A2C040615CBD630", "name": "AppUpdateDomainTests" } },
     { "target": { "containerPath": "container:Projects/Domain/AuthDomain/AuthDomain.xcodeproj", "identifier": "92D89059A9988A659FDC727D", "name": "AuthDomainTests" } },
     { "target": { "containerPath": "container:Projects/Domain/BearerDomain/BearerDomain.xcodeproj", "identifier": "AADF86FA78765FC3BED8CD25", "name": "BearerDomainTests" } },
     { "target": { "containerPath": "container:Projects/Domain/FestivalDomain/FestivalDomain.xcodeproj", "identifier": "89E046966CF68F753955E773", "name": "FestivalDomainTests" } },

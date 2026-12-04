@@ -9,6 +9,7 @@ import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestiCoreAnimation
 import FestiCoreDesignKit
+import FestiCoreSharedUI
 import SwiftUI
 
 @ViewAction(for: SplashFeature.self)
@@ -31,6 +32,10 @@ struct SplashView: View {
       .ignoresSafeArea()
     }
     .statusBarHidden()
+    .fcAlert($store.scope(
+      \.customAlert,
+      action: \.scope.customAlert
+    ))
     .onAppear { send(.onAppear) }
     .accessibilityIdentifier("splash_root")
     .festiAnalyticsScreen(.splash)

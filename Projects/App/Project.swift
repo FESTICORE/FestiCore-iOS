@@ -34,6 +34,10 @@ let project = Project.makeAppModule(
   settings: .appMainSettings,
   dependencies: [
     .feature(.assembly),
+    .domain(
+      .appUpdate,
+      .interface
+    ),
     .domain(.auth, .interface),
     .domain(.festival, .interface),
     .domain(.timetable, .interface),

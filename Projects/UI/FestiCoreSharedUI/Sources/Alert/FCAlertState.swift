@@ -146,4 +146,14 @@ public extension FCAlertState where Action == FCAlertAction {
       confirmTitle: "로그아웃"
     )
   }
+
+  /// 앱 시작 때 App Store 새 버전 안내
+  static func appUpdate(version: String) -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "새로운 버전이 출시되었어요!",
+      message: "새로운 버전 \(version)이 출시되었습니다!\n\n더 나은 경험을 위해 지금 업데이트하세요!",
+      confirmTitle: "지금 업데이트",
+      cancelTitle: "나중에 할게요"
+    )
+  }
 }
