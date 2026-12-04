@@ -5,24 +5,57 @@ import UIKit
 
 @MainActor
 struct OnboardingFeatureTests {
-  @Test func advancesThroughFourPagesAndCompletes() async {
+  @Test func reachingLastPageCompletesAfterDelay() async {
+    let clock = TestClock()
     let store = TestStore(initialState: OnboardingFeature.State()) {
       OnboardingFeature()
+    } withDependencies: {
+      $0.continuousClock = clock
     }
     for page in 1...3 {
       await store.send(.view(.nextTapped)) { $0.page = page }
     }
-    await store.send(.view(.nextTapped))
+    await clock.advance(by: .milliseconds(399))
+    await clock.advance(by: .milliseconds(1))
     await store.receive(\.delegate.completed)
   }
 
-  @Test func pageSelectionClampsAndSkipCompletes() async {
+  @Test func nextOnLastPageCompletesImmediately() async {
+    let clock = TestClock()
     let store = TestStore(initialState: OnboardingFeature.State()) {
       OnboardingFeature()
+    } withDependencies: {
+      $0.continuousClock = clock
+    }
+    await store.send(.view(.pageChanged(3))) { $0.page = 3 }
+    await store.send(.view(.nextTapped))
+    await store.receive(\.delegate.completed)
+    await clock.advance(by: .seconds(1))
+  }
+
+  @Test func leavingLastPageCancelsAutoComplete() async {
+    let clock = TestClock()
+    let store = TestStore(initialState: OnboardingFeature.State()) {
+      OnboardingFeature()
+    } withDependencies: {
+      $0.continuousClock = clock
+    }
+    await store.send(.view(.pageChanged(3))) { $0.page = 3 }
+    await store.send(.view(.pageChanged(2))) { $0.page = 2 }
+    await clock.advance(by: .seconds(1))
+  }
+
+  @Test func pageSelectionClampsAndSkipCompletes() async {
+    let clock = TestClock()
+    let store = TestStore(initialState: OnboardingFeature.State()) {
+      OnboardingFeature()
+    } withDependencies: {
+      $0.continuousClock = clock
     }
     await store.send(.view(.pageChanged(99))) { $0.page = 3 }
     await store.send(.view(.skipTapped))
     await store.receive(\.delegate.completed)
+    await clock.advance(by: .seconds(1))
   }
 
   @Test func downloadedIllustrationsLoadFromFeatureAssets() {
