@@ -42,6 +42,8 @@ jobs:
     outputs:
       route: ${{ steps.candidate.outputs.route }}
       version: ${{ steps.candidate.outputs.version }}
+      notes: ${{ steps.candidate.outputs.notes }}
+      build_number: ${{ steps.deploy.outputs.build_number }}
     env:
       FESTICORE_SENTRY_DSN: ${{ secrets.FESTICORE_SENTRY_DSN }}
       FESTICORE_MIXPANEL_TOKEN: ${{ secrets.FESTICORE_MIXPANEL_TOKEN }}
@@ -134,7 +136,7 @@ jobs:
             PREFIX=
             if [[ "$ROUTE" == prod-manual ]]; then PREFIX="[운영] "; fi
             bundle exec fastlane ios distribute_internal "version:$VERSION" "build_number:$BUILD_NUMBER" \
-              "changelog:$PREFIX$(git log -1 --pretty=%s)"
+              "commit_subject:$(git log -1 --pretty=%s)" "changelog_prefix:$PREFIX"
           fi
       - name: Verify approved release for automatic App Review
         id: auto-review-preflight
@@ -303,19 +305,20 @@ jobs:
           fi
           tag_sha=$(remote_sha "$tag_ref")
           [[ "$tag_sha" == "$GITHUB_SHA" ]]
-      # 태그와 같은 릴리스 노트로 GitHub Release를 만든다. 같은 버전 재업로드면 노트만 갱신한다(#701).
+      # 업로드·심사에 쓴 자동 생성 노트로 GitHub Release를 만든다. 같은 버전 재업로드면 노트만 갱신한다(#701, #703).
       - name: Publish GitHub Release
         shell: bash
         timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.deploy.outputs.version }}
+          NOTES: ${{ needs.deploy.outputs.notes }}
+          BUILD_NUMBER: ${{ needs.deploy.outputs.build_number }}
         run: |
-          notes_path="docs/release/notes/$VERSION.md"
+          [[ -n "$NOTES" && "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]]
           notes_file="$RUNNER_TEMP/release-notes-$VERSION.md"
-          # 첫 줄 `base: ...`와 빈 줄은 비교 기준이라 본문에서 뺀다.
-          awk 'body { print } !body && $0 == "" { body = 1 }' "$notes_path" > "$notes_file"
-          test -s "$notes_file"
+          printf '%s\n\n빌드 %s\n배포 커밋: %s\n[App Store Connect](https://appstoreconnect.apple.com/apps/6825643987/distribution)\n' \
+            "$NOTES" "$BUILD_NUMBER" "$GITHUB_SHA" > "$notes_file"
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release edit "$VERSION" --title "$VERSION" --notes-file "$notes_file"
           else

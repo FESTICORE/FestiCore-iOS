@@ -211,16 +211,16 @@ Xcode에서 `FestiCore-Stage` 스킴과 iPhone Duo 시뮬레이터를 선택합�
 | 실행 경로 | 동작 |
 | --- | --- |
 | `develop` push | Fastlane `QA`로 Stage TestFlight에 업로드하고 내부·외부 베타 배포 경로를 실행 |
-| `release/X.Y.Z` push | 릴리스 브랜치·앱 버전·Prod 설정·릴리스 노트를 검증하고 `prod_testflight`로 업로드 및 내부 배포 |
+| `release/X.Y.Z` push | 릴리스 브랜치·앱 버전·Prod 설정을 검증하고 릴리스 노트를 자동 생성해 `prod_testflight`로 업로드 및 내부 배포 |
 | 수동 `stage` | 일반 브랜치에서 Stage TestFlight 업로드 및 내부·외부 베타 배포 |
 | 수동 `prod` | 일반 브랜치에서 Prod TestFlight 업로드 및 내부 배포 |
 | 수동 `submit_review` | 같은 릴리스 브랜치에서 원본 업로드를 확인한 뒤 `submit_for_review` 실행 |
 
-`docs/release/notes/X.Y.Z.md`는 `base` 줄과 릴리스 노트로 구성합니다. 최초 릴리스는 `initial`, 후속 릴리스는 이전 공개 버전의 태그나 커밋 SHA를 `base`에 적습니다. 릴리스 업로드와 `submit_review`는 GitHub Actions 실행의 첫 번째 시도에만 허용됩니다. 업로드는 후보 SHA·버전·빌드 번호·노트 해시를 영수증에 남깁니다.
+릴리스 노트는 직접 쓰지 않습니다. App Store 새소식은 [`fastlane/release_notes.yml`](fastlane/release_notes.yml)의 `app_store.ko` 문구 중 하나를 버전 해시로 골라 `%{version}`을 채우므로, 같은 버전은 재업로드·재제출해도 같은 문구입니다. 원격에 현재보다 작은 숫자 버전 태그가 없으면 최초 릴리스로, 있으면 가장 큰 이전 태그를 비교 기준(조상 커밋이어야 함)으로 둔 후속 릴리스로 판별합니다. `develop`과 수동 `prod` TestFlight 안내는 같은 파일의 커밋 제목 카테고리 문구를 빌드 번호로 돌려 씁니다. GitHub Release 본문은 생성된 App Store 문구와 빌드 번호·배포 커밋·App Store Connect 링크입니다. 릴리스 업로드와 `submit_review`는 GitHub Actions 실행의 첫 번째 시도에만 허용됩니다. 업로드는 후보 SHA·버전·빌드 번호·노트 해시를 영수증에 남깁니다.
 
 자동 심사는 App Privacy와 심사 조건을 확인한 승인 SHA 및 공개 정책 해시가 해당 릴리스와 일치할 때 진행합니다. 자동·수동 심사 모두 App Store Connect에서 같은 버전이 제출 준비 중(`PREPARE_FOR_SUBMISSION`)이어야 하며, 수동 출시(`MANUAL`), 콘텐츠 권리, 기본 카테고리, HTTPS 지원 URL과 수출 규정 답변이 준비돼 있어야 합니다. 후속 릴리스는 이전 공개 버전과 한국어(`ko`) 단일 로케일이 필요합니다. 제출 레인은 진행 중인 심사나 기존 제출 항목을 확인하고 정확한 처리 완료 빌드만 선택합니다. Apple 승인 후 운영자가 공개합니다.
 
-수동 복구 전에는 App Store Connect에서 기존 심사 상태와 선택 빌드를 먼저 확인합니다. 첫 번째 시도에서 성공으로 완료된 원본 릴리스 실행의 `expected_sha`, `version`, `build_number`, `origin_run_id`를 같은 릴리스 브랜치의 새 `submit_review` 실행에 지정합니다. [iOS Deploy](.github/workflows/ios-deploy.yml) · [Fastlane](fastlane/Fastfile) · [릴리스 노트 예시](docs/release/notes/1.0.0.md)
+수동 복구 전에는 App Store Connect에서 기존 심사 상태와 선택 빌드를 먼저 확인합니다. 첫 번째 시도에서 성공으로 완료된 원본 릴리스 실행의 `expected_sha`, `version`, `build_number`, `origin_run_id`를 같은 릴리스 브랜치의 새 `submit_review` 실행에 지정합니다. [iOS Deploy](.github/workflows/ios-deploy.yml) · [Fastlane](fastlane/Fastfile) · [릴리스 노트 문구](fastlane/release_notes.yml)
 
 ## 개발 가이드
 
@@ -236,7 +236,7 @@ Xcode에서 `FestiCore-Stage` 스킴과 iPhone Duo 시뮬레이터를 선택합�
 
 `feature/<작업명>` 브랜치에서 작업하고 `develop`으로 PR을 보냅니다. 검증된 PR은 스쿼시 머지합니다. 자세한 규칙은 [Git 워크플로](.claude/docs/git-workflow.md)에 있습니다.
 
-기존 `1.0.0`은 심사에 제출한 커밋을 가리키는 lightweight 태그입니다. iOS Deploy는 Prod 업로드가 성공하면 접두사 없는 숫자 태그를 그 릴리스 커밋에 기록합니다. 같은 버전의 심사 후보를 다시 올리면 태그를 새 커밋으로 옮깁니다. 후속 릴리스 노트의 `base`에는 실제 공개된 커밋의 태그나 SHA를 사용합니다. 같은 버전의 후보를 교체했다면 공개 빌드의 SHA를 확인합니다. 자동 생성은 다음 정상 릴리스에서 실제 실행을 확인합니다. [기존 태그](https://github.com/FESTICORE/FestiCore-iOS/tree/1.0.0)
+기존 `1.0.0`은 심사에 제출한 커밋을 가리키는 lightweight 태그입니다. iOS Deploy는 Prod 업로드가 성공하면 접두사 없는 숫자 태그를 그 릴리스 커밋에 기록합니다. 같은 버전의 심사 후보를 다시 올리면 태그를 새 커밋으로 옮깁니다. 후속 릴리스는 이 태그 중 가장 큰 이전 버전을 비교 기준으로 씁니다. `docs/release/notes/1.0.0.md`는 최초 릴리스 기록으로만 남깁니다. [기존 태그](https://github.com/FESTICORE/FestiCore-iOS/tree/1.0.0)
 
 ## 문의
 

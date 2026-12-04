@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate source, version notes and the CI record for an iOS release."""
+"""Validate source, generated release notes and the CI record for an iOS release."""
 
 import argparse
 import hashlib
@@ -16,6 +16,7 @@ NUMBER = r"[1-9][0-9]*"
 WORKFLOW = ".github/workflows/ios-deploy.yml"
 POLICY_URL = "https://festicore.up.railway.app/api/v1/legal/privacy"
 POLICY_MAX_BYTES = 512 * 1024
+RELEASE_NOTES_SCRIPT = "fastlane/release_notes.rb"
 SWIFT_VERSION = Path(
     "Plugins/ProjectTemplatePlugin/ProjectDescriptionHelpers/"
     "Project+Templete/Project+Environment.swift"
@@ -53,28 +54,42 @@ def version_in_source():
     return versions[0]
 
 
-def read_notes(version, commit):
-    contents = Path(f"docs/release/notes/{version}.md").read_text(encoding="utf-8")
-    header, separator, notes = contents.partition("\n\n")
-    require(separator and header.startswith("base: "), "릴리스 노트 비교 기준이 필요합니다.")
-    base = header.removeprefix("base: ")
-    if base != "initial":
-        if re.fullmatch(SHA, base):
-            reference = base
-        else:
-            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", base), "잘못된 비교 태그입니다.")
-            reference = f"refs/tags/{base}"
-        previous = git("rev-parse", "--verify", "--end-of-options", f"{reference}^{{commit}}")
-        require(previous != commit, "릴리스 비교 기준이 후보와 같습니다.")
-        git("merge-base", "--is-ancestor", previous, commit)
+def version_key(version):
+    return tuple(int(part) for part in version.split("."))
 
-    notes = notes.strip()
+
+def previous_release(version, commit):
+    """원격의 가장 큰 이전 숫자 버전 태그를 비교 기준으로 쓴다. 없으면 최초 릴리스다."""
+    tags = {}
+    for line in git("ls-remote", "--tags", "--refs", "origin").splitlines():
+        sha, _, ref = line.partition("\t")
+        name = ref.removeprefix("refs/tags/")
+        if re.fullmatch(SHA, sha) and re.fullmatch(VERSION, name) and version_key(name) < version_key(version):
+            tags[name] = sha
+    if not tags:
+        return None
+    base = max(tags, key=version_key)
+    previous = git("rev-parse", "--verify", "--end-of-options", f"{tags[base]}^{{commit}}")
+    require(previous != commit, "릴리스 비교 기준이 후보와 같습니다.")
+    git("merge-base", "--is-ancestor", previous, commit)
+    return base
+
+
+def generated_notes(version):
+    """fastlane/release_notes.yml의 App Store 문구를 버전별로 하나 고른다."""
+    output = subprocess.check_output(["ruby", RELEASE_NOTES_SCRIPT, version])
+    return output.decode("utf-8").strip()
+
+
+def read_notes(version, commit):
+    initial = previous_release(version, commit) is None
+    notes = generated_notes(version)
     require(
         notes and len(notes.encode()) <= 4000 and "<" not in notes
         and all(character == "\n" or character.isprintable() for character in notes),
         "릴리스 노트에 빈 내용, 지원하지 않는 문자 또는 4000바이트 초과가 있습니다.",
     )
-    return base == "initial", notes
+    return initial, notes
 
 
 def digest(notes):
@@ -185,7 +200,7 @@ def main():
             output = {"route": selected, "version": version_in_source()}
         else:
             version, initial, notes = release_source(env, selected, branch_version)
-            output = {"route": selected, "version": version, "initial": str(initial).lower()}
+            output = {"route": selected, "version": version, "initial": str(initial).lower(), "notes": notes}
             directory = Path(env["RELEASE_DIRECTORY"])
             if arguments.command == "prepare":
                 directory.mkdir(mode=0o700)
@@ -208,7 +223,10 @@ def main():
         if arguments.command == "prepare":
             with open(env["GITHUB_OUTPUT"], "a") as file:
                 for key, value in output.items():
-                    file.write(f"{key}={value}\n")
+                    if "\n" in value:
+                        file.write(f"{key}<<FESTICORE_OUTPUT\n{value}\nFESTICORE_OUTPUT\n")
+                    else:
+                        file.write(f"{key}={value}\n")
     except (ValueError, TypeError, OSError, KeyError, subprocess.SubprocessError) as error:
         raise SystemExit(f"릴리스 검증 실패: {error}") from None
 
