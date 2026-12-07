@@ -80,6 +80,32 @@ struct FestivalSwitcherFeatureTests {
     #expect(store.state.festivalSwitcher?.selectedFestivalID == "downloaded")
   }
 
+  @Test("목록 밖 받은 팩의 상대 경로 썸네일도 서버 주소로 해석해 보여 준다")
+  func offlinePackThumbnailIsResolved() async throws {
+    let relative = "/api/v1/festivals/images/hero.webp"
+    let resolved = try #require(URL(string: "https://festicore.up.railway.app\(relative)"))
+    var initial = FestivalFeature.State(selectedFestivalID: "offline")
+    initial.cachedPacks = [
+      "offline": CachedFestivalPack(
+        festivalID: "offline",
+        packVersion: 1,
+        etag: "v1",
+        pack: Data(#"{"id":"offline","name":"히어로 락 일반티켓","packVersion":1,"thumbUrl":"\#(relative)"}"#.utf8)
+      )
+    ]
+    initial.imageURLs = [relative: resolved]
+    let store = TestStore(initialState: initial) {
+      FestivalFeature()
+    } withDependencies: {
+      $0.date.now = Date(timeIntervalSince1970: 1_792_475_400)
+    }
+    store.exhaustivity = .off
+
+    await store.send(.view(.festivalSwitchTapped))
+
+    #expect(store.state.festivalSwitcher?.festivals.first?.thumbnailURL == resolved)
+  }
+
   private func cachedPack(
     id: String,
     name: String

@@ -1022,7 +1022,9 @@ extension FestivalFeature {
             id: festival.id,
             name: festival.name,
             subtitle: subtitle,
-            thumbnailURL: festival.thumbnailURL
+            // 받아 둔 팩으로만 남은 축제의 썸네일은 서버 상대 경로라 목록처럼 기준 URL로 해석한다.
+            thumbnailURL: state.imageURL(for: festival.thumbnailURL?.absoluteString)
+              ?? festival.thumbnailURL
           )
         },
         selectedFestivalID: state.selectedFestivalID
