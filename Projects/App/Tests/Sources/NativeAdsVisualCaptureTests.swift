@@ -103,10 +103,15 @@ extension FestivalS01VisualCaptureTests {
         let suffix = scheme == .dark ? "dark" : "light"
         for route in routes {
           try await capture(
-            route.view.environment(
-              \.fcNativeAds,
-              [route.placement: AnyView(FCNativeAdCard(payload))]
-            ),
+            route.view
+              .environment(
+                \.fcNativeAds,
+                [route.placement: AnyView(FCNativeAdCard(payload))]
+              )
+              .environment(
+                \.fcFestivalListAds,
+                route.placement == .festivalList ? [AnyView(FCNativeAdCard(payload))] : []
+              ),
             name: "\(route.name)-ad-\(suffix)",
             size: CGSize(
               width: 393,
