@@ -19,12 +19,21 @@ import UserMessagingPlatform
 final class AdMobController {
   typealias Placement = FCNativeAdCard.Placement
 
-  private var ads: [Placement: NativeAd] = [:]
+  /// 광고 자리 하나. 페스티벌 목록만 여러 자리(index)를 쓴다.
+  struct Slot: Hashable {
+    let placement: Placement
+    let index: Int
+  }
+
+  /// 페스티벌 목록에서 미리 불러올 광고 수. 카드 3개마다 1개씩 쓴다.
+  static let festivalListSlotCount = 5
+
+  private var ads: [Slot: NativeAd] = [:]
   private var requiresPrivacyOptions = false
   private var isPresentingPrivacyOptions = false
 
-  @ObservationIgnored private var loaders: [Placement: NativeAdRequest] = [:]
-  @ObservationIgnored private var requested: Set<Placement> = []
+  @ObservationIgnored private var loaders: [Slot: NativeAdRequest] = [:]
+  @ObservationIgnored private var requested: Set<Slot> = []
   @ObservationIgnored private var eligible: Set<Placement> = []
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var hasUpdatedConsent = false
@@ -33,7 +42,19 @@ final class AdMobController {
   @ObservationIgnored private var isRefreshing = false
 
   var views: [Placement: AnyView] {
-    return ads.mapValues { AnyView(AdMobNativeCard(ad: $0)) }
+    var views: [Placement: AnyView] = [:]
+    let singleSlots = ads.filter { $0.key.index == 0 && $0.key.placement != .festivalList }
+    for entry in singleSlots {
+      views[entry.key.placement] = AnyView(AdMobNativeCard(ad: entry.value))
+    }
+    return views
+  }
+
+  var festivalListViews: [AnyView] {
+    return ads
+      .filter { $0.key.placement == .festivalList }
+      .sorted { $0.key.index < $1.key.index }
+      .map { AnyView(AdMobNativeCard(ad: $0.value)) }
   }
 
   var privacyOptions: (@MainActor () -> Void)? {
@@ -130,21 +151,30 @@ private extension AdMobController {
     }
     guard !Task.isCancelled, !isPresentingPrivacyOptions, generation == currentGeneration,
           ConsentInformation.shared.canRequestAds else { return }
-    for placement in eligible.subtracting(requested) {
-      requested.insert(placement)
+    let slots = eligible.flatMap { placement in
+      let count = placement == .festivalList ? Self.festivalListSlotCount : 1
+      return (0..<count).map { index in
+        return Slot(
+          placement: placement,
+          index: index
+        )
+      }
+    }
+    for slot in Set(slots).subtracting(requested) {
+      requested.insert(slot)
       let request = NativeAdRequest(
         unitID: unitID,
         onResponse: { [weak self] result in
-          guard let self, self.generation == currentGeneration, self.eligible.contains(placement) else { return }
-          self.loaders[placement] = nil
+          guard let self, self.generation == currentGeneration, self.eligible.contains(slot.placement) else { return }
+          self.loaders[slot] = nil
           guard ConsentInformation.shared.canRequestAds, let result else {
-            self.requested.remove(placement)
+            self.requested.remove(slot)
             return
           }
-          self.ads[placement] = result
+          self.ads[slot] = result
         }
       )
-      loaders[placement] = request
+      loaders[slot] = request
       request.load()
     }
   }

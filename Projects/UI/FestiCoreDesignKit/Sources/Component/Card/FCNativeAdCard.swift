@@ -120,6 +120,8 @@ public struct FCNativeAdCard: View {
 public extension EnvironmentValues {
   /// 값이 없는 슬롯은 뷰나 간격을 만들지 않는다.
   @Entry var fcNativeAds: [FCNativeAdCard.Placement: AnyView] = [:]
+  /// 페스티벌 목록에서 카드 3개마다 차례로 넣는 광고. 불러온 광고만 순서대로 담는다.
+  @Entry var fcFestivalListAds: [AnyView] = []
   var fcAdPrivacyOptions: (@MainActor () -> Void)? {
     get { self[FCAdPrivacyOptionsKey.self] }
     set { self[FCAdPrivacyOptionsKey.self] = newValue }

@@ -9,7 +9,7 @@ import SwiftUI
 @ViewAction(for: FestivalFeature.self)
 struct FestivalListView: View {
   @Bindable var store: StoreOf<FestivalFeature>
-  @Environment(\.fcNativeAds) private var nativeAds
+  @Environment(\.fcFestivalListAds) private var listAds
   @Dependency(\.date) private var date
 
   init(store: StoreOf<FestivalFeature>) {
@@ -74,6 +74,18 @@ struct FestivalListView: View {
     )
   }
 
+}
+
+extension FestivalListView {
+  /// 광고를 끼우는 간격(축제 카드 수).
+  static let adInterval = 3
+
+  /// `offset` 번째 카드 뒤에 들어갈 광고 순번. 3번째·6번째… 카드 뒤에만 값이 있다.
+  static func adIndex(after offset: Int) -> Int? {
+    let position = offset + 1
+    guard position % adInterval == 0 else { return nil }
+    return position / adInterval - 1
+  }
 }
 
 private extension FestivalListView {
@@ -185,14 +197,15 @@ private extension FestivalListView {
       emptyCard()
     } else {
       let festivals = visibleFestivals
-      ForEach(festivals.prefix(2)) { festival in
+      ForEach(
+        Array(festivals.enumerated()),
+        id: \.element.id
+      ) { offset, festival in
         festivalCard(festival)
-      }
-      if let ad = nativeAds[.festivalList] {
-        ad
-      }
-      ForEach(festivals.dropFirst(2)) { festival in
-        festivalCard(festival)
+        // 카드 3개마다 불러온 광고를 차례로 하나씩 넣는다. 없으면 자리를 만들지 않는다.
+        if let adIndex = Self.adIndex(after: offset), adIndex < listAds.count {
+          listAds[adIndex]
+        }
       }
       if store.listInteraction.selectedFilter == .all, let cursor = store.catalogNextCursor {
         if !store.catalogRefreshFailed {
