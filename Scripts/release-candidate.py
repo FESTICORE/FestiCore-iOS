@@ -33,18 +33,19 @@ def git(*args):
 
 
 def route(event, ref, target):
+    """운영 배포는 develop → release PR 머지로 생긴 고정 release 브랜치 push에서만 시작한다."""
     require(ref.startswith("refs/heads/"), "배포에는 브랜치 ref가 필요합니다.")
-    release = re.fullmatch(r"refs/heads/release/(" + VERSION + r")", ref)
-    if ref.startswith("refs/heads/release/"):
-        require(release, "release/MAJOR.MINOR.PATCH 형식이 필요합니다.")
+    if ref == "refs/heads/release":
         if event == "push":
-            return "release", release[1]
+            return "release"
         if event == "workflow_dispatch" and target == "submit_review":
-            return "submit", release[1]
+            return "submit"
+    elif ref.startswith("refs/heads/release/"):
+        raise ValueError("release/X.Y.Z 브랜치 배포는 더 쓰지 않습니다. develop → release PR을 머지하세요.")
     elif event == "push" and ref == "refs/heads/develop":
-        return "stage", ""
+        return "stage"
     elif event == "workflow_dispatch" and target in {"stage", "prod"}:
-        return {"stage": "stage", "prod": "prod-manual"}[target], ""
+        return {"stage": "stage", "prod": "prod-manual"}[target]
     raise ValueError("이 이벤트와 ref에서 요청한 배포를 실행할 수 없습니다.")
 
 
@@ -137,16 +138,17 @@ def verify_receipt(actual, expected):
     )
 
 
-def release_source(env, selected, branch_version):
+def release_source(env, selected):
+    """앱 버전은 브랜치 이름이 아니라 앱 설정(appVersion · Prod · Stage xcconfig)에서 읽는다."""
     version = version_in_source()
     commit = git("rev-parse", "HEAD")
     pin = env["GITHUB_SHA"]
     require(re.fullmatch(SHA, pin) and pin == commit, "실행 SHA와 checkout이 다릅니다.")
-    require(branch_version == version, "브랜치 버전과 appVersion이 다릅니다.")
-    prod = re.findall(
-        r"^FESTICORE_VERSION\s*=\s*([^\s]+)\s*$", Path("Config/Prod.xcconfig").read_text(), re.M,
-    )
-    require(prod == [version], "Prod 설정의 버전이 일치하지 않습니다.")
+    for name in ("Prod", "Stage"):
+        configured = re.findall(
+            r"^FESTICORE_VERSION\s*=\s*([^\s]+)\s*$", Path(f"Config/{name}.xcconfig").read_text(), re.M,
+        )
+        require(configured == [version], f"{name} 설정의 버전이 appVersion과 일치하지 않습니다.")
     require(env["GITHUB_RUN_ATTEMPT"] == "1", "릴리스 재실행은 자동 업로드/심사를 수행할 수 없습니다.")
     if selected == "submit":
         require(env.get("EXPECTED_SHA") == pin, "제출 대상 SHA가 release 브랜치와 다릅니다.")
@@ -194,12 +196,12 @@ def main():
     arguments = parser.parse_args()
     env = os.environ
     try:
-        selected, branch_version = route(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], env.get("TARGET", ""))
+        selected = route(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], env.get("TARGET", ""))
         if selected in {"stage", "prod-manual"}:
             require(arguments.command == "prepare", "이 경로에는 릴리스 기록이 없습니다.")
             output = {"route": selected, "version": version_in_source()}
         else:
-            version, initial, notes = release_source(env, selected, branch_version)
+            version, initial, notes = release_source(env, selected)
             output = {"route": selected, "version": version, "initial": str(initial).lower(), "notes": notes}
             directory = Path(env["RELEASE_DIRECTORY"])
             if arguments.command == "prepare":

@@ -2,7 +2,7 @@
 
 check-git-rules.sh가 git commit / push가 보일 때만 호출한다.
 
-  1) 보호 브랜치(main, develop)에 직접 커밋 · 푸시 금지, main · develop 삭제 금지
+  1) 보호 브랜치(main, develop, release)에 직접 커밋 · 푸시 금지, 보호 브랜치 삭제 금지
   2) 작업 브랜치 이름: feature/{작업명, 영문 소문자 kebab-case}
   3) 커밋 제목: 한국어로 쓰고 끝에 #이슈번호 (스쿼시 머지가 붙인 " (#PR번호)"는 허용)
   4) 커밋 메시지에 Co-Authored-By 금지
@@ -22,9 +22,8 @@ import subprocess
 import sys
 
 BRANCH_RE = re.compile(r"^feature/[a-z0-9]+(-[a-z0-9]+)*$")
-# 배포 워크플로가 release/X.Y.Z push로 운영 업로드·심사 제출을 시작한다. 커밋 없이 푸시만 허용한다(#707).
-RELEASE_BRANCH_RE = re.compile(r"^release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-PROTECTED = {"main", "develop"}
+# release는 develop → release PR 머지로만 바꾸는 운영 배포 브랜치다(#709).
+PROTECTED = {"main", "develop", "release"}
 HANGUL_RE = re.compile(r"[가-힣]")
 ISSUE_SUFFIX_RE = re.compile(r"\S #[0-9]+( \(#[0-9]+\))?$")
 CO_AUTHOR_RE = re.compile(r"co-authored-by", re.I)
@@ -36,8 +35,8 @@ CMD_START = r"(?:^|&&|\|\||;|\||\n|\$\(|\()\s*(?:\w+=\S+\s+)*"
 COMMIT_RE = re.compile(CMD_START + r"git" + GIT_OPTS + r"\s+commit(?:\s|$)")
 PUSH_RE = re.compile(CMD_START + r"git" + GIT_OPTS + r"\s+push(?:\s|$)")
 SEPARATOR_RE = re.compile(r"&&|\|\||;|\||\n")
-PUSH_DELETE_RE = re.compile(r"(?:--delete|-d)\s.*\b(?:main|develop)\b|\s:(?:main|develop)(?:\s|$)")
-PUSH_PROTECTED_RE = re.compile(r"[\s:](?:main|develop)(?:\s|$)")
+PUSH_DELETE_RE = re.compile(r"(?:--delete|-d)\s.*\b(?:main|develop|release)\b(?!/)|\s:(?:main|develop|release)(?:\s|$)")
+PUSH_PROTECTED_RE = re.compile(r"[\s:](?:main|develop|release)(?:\s|$)")
 HEREDOC_RE = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?\s*\n(.*?)\n\s*\1", re.S)
 PLACEHOLDER_RE = re.compile(r"@@HEREDOC(\d+)@@")
 CD_RE = re.compile(r"(?:^|&&|;|\n)\s*cd\s+(\"[^\"]+\"|'[^']+'|\S+)")
@@ -288,14 +287,13 @@ def main():
     first_git = min(commit_matches + push_matches, key=lambda m: m.start())
     os.chdir(command_dir(skeleton, first_git, base))
     branch = current_branch(".")
-    release_push_only = not commits and bool(branch) and bool(RELEASE_BRANCH_RE.match(branch))
-    if branch and branch != "HEAD" and not release_push_only:
+    if branch and branch != "HEAD":
         check_branch(branch)
 
     if any(PUSH_DELETE_RE.search(part) for part in pushes):
-        fail("main · develop 브랜치는 삭제하지 않습니다.")
+        fail("main · develop · release 브랜치는 삭제하지 않습니다.")
     if any(PUSH_PROTECTED_RE.search(part) for part in pushes):
-        fail("보호 브랜치(main · develop)로 직접 푸시하지 않습니다. PR을 사용하세요.")
+        fail("보호 브랜치(main · develop · release)로 직접 푸시하지 않습니다. PR을 사용하세요.")
     if not commits:
         return
 

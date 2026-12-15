@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I 실행이�
 import harness_state as hs  # noqa: E402
 
 
-PROTECTED = {"main", "develop"}  # check_git_rules.py와 같게 둔다
+PROTECTED = {"main", "develop", "release"}  # check_git_rules.py와 같게 둔다
 
 
 def main():

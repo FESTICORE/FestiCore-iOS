@@ -87,13 +87,20 @@ class GitRulesHookTests(unittest.TestCase):
         self.assertBlocked(self.direct("--check-branch", "feature/Agent_Harness"), "브랜치 이름")
         self.assertEqual(0, self.direct("--check-branch", "feature/more-settings-home").returncode)
 
-    def test_release_branch_allows_push_only(self):
+    def test_release_branch_is_protected(self):
+        self.assertBlocked(self.hook("git push origin HEAD:release"), "직접 푸시")
+        self.assertBlocked(self.hook("git push origin develop:release"), "직접 푸시")
+        self.assertBlocked(self.hook("git push origin --delete release"), "삭제")
+        self.assertBlocked(self.hook("git push origin :release"), "삭제")
+        self.assertEqual(0, self.hook("git push origin --delete release/1.0.0").returncode)
+        run("git", "checkout", "-q", "-b", "release", cwd=self.repo)
+        self.assertBlocked(self.hook('git commit -m "하네스를 맞춘다 #396"'), "보호 브랜치")
+        self.assertBlocked(self.hook("git push"), "보호 브랜치")
+
+    def test_versioned_release_branch_is_no_longer_allowed(self):
         run("git", "checkout", "-q", "-b", "release/1.0.1", cwd=self.repo)
-        self.assertEqual(0, self.hook("git push -u origin release/1.0.1").returncode)
+        self.assertBlocked(self.hook("git push -u origin release/1.0.1"), "브랜치 이름")
         self.assertBlocked(self.hook('git commit -m "하네스를 맞춘다 #396"'), "브랜치 이름")
-        self.assertBlocked(self.hook("git push origin HEAD:develop"), "직접 푸시")
-        run("git", "checkout", "-q", "-b", "release/1.0", cwd=self.repo)
-        self.assertBlocked(self.hook("git push -u origin release/1.0"), "브랜치 이름")
 
     def test_english_subject_blocked(self):
         self.assertBlocked(self.hook('git commit -m "Add agent harness #396"'), "한국어")

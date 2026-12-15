@@ -31,6 +31,10 @@ public struct FestiCoreAdsRoot: ViewModifier {
         ads.views
       )
       .environment(
+        \.fcFestivalListAds,
+        ads.festivalListViews
+      )
+      .environment(
         \.fcAdPrivacyOptions,
         ads.privacyOptions
       )

@@ -2,7 +2,8 @@ name: iOS Deploy
 
 on:
   push:
-    branches: [develop, 'release/**']
+    # develop은 Stage(QA), release는 develop → release PR 머지로 운영 업로드·심사 제출을 시작한다.
+    branches: [develop, release]
   workflow_dispatch:
     inputs:
       target:
@@ -65,7 +66,7 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/release ]]; then
             # 셀프 호스티드 작업 폴더에 남은 이전 태그가 같은 버전 재업로드 뒤 갱신된 원격 태그를 막지 않게 덮어쓴다.
             git fetch --unshallow --tags --force origin
           fi
@@ -276,7 +277,7 @@ jobs:
           VERSION: ${{ needs.deploy.outputs.version }}
         run: |
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          [[ "$GITHUB_REF" == "refs/heads/release/$VERSION" ]]
+          [[ "$GITHUB_REF" == "refs/heads/release" ]]
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
 
           remote_sha() {
@@ -351,7 +352,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/release ]]; then
             # 셀프 호스티드 작업 폴더에 남은 이전 태그가 같은 버전 재업로드 뒤 갱신된 원격 태그를 막지 않게 덮어쓴다.
             git fetch --unshallow --tags --force origin
           fi
@@ -386,7 +387,7 @@ jobs:
       github.event_name == 'workflow_dispatch' && inputs.target == 'download_metadata' &&
       inputs.expected_sha == github.sha &&
       (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/feature/release-privacy-manifest' ||
-      startsWith(github.ref, 'refs/heads/release/'))
+      github.ref == 'refs/heads/release')
     runs-on: self-hosted
     timeout-minutes: 12
     permissions:
@@ -405,8 +406,9 @@ jobs:
       - name: Check metadata source and Fastlane
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
-            test "$GITHUB_REF" = "refs/heads/release/$EXPECTED_VERSION"
+          if [[ "$GITHUB_REF" == refs/heads/release ]]; then
+            # release 브랜치의 버전은 브랜치 이름이 아니라 앱 설정(Prod xcconfig)에서 읽는다.
+            test "$(sed -nE 's/^FESTICORE_VERSION[[:space:]]*=[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' Config/Prod.xcconfig)" = "$EXPECTED_VERSION"
           fi
           bundle install
       - name: Download only ASC metadata
