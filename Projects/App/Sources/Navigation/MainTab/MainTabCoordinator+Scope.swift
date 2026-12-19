@@ -197,6 +197,13 @@ extension MainTabCoordinator {
     case .delegate(.flagBlocked):
       return refreshBlockedFlagLists(state: state)
 
+    case .delegate(.flagDeleted):
+      // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 다시 읽는다.
+      return .merge(
+        refreshBlockedFlagLists(state: state),
+        .send(.profileCoordinator(.profile(.view(.bearerFlagsRefreshRequested))))
+      )
+
     case .delegate(.blockedListRequested):
       return .concatenate(
         .send(.selectTab(.my)),

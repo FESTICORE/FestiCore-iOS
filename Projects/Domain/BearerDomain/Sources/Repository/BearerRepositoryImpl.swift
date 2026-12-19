@@ -206,6 +206,17 @@ public struct BearerRepositoryImpl: BearerRepositoryInterface {
       as: FestiCoreEmptyResponse.self
     )
   }
+
+  public func deleteFlag(flagID: String) async throws {
+    let sessionID = try await authenticatedSessionID()
+    _ = try await send(
+      FlagRequest.delete(
+        flagID: flagID,
+        sessionID: sessionID
+      ),
+      as: FestiCoreEmptyResponse.self
+    )
+  }
 }
 
 private extension BearerRepositoryImpl {

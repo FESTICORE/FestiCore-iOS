@@ -12,12 +12,14 @@ import Foundation
 struct FestivalBearerUseCaseStub: BearerUseCaseInterface {
   var flags: @Sendable (String?) async throws -> [BearerOwnedFlag] = { _ in return [] }
   var board: @Sendable (String) async throws -> BearerBoard = { try await MockBearerUseCase().fetchBoard(flagID: $0) }
+  var delete: @Sendable (String) async throws -> Void = { try await MockBearerUseCase().deleteFlag(flagID: $0) }
   let unregistered = MockBearerUseCase()
 
   func fetchBearerFlags(festivalID: String?) async throws -> [BearerOwnedFlag] {
     return try await flags(festivalID)
   }
   func fetchBoard(flagID: String) async throws -> BearerBoard { return try await board(flagID) }
+  func deleteFlag(flagID: String) async throws { try await delete(flagID) }
 
   func makeRegisterRequest(
     festivalID: String,

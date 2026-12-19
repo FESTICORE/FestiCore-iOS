@@ -45,6 +45,8 @@ public struct FestivalFlagDetailFeature {
       case pinFailed
       case transferred
       case blockFailed
+      case deleteNotOwner
+      case deleteFailed
     }
 
     /// 팔로우 응답으로 바뀐 값. 다음 조회 결과가 오면 비운다.
@@ -69,12 +71,16 @@ public struct FestivalFlagDetailFeature {
     public var isFollowPending = false
     public var isReportPending = false
     public var isBlockPending = false
+    public var isDeletePending = false
+    /// 내가 이 깃발의 원래 기수다. 공동 기수와 구별해 '깃발 삭제'를 보인다.
+    public var isOwner = false
     /// 내가 원래 기수이고 공동 기수가 없을 때 깃발의 지금 페스티벌. 있으면 '다른 페스티벌로 옮기기'를 보인다.
     public var transferFestivalID: String?
     public var toast: Toast?
     public var now: Date
     @Presents public var destination: Destination.State?
     @Presents var blockAlert: FCAlertState<FCAlertAction>?
+    @Presents var deleteAlert: FCAlertState<FCAlertAction>?
     @Presents var reportCompletion: FCAlertState<FCAlertAction>?
     var followOverride: FollowOverride?
     var pin = PinState()
@@ -99,6 +105,7 @@ public struct FestivalFlagDetailFeature {
     case inner(InnerAction)
     case destination(PresentationAction<Destination.Action>)
     case blockAlert(PresentationAction<FCAlertAction>)
+    case deleteAlert(PresentationAction<FCAlertAction>)
     case reportCompletion(PresentationAction<FCAlertAction>)
     case delegate(DelegateAction)
   }
@@ -117,6 +124,7 @@ public struct FestivalFlagDetailFeature {
     case reportTapped
     case blockTapped
     case transferTapped
+    case deleteTapped
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
     /// 부모가 축제 팩·내 일정·계정이 바뀌었을 때 보내는 새 표시 입력.
@@ -132,6 +140,7 @@ public struct FestivalFlagDetailFeature {
     case setPinned(Bool)
     case report(FestivalFlagReportReason)
     case block
+    case delete
     case startClock
     case showToast(State.Toast)
   }
@@ -144,6 +153,7 @@ public struct FestivalFlagDetailFeature {
       generation: Int,
       detail: FestivalFlagDetail,
       at: Date,
+      isOwner: Bool,
       transferFestivalID: String?
     )
     case loadFailed(
@@ -159,6 +169,8 @@ public struct FestivalFlagDetailFeature {
     case reportFailed(FestivalFlagReportError)
     case blocked([String])
     case blockFailed(FestivalFlagBlockError)
+    case deleted
+    case deleteFailed(BearerError)
     case clockTicked(Date)
     case toastExpired
   }
@@ -184,6 +196,7 @@ public struct FestivalFlagDetailFeature {
     case pin
     case report
     case block
+    case delete
     case toast
   }
 
@@ -249,6 +262,16 @@ public struct FestivalFlagDetailFeature {
         state.blockAlert = nil
         return .none
 
+      case .deleteAlert(.presented(.confirmTapped)):
+        state.deleteAlert = nil
+        guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
+        state.isDeletePending = true
+        return .send(.async(.delete))
+
+      case .deleteAlert:
+        state.deleteAlert = nil
+        return .none
+
       case .delegate:
         return .none
       }
@@ -260,6 +283,10 @@ public struct FestivalFlagDetailFeature {
     .ifLet(
       \.$blockAlert,
       action: \.blockAlert
+    ) { FCConfirmAlert() }
+    .ifLet(
+      \.$deleteAlert,
+      action: \.deleteAlert
     ) { FCConfirmAlert() }
     .ifLet(
       \.$reportCompletion,
@@ -362,6 +389,11 @@ extension FestivalFlagDetailFeature {
         festivalID: festivalID
       )))
 
+    case .deleteTapped:
+      guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
+      state.deleteAlert = .deleteOwnFlag()
+      return .none
+
     case .festivalTransferred:
       // 옮긴 페스티벌 기준 메뉴 노출은 다시 받은 값으로 정한다.
       state.transferFestivalID = nil
@@ -386,10 +418,13 @@ extension FestivalFlagDetailFeature {
     state.isFollowPending = false
     state.isReportPending = false
     state.isBlockPending = false
+    state.isDeletePending = false
+    state.isOwner = false
     state.transferFestivalID = nil
     state.pin = State.PinState()
     state.destination = nil
     state.blockAlert = nil
+    state.deleteAlert = nil
     state.reportCompletion = nil
     state.content = .loading
     state.isOffline = false
@@ -399,6 +434,7 @@ extension FestivalFlagDetailFeature {
       .cancel(id: CancelID.pin),
       .cancel(id: CancelID.report),
       .cancel(id: CancelID.block),
+      .cancel(id: CancelID.delete),
       .send(.async(.load(generation: state.loadGeneration)))
     )
   }
@@ -418,17 +454,18 @@ extension FestivalFlagDetailFeature {
       return .run { [detailUseCase, bearerUseCase, date] send in
         do {
           let detail = try await detailUseCase.detail(flagID: flagID)
-          let transferFestivalID = hasSession
-            ? await Self.transferFestivalID(
+          let ownership = hasSession
+            ? await Self.ownership(
               flagID: flagID,
               bearerUseCase: bearerUseCase
             )
-            : nil
+            : Ownership()
           await send(.inner(.loaded(
             generation: generation,
             detail: detail,
             at: date.now,
-            transferFestivalID: transferFestivalID
+            isOwner: ownership.isOwner,
+            transferFestivalID: ownership.transferFestivalID
           )))
         } catch let error as FestivalFlagDetailError {
           await send(.inner(.loadFailed(
@@ -530,6 +567,23 @@ extension FestivalFlagDetailFeature {
         cancelInFlight: true
       )
 
+    case .delete:
+      let flagID = state.flagID
+      return .run { [bearerUseCase] send in
+        do {
+          try await bearerUseCase.deleteFlag(flagID: flagID)
+          await send(.inner(.deleted))
+        } catch let error as BearerError {
+          await send(.inner(.deleteFailed(error)))
+        } catch {
+          await send(.inner(.deleteFailed(.unavailable)))
+        }
+      }
+      .cancellable(
+        id: CancelID.delete,
+        cancelInFlight: true
+      )
+
     case .startClock:
       return .run { [clock, date] send in
         for await _ in clock.timer(interval: .seconds(60)) {
@@ -567,10 +621,12 @@ extension FestivalFlagDetailFeature {
       generation,
       detail,
       at,
+      isOwner,
       transferFestivalID
     ):
       guard generation == state.loadGeneration else { return .none }
       state.content = .loaded(detail)
+      state.isOwner = isOwner
       state.transferFestivalID = transferFestivalID
       state.lastLoadedAt = at
       state.now = at
@@ -591,6 +647,8 @@ extension FestivalFlagDetailFeature {
         state.destination = nil
         state.blockAlert = nil
         state.reportCompletion = nil
+        state.deleteAlert = nil
+        state.isOwner = false
         state.transferFestivalID = nil
       } else if error == .notFound {
         state.content = .failed(.notFound)
@@ -664,6 +722,25 @@ extension FestivalFlagDetailFeature {
         return .send(.delegate(.termsAcceptanceRequested))
       case .cannotBlockSelf, .notFound, .invalidRequest, .invalidResponse, .unavailable:
         return .send(.async(.showToast(.blockFailed)))
+      }
+
+    case .deleted:
+      guard state.isDeletePending else { return .none }
+      state.isDeletePending = false
+      return .send(.delegate(.deleted(flagID: state.flagID)))
+
+    case let .deleteFailed(error):
+      guard state.isDeletePending else { return .none }
+      state.isDeletePending = false
+      switch error {
+      case .notAuthenticated:
+        return .send(.delegate(.reportLoginRequested))
+      case .termsRequired:
+        return .send(.delegate(.termsAcceptanceRequested))
+      case .notOwner, .notBearer:
+        return .send(.async(.showToast(.deleteNotOwner)))
+      default:
+        return .send(.async(.showToast(.deleteFailed)))
       }
 
     case let .clockTicked(now):
@@ -799,6 +876,11 @@ extension FestivalFlagDetailFeature.State {
     return detail != nil && transferFestivalID != nil && !isOffline
   }
 
+  /// '깃발 삭제'는 내가 원래 기수인 깃발을 연결된 상태에서 볼 때만 보인다. 공동 기수에게는 숨긴다.
+  public var showsDeleteMenu: Bool {
+    return detail != nil && isOwner && !isOffline
+  }
+
   /// '사용자 차단'은 내 깃발이 아닌 상세를 연결된 상태에서 볼 때만 보인다.
   public var showsBlockMenu: Bool {
     guard let detail else { return false }
@@ -908,17 +990,25 @@ extension FestivalFlagDetailFeature.State {
 // MARK: - 다른 페스티벌로 옮기기
 
 extension FestivalFlagDetailFeature {
-  /// 내가 원래 기수이고 공동 기수가 없으면 깃발의 지금 페스티벌을 돌려준다. 확인하지 못하면 메뉴를 숨기도록 nil이다.
-  static func transferFestivalID(
+  /// 내가 원래 기수인지와, 공동 기수가 없을 때 깃발의 지금 페스티벌을 돌려준다. 확인하지 못하면 두 메뉴를 숨긴다.
+  static func ownership(
     flagID: String,
     bearerUseCase: any BearerUseCaseInterface
-  ) async -> String? {
+  ) async -> Ownership {
     guard let owned = try? await bearerUseCase.fetchBearerFlags(festivalID: nil)
       .first(where: { $0.id == flagID }),
-      owned.isOwner,
-      let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
-      board.coBearers.isEmpty else { return nil }
-    return owned.festivalID
+      owned.isOwner else { return Ownership() }
+    guard let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
+          board.coBearers.isEmpty else { return Ownership(isOwner: true) }
+    return Ownership(
+      isOwner: true,
+      transferFestivalID: owned.festivalID
+    )
+  }
+
+  struct Ownership {
+    var isOwner = false
+    var transferFestivalID: String?
   }
 }
 
@@ -928,6 +1018,15 @@ extension FCAlertState where Action == FCAlertAction {
       title: "\(name.withEulReul) 차단할까요?",
       message: "이 기수의 깃발이 목록, 라이브 보드, 알림에서\n보이지 않고 팔로우도 끊겨요.",
       confirmTitle: "차단하기",
+      style: .destructiveConfirmation
+    )
+  }
+
+  static func deleteOwnFlag() -> Self {
+    return .alert(
+      title: "깃발을 삭제할까요?",
+      message: "팔로워와 공동 기수 연결이 모두 지워지고 되돌릴 수 없어요.",
+      confirmTitle: "삭제",
       style: .destructiveConfirmation
     )
   }

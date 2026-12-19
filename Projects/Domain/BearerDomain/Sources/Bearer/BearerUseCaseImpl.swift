@@ -181,4 +181,8 @@ public struct BearerUseCaseImpl: BearerUseCaseInterface {
   public func removeCoBearer(flagID: String, userID: String) async throws {
     try await repository.removeCoBearer(flagID: flagID, userID: userID)
   }
+
+  public func deleteFlag(flagID: String) async throws {
+    try await repository.deleteFlag(flagID: flagID)
+  }
 }

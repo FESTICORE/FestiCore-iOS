@@ -21,6 +21,8 @@ public enum FestivalFlagDetailDelegate: Equatable, Sendable {
   case reportLoginRequested
   /// 상세의 기수를 차단했다. 부모가 상세를 닫고 차단 결과를 목록에 반영한다.
   case blocked(flagIDs: Set<String>, flagName: String?)
+  /// 원래 기수가 깃발을 지웠다. 부모가 상세를 닫고 깃발 목록·내 깃발을 다시 불러온다.
+  case deleted(flagID: String)
   /// '다른 페스티벌로 옮기기'. 부모가 기수의 페스티벌 고르기 화면을 띄운다.
   case festivalTransferRequested(
     flagID: String,

@@ -134,6 +134,7 @@ struct FestivalFlagDetailFeatureTests {
       generation: 7,
       detail: Self.detail(),
       at: Self.now,
+      isOwner: false,
       transferFestivalID: nil
     )))
     #expect(store.state.content == .loading)
@@ -916,6 +917,92 @@ struct FestivalFlagDetailFeatureTests {
       $0.toast = .transferred
     }
     await store.send(.view(.onDisappear))
+  }
+
+  // MARK: - 깃발 삭제
+
+  @Test("원래 기수는 공동 기수가 있어도 삭제 메뉴를 보고, 공동 기수는 보지 않는다")
+  func deleteMenuFollowsOwnership() async {
+    let owner = makeStore(bearerUseCase: FestivalBearerUseCaseStub(
+      flags: { _ in return [Self.ownedFlag(isOwner: true)] },
+      board: { _ in
+        return Self.board(coBearers: [BearerCoBearer(
+          userID: "usr_2",
+          nickname: "둘째"
+        )])
+      }
+    ))
+    owner.exhaustivity = .off
+    await owner.send(.view(.onAppear))
+    await owner.receive(\.inner.loaded)
+    #expect(owner.state.showsDeleteMenu)
+    #expect(!owner.state.showsTransferMenu)
+    await owner.send(.view(.onDisappear))
+
+    let coBearer = makeStore(bearerUseCase: FestivalBearerUseCaseStub(flags: { _ in
+      return [Self.ownedFlag(isOwner: false)]
+    }))
+    coBearer.exhaustivity = .off
+    await coBearer.send(.view(.onAppear))
+    await coBearer.receive(\.inner.loaded)
+    #expect(!coBearer.state.showsDeleteMenu)
+    await coBearer.send(.view(.deleteTapped))
+    #expect(coBearer.state.deleteAlert == nil)
+    await coBearer.send(.view(.onDisappear))
+  }
+
+  @Test("삭제를 확인하면 깃발을 지우고 부모에 알린다")
+  func deleteConfirmedNotifiesParent() async {
+    let deletedIDs = LockIsolated<[String]>([])
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.isOwner = true
+    let store = makeStore(
+      state: state,
+      bearerUseCase: FestivalBearerUseCaseStub(delete: { flagID in
+        deletedIDs.withValue { $0.append(flagID) }
+      })
+    )
+
+    await store.send(.view(.deleteTapped)) {
+      $0.deleteAlert = .deleteOwnFlag()
+    }
+    await store.send(.deleteAlert(.presented(.confirmTapped))) {
+      $0.deleteAlert = nil
+      $0.isDeletePending = true
+    }
+    await store.receive(\.async.delete)
+    await store.receive(\.inner.deleted) {
+      $0.isDeletePending = false
+    }
+    await store.receive(\.delegate.deleted)
+    #expect(deletedIDs.value == ["flg_1"])
+  }
+
+  @Test("삭제가 거절되거나 실패하면 안내를 보인다")
+  func deleteFailureShowsToast() async {
+    let errors: [BearerError] = [.notOwner, .unavailable]
+    for error in errors {
+      let toast: FestivalFlagDetailFeature.State.Toast = error == .notOwner ? .deleteNotOwner : .deleteFailed
+      var state = Self.state()
+      state.content = .loaded(Self.detail())
+      state.isOwner = true
+      let store = makeStore(
+        state: state,
+        bearerUseCase: FestivalBearerUseCaseStub(delete: { _ in throw error })
+      )
+      store.exhaustivity = .off
+
+      await store.send(.view(.deleteTapped))
+      await store.send(.deleteAlert(.presented(.confirmTapped)))
+      await store.receive(\.inner.deleteFailed) {
+        $0.isDeletePending = false
+      }
+      await store.receive(\.async.showToast) {
+        $0.toast = toast
+      }
+      await store.skipInFlightEffects()
+    }
   }
 
   private nonisolated static func ownedFlag(isOwner: Bool) -> BearerOwnedFlag {

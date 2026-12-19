@@ -34,6 +34,27 @@ struct FlagRoutingTests {
     #expect(store.state.shouldReserveTabBarSpace)
   }
 
+  @Test("깃발을 지우면 상세를 닫고 디렉토리에서 빼며 마이 내 깃발을 다시 읽는다")
+  func deletedDetailClosesAndRefreshesMyFlags() async throws {
+    var state = try Self.flagTabState()
+    state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+    }
+    store.exhaustivity = .off
+
+    await store.send(.flagCoordinator(.router(.routeAction(
+      id: 1,
+      action: .detail(.delegate(.deleted(flagID: "flg_1")))
+    ))))
+    #expect(store.state.flagCoordinatorState.routes.count == 1)
+    #expect(store.state.flagState.snapshot?.directoryFlags.isEmpty == true)
+    await store.receive(\.flagCoordinator.delegate.flagDeleted)
+    await store.receive(\.profileCoordinator.profile.view.bearerFlagsRefreshRequested)
+  }
+
   @Test("차단 성공 시 깃발을 즉시 숨긴 디렉토리로 돌아가 안내하고 목록을 다시 받는다")
   func blockedDetailRefreshesListsAndCloses() async throws {
     let clock = TestClock()

@@ -69,6 +69,13 @@ public struct FestivalFlagDetailView: View {
       )
       .fcAlert(
         $store.scope(
+          state: \.deleteAlert,
+          action: \.deleteAlert
+        ),
+        textAlignment: .center
+      )
+      .fcAlert(
+        $store.scope(
           state: \.reportCompletion,
           action: \.reportCompletion
         ),
@@ -163,6 +170,9 @@ private extension FestivalFlagDetailView {
           VStack(spacing: FestiCoreSpacing.paddingP12) {
             if store.showsTransferMenu {
               transferButton
+            }
+            if store.showsDeleteMenu {
+              deleteButton
             }
             HStack(spacing: FestiCoreSpacing.paddingP16) {
               reportButton
@@ -308,6 +318,21 @@ private extension FestivalFlagDetailView {
     }
     .buttonStyle(.plain)
     .accessibilityIdentifier(FestivalAccessibilityID.flagDetailTransfer)
+  }
+
+  /// 원래 기수에게만 보이는 '깃발 삭제'. 누르면 되돌릴 수 없다는 확인 팝업을 띄운다.
+  var deleteButton: some View {
+    return Button { AnalyticsScreen.flagDetail.trackAction(.delete) { send(.deleteTapped) } } label: {
+      Text("깃발 삭제")
+        .festiCoreFont(.baseFootnoteMedium)
+        .festiCoreLineBox(.baseFootnoteMedium)
+        .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(store.isDeletePending)
+    .accessibilityIdentifier(FestivalAccessibilityID.flagDetailDelete)
   }
 
   /// 계획 아래 가운데 신고 버튼. 누르면 사유 선택 시트를 띄운다.
@@ -461,6 +486,8 @@ private extension FestivalFlagDetailView {
     case .reportFailed: return info("신고하지 못했어요. 잠시 후 다시 시도해 주세요")
     case .pinFailed: return info("잠금화면 표시를 바꾸지 못했어요")
     case .blockFailed: return info("차단하지 못했어요. 잠시 후 다시 시도해 주세요")
+    case .deleteNotOwner: return info("처음 깃발을 만든 기수만 지울 수 있어요")
+    case .deleteFailed: return info("깃발을 지우지 못했어요. 잠시 후 다시 시도해 주세요")
     case .transferred: return FCToast.Item(
       icon: .check,
       message: "다른 페스티벌로 옮겼어요"

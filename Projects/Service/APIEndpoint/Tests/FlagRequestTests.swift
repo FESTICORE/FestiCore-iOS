@@ -137,6 +137,19 @@ struct FlagRequestTests {
     #expect(remove.httpMethod == "DELETE")
   }
 
+  @Test("깃발 삭제는 깃발 경로에 body 없는 DELETE를 보낸다")
+  func deleteFlag() throws {
+    let endpoint = FlagRequest.delete(
+      flagID: "flg_1",
+      sessionID: sessionID
+    )
+    let request = try endpoint.asURLRequest(baseURL: baseURL)
+    #expect(request.url?.path == "/api/v1/flags/flg_1")
+    #expect(request.httpMethod == "DELETE")
+    #expect(request.httpBody == nil)
+    #expect(endpoint.maxRetryAttempts == 0)
+  }
+
   @Test("사진 업로드는 photo 필드 하나를 JPEG로 보낸다")
   func photo() {
     let data = Data([0xFF, 0xD8, 0xFF])

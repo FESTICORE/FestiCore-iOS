@@ -32,6 +32,8 @@ public protocol BearerRepositoryInterface: Sendable {
   func sendStatus(flagID: String, request: BearerStatusRequest) async throws -> BearerFlagStatus
   func inviteCoBearer(flagID: String) async throws -> BearerInvite
   func removeCoBearer(flagID: String, userID: String) async throws
+  /// 원래 기수만 지울 수 있다. 공동 기수는 `BearerError.notOwner`다.
+  func deleteFlag(flagID: String) async throws
 }
 
 public enum BearerRepositoryDependency: TestDependencyKey {
