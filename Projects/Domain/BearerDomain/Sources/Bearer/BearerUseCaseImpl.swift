@@ -58,11 +58,25 @@ public struct BearerUseCaseImpl: BearerUseCaseInterface {
   }
 
   public func fetchFestival(festivalID: String) async throws -> BearerFestival {
-    guard let cached = try await packSyncService.cachedPack(for: festivalID),
+    // 라이브 보드를 안 열어 팩이 없으면 여기서 받아 존 선택이 비지 않게 한다.
+    var cached = try await packSyncService.cachedPack(for: festivalID)
+    if cached == nil {
+      cached = try? await syncedPack(for: festivalID)
+    }
+    guard let cached,
           let pack = try? JSONDecoder().decode(BearerPackDTO.self, from: cached.pack) else {
       return BearerFestival(id: festivalID, name: nil, zones: [])
     }
     return pack.toDomain(festivalID: festivalID)
+  }
+
+  private func syncedPack(for festivalID: String) async throws -> CachedFestivalPack? {
+    switch try await packSyncService.sync(for: festivalID) {
+    case let .updated(pack), let .notModified(pack):
+      return pack
+    case .retryAfter, .reconnecting:
+      return nil
+    }
   }
 
   public func fetchBoard(flagID: String) async throws -> BearerBoard {
