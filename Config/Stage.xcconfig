@@ -1,8 +1,9 @@
 FESTICORE_ENVIRONMENT = stage
 FESTICORE_DISPLAY_NAME = FESTICORE Dev
-FESTICORE_API_HOST = festicore-dev.up.railway.app
+// 임시: 외부 테스트가 운영 데이터(존·깃발)로 확인하도록 운영 서버를 본다. 확인이 끝나면 festicore-dev.up.railway.app로 되돌린다.
+FESTICORE_API_HOST = festicore.up.railway.app
 FESTICORE_LEGAL_BASE_URL = https:/$()/$(FESTICORE_API_HOST)/api/v1/legal/
-FESTICORE_VERSION = 1.0.2
+FESTICORE_VERSION = 1.0.3
 FESTICORE_BUILD_NUMBER = 1
 FESTICORE_MIXPANEL_TOKEN =4e85d26975d1a8476fd4103c8888bcdb
 FESTICORE_SENTRY_DSN =
