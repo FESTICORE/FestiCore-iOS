@@ -49,17 +49,9 @@ private enum AppDateFormatter {
     }
   )
 
-  nonisolated(unsafe) static let isoFractionalParser: ISO8601DateFormatter = {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter
-  }()
-
-  nonisolated(unsafe) static let isoParser: ISO8601DateFormatter = {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime]
-    return formatter
-  }()
+  /// 값 타입이라 잠금 없이 여러 스레드에서 쓸 수 있다. 전역 lock 경합으로 메인 스레드가 멈추던 문제를 피한다.
+  static let isoFractionalParser = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+  static let isoParser = Date.ISO8601FormatStyle()
 
   /// 서버는 ms 단위로 비교하므로 소수점 3자리와 서울 오프셋으로 보낸다.
   nonisolated(unsafe) static let isoSeoulWriter: ISO8601DateFormatter = {
@@ -85,7 +77,7 @@ private enum AppDateFormatter {
   }
 
   static func isoDate(from value: String) -> Date? {
-    return lock.withLock { isoFractionalParser.date(from: value) ?? isoParser.date(from: value) }
+    return (try? isoFractionalParser.parse(value)) ?? (try? isoParser.parse(value))
   }
 
   static func isoString(from date: Date) -> String {
