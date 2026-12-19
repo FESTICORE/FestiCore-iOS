@@ -69,6 +69,13 @@ public struct FestivalFlagDetailView: View {
       )
       .fcAlert(
         $store.scope(
+          state: \.inviteAlert,
+          action: \.inviteAlert
+        ),
+        textAlignment: .center
+      )
+      .fcAlert(
+        $store.scope(
           state: \.deleteAlert,
           action: \.deleteAlert
         ),
@@ -170,6 +177,9 @@ private extension FestivalFlagDetailView {
           VStack(spacing: FestiCoreSpacing.paddingP12) {
             if store.showsTransferMenu {
               transferButton
+            }
+            if store.showsInviteMenu {
+              inviteButton
             }
             if store.showsDeleteMenu {
               deleteButton
@@ -318,6 +328,21 @@ private extension FestivalFlagDetailView {
     }
     .buttonStyle(.plain)
     .accessibilityIdentifier(FestivalAccessibilityID.flagDetailTransfer)
+  }
+
+  /// 원래 기수에게만 보이는 '공동 기수 초대하기'. 누르면 초대 코드 안내 팝업을 띄운다.
+  var inviteButton: some View {
+    return Button { AnalyticsScreen.flagDetail.trackAction(.invite) { send(.inviteTapped) } } label: {
+      Text("공동 기수 초대하기")
+        .festiCoreFont(.baseFootnoteMedium)
+        .festiCoreLineBox(.baseFootnoteMedium)
+        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(store.isInvitePending)
+    .accessibilityIdentifier(FestivalAccessibilityID.flagDetailInvite)
   }
 
   /// 원래 기수에게만 보이는 '깃발 삭제'. 누르면 되돌릴 수 없다는 확인 팝업을 띄운다.
