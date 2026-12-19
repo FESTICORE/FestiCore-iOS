@@ -39,6 +39,8 @@ public struct FestivalFlagDetail: Equatable, Sendable {
   public let homeZoneID: String?
   public let status: Status
   public let zoneID: String?
+  /// 존 대신 직접 쓴 위치. 있으면 존 이름 대신 보여 준다.
+  public let zoneLabel: String?
   public let activity: Activity?
   public let statusUpdatedAt: Date
   /// 익명 조회면 nil.
@@ -63,6 +65,7 @@ public struct FestivalFlagDetail: Equatable, Sendable {
     homeZoneID: String?,
     status: Status,
     zoneID: String?,
+    zoneLabel: String? = nil,
     activity: Activity?,
     statusUpdatedAt: Date,
     isFollowing: Bool?,
@@ -82,6 +85,7 @@ public struct FestivalFlagDetail: Equatable, Sendable {
     self.homeZoneID = homeZoneID
     self.status = status
     self.zoneID = zoneID
+    self.zoneLabel = zoneLabel
     self.activity = activity
     self.statusUpdatedAt = statusUpdatedAt
     self.isFollowing = isFollowing

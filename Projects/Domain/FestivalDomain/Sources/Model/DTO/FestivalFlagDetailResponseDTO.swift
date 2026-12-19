@@ -16,6 +16,8 @@ struct FestivalFlagDetailDataDTO: Decodable, Sendable {
     let flagId: String
     let status: String
     let zoneId: String?
+    /// 직접 쓴 위치. 아직 보내지 않는 서버도 있다.
+    let zoneLabel: String?
     let activity: String?
     let updatedAt: String
   }

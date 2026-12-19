@@ -183,7 +183,13 @@ struct BearerStatusOutboxTests {
   func persists() async throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("outbox-\(UUID().uuidString).json")
     defer { try? FileManager.default.removeItem(at: url) }
-    let restart = request(.restart(zoneID: "zone_a", activity: .sing), "key-1")
+    let restart = request(
+      .restart(
+        spot: .zone("zone_a"),
+        activity: .sing
+      ),
+      "key-1"
+    )
     let first = makeOutbox(ScriptedRepository([]), auth: StubAuthService(userID: nil), fileURL: url)
     await first.enqueue(flagID: "flg_1", ownerUserID: "usr_me", request: restart)
 

@@ -64,6 +64,7 @@ extension BearerFlagStatusDTO {
       flagID: flagId,
       lifecycle: lifecycle,
       zoneID: zoneId,
+      zoneLabel: zoneLabel,
       activity: activity.flatMap(BearerActivity.init(rawValue:)),
       updatedAt: updated,
       updatedBy: updatedBy.map { BearerCoBearer(userID: $0.userId, nickname: $0.nickname ?? "") }

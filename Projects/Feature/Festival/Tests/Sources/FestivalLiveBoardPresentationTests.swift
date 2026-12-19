@@ -502,6 +502,26 @@ struct FestivalLiveBoardPresentationTests {
     #expect(FestivalLiveBoardPresentation.tagText("resting") == nil)
   }
 
+  @Test("직접 쓴 위치가 있으면 존 이름 대신 그 글자를 보인다")
+  func flagPresentationPrefersLabel() {
+    let now = date("2026-10-20T15:30:00+09:00")
+    let flag = FestivalLiveBoardSnapshot.Flag(
+      id: "flg",
+      name: "호락호락",
+      status: "active",
+      zoneID: nil,
+      zoneLabel: "2층 매점 앞",
+      activity: "sing",
+      thumbnailURL: nil
+    )
+    let shown = FestivalLiveBoardPresentation.flag(
+      flag,
+      zoneName: { $0 == nil ? nil : "메인 앞" },
+      now: now
+    )
+    #expect(shown.zone == "2층 매점 앞")
+  }
+
   @Test("출처 줄은 이름이 있을 때만 그리고 확인 시각을 붙인다")
   func sourceLine() throws {
     let pack = try document(packJSON)

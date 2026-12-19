@@ -50,10 +50,13 @@ struct BearerDomainTests {
       return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    let start = try body(.start(zoneID: "zone_a", activity: .sing))
+    let start = try body(.start(
+      spot: .zone("zone_a"),
+      activity: .sing
+    ))
     #expect(start.keys.sorted() == ["activity", "clientAt", "zoneId"])
     #expect(start["clientAt"] as? String == "2026-10-21T00:00:00.000Z")
-    #expect(try body(.move(zoneID: "zone_b")).keys.sorted() == ["clientAt", "zoneId"])
+    #expect(try body(.move(spot: .zone("zone_b"))).keys.sorted() == ["clientAt", "zoneId"])
     #expect(try body(.activity(.train))["activity"] as? String == "train")
     let rest = try body(.rest)
     #expect(rest["status"] as? String == "resting")
@@ -61,7 +64,10 @@ struct BearerDomainTests {
     let end = try body(.end)
     #expect(end.keys.sorted() == ["clientAt", "status"])
     #expect(end["status"] as? String == "ended")
-    let restart = try body(.restart(zoneID: "zone_a", activity: .calm))
+    let restart = try body(.restart(
+      spot: .zone("zone_a"),
+      activity: .calm
+    ))
     #expect(restart["restart"] as? Bool == true)
     #expect(restart["zoneId"] as? String == "zone_a")
     #expect(restart["activity"] as? String == "calm")
@@ -72,7 +78,11 @@ struct BearerDomainTests {
   func sendStatus() async throws {
     let client = RecordingClient(json: #"{"code":"SUCCESS","message":"OK","data":{"flagId":"flg_1","status":"active","zoneId":"zone_b","activity":"sing","updatedAt":"2026-10-21T00:00:00.000Z"}}"#)
     let repository = makeRepository(client: client)
-    let request = BearerStatusRequest(change: .move(zoneID: "zone_b"), idempotencyKey: "key-1", clientAt: Date())
+    let request = BearerStatusRequest(
+      change: .move(spot: .zone("zone_b")),
+      idempotencyKey: "key-1",
+      clientAt: Date()
+    )
 
     let status = try await repository.sendStatus(flagID: "flg_1", request: request)
 
@@ -83,6 +93,74 @@ struct BearerDomainTests {
     #expect(status.lifecycle == .active)
     #expect(status.activity == .sing)
     #expect(status.updatedBy == nil)
+  }
+
+  @Test("직접 쓴 위치는 zoneLabel만 보내고 zoneId는 보내지 않는다")
+  func labelStatusBodies() throws {
+    func body(_ change: BearerStatusChange) throws -> [String: Any] {
+      let request = BearerStatusRequest(
+        change: change,
+        idempotencyKey: "k",
+        clientAt: Date()
+      )
+      let data = try JSONEncoder().encode(request.body)
+      return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    let move = try body(.move(spot: .label("2층 매점 앞")))
+    #expect(move.keys.sorted() == ["clientAt", "zoneLabel"])
+    #expect(move["zoneLabel"] as? String == "2층 매점 앞")
+    let start = try body(.start(
+      spot: .label("정문"),
+      activity: .sing
+    ))
+    #expect(start.keys.sorted() == ["activity", "clientAt", "zoneLabel"])
+    let restart = try body(.restart(
+      spot: .label("정문"),
+      activity: .calm
+    ))
+    #expect(restart["zoneId"] == nil)
+    #expect(restart["zoneLabel"] as? String == "정문")
+  }
+
+  @Test("응답의 zoneLabel을 상태에 담고, 없는 응답은 nil로 둔다")
+  func decodesZoneLabel() async throws {
+    let client = RecordingClient(json: #"{"code":"SUCCESS","message":"OK","data":{"flagId":"flg_1","status":"active","zoneId":null,"zoneLabel":"2층 매점 앞","activity":"sing","updatedAt":"2026-10-21T00:00:00.000Z"}}"#)
+    let repository = makeRepository(client: client)
+    let request = BearerStatusRequest(
+      change: .move(spot: .label("2층 매점 앞")),
+      idempotencyKey: "key-1",
+      clientAt: Date()
+    )
+
+    let status = try await repository.sendStatus(
+      flagID: "flg_1",
+      request: request
+    )
+
+    #expect(status.zoneID == nil)
+    #expect(status.zoneLabel == "2층 매점 앞")
+  }
+
+  @Test("대기열 파일은 직접 쓴 위치를 남기고 다시 읽는다")
+  func outboxRecordKeepsLabel() throws {
+    let item = BearerStatusOutboxImpl.Item(
+      flagID: "flg_1",
+      ownerUserID: "usr_1",
+      request: BearerStatusRequest(
+        change: .move(spot: .label("정문")),
+        idempotencyKey: "key-1",
+        clientAt: Date(timeIntervalSince1970: 0)
+      )
+    )
+    let data = try JSONEncoder().encode(BearerOutboxRecordDTO(item))
+    let record = try JSONDecoder().decode(
+      BearerOutboxRecordDTO.self,
+      from: data
+    )
+
+    #expect(record.zoneID == nil)
+    #expect(record.item == item)
   }
 
   @Test("코드 등록은 코드·기기 ID를 보내고 깃발을 돌려준다")

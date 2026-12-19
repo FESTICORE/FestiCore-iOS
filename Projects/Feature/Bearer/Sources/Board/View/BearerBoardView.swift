@@ -286,7 +286,7 @@ private extension BearerBoardView {
       GridRow {
         FCBigButton(
           "존",
-          sub: store.state.zoneName(for: current.zoneID) ?? "존 고르기",
+          sub: store.state.placeName(of: current) ?? "존 고르기",
           icon: .locationDot20
         ) {
           AnalyticsScreen.bearerBoard.trackAction(.openZone) { send(.zoneTapped) }
@@ -388,9 +388,9 @@ private extension BearerBoardView {
     case .ended:
       return "오늘 활동을 마쳤어요 · \(time)"
     case .resting:
-      return [store.state.zoneName(for: current.zoneID), "쉬는 중", time].compactMap { $0 }.joined(separator: " · ")
+      return [store.state.placeName(of: current), "쉬는 중", time].compactMap { $0 }.joined(separator: " · ")
     case .active:
-      return [store.state.zoneName(for: current.zoneID), current.activity?.title, time].compactMap { $0 }.joined(separator: " · ")
+      return [store.state.placeName(of: current), current.activity?.title, time].compactMap { $0 }.joined(separator: " · ")
     }
   }
 

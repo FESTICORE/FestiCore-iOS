@@ -14,6 +14,8 @@ public struct FestivalLiveBoardFlagDTO: Decodable, Sendable {
   public let flagId: String
   public let status: String
   public let zoneId: String?
+  /// 직접 쓴 위치. 아직 보내지 않는 서버도 있다.
+  public let zoneLabel: String?
   public let activity: String?
   public let updatedAt: String?
 }

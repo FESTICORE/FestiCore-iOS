@@ -35,6 +35,7 @@ extension FestivalFlagDetailDataDTO {
       homeZoneID: homeZoneId,
       status: lifecycle,
       zoneID: status.zoneId,
+      zoneLabel: status.zoneLabel,
       activity: status.activity.flatMap(FestivalFlagDetail.Activity.init(rawValue:)),
       statusUpdatedAt: updatedAt,
       isFollowing: isFollowing,

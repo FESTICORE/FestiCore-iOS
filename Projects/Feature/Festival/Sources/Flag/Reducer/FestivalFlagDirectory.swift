@@ -351,7 +351,7 @@ public extension FestivalFlagDirectory.State {
         status: Self.status(flag.status),
         followersText: "팔로워 \(count.formatted(.number.locale(Locale(identifier: "ko_KR"))))",
         tags: flag.tags.compactMap { FestivalFlagDirectory.Tag(rawValue: $0)?.title },
-        zone: zoneID.flatMap { zoneNames[$0] } ?? "위치 미정",
+        zone: flag.zoneLabel ?? zoneID.flatMap { zoneNames[$0] } ?? "위치 미정",
         isFollowing: override?.isFollowing ?? followedIDs.contains(flag.id),
         serverFollowerCount: flag.followerCount,
         isFollowEnabled: !isFailed && !isPending(flag.id)

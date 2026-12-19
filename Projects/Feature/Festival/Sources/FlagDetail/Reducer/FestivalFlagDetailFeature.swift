@@ -832,7 +832,7 @@ extension FestivalFlagDetailFeature.State {
     guard let detail else { return nil }
     if detail.status == .ended { return .ended }
     let zoneID = detail.zoneID ?? detail.homeZoneID
-    let zone = zoneID.flatMap { context.zoneNames[$0] } ?? "위치를 아직 알리지 않았어요"
+    let zone = detail.zoneLabel ?? zoneID.flatMap { context.zoneNames[$0] } ?? "위치를 아직 알리지 않았어요"
     let isStale = now.timeIntervalSince(detail.statusUpdatedAt) >= Self.staleInterval
     return .located(
       zone: zone,
