@@ -36,6 +36,11 @@ struct AppDateFormatTests {
     #expect(date.formatted(.noticeDay) == "2026.11.04")
   }
 
+  @Test func isoParsingKeepsExactMilliseconds() throws {
+    let date = try #require("2026-10-20T09:00:01.123Z".isoDate)
+    #expect(date.timeIntervalSince1970 == 1_792_486_801.123)
+  }
+
   @Test func isoParsingAcceptsFractionalAndWholeSeconds() {
     #expect("2026-10-30T12:00:00+09:00".isoDate != nil)
     #expect("2026-10-30T12:00:00.250+09:00".isoDate != nil)

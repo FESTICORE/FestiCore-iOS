@@ -77,7 +77,12 @@ private enum AppDateFormatter {
   }
 
   static func isoDate(from value: String) -> Date? {
-    return (try? isoFractionalParser.parse(value)) ?? (try? isoParser.parse(value))
+    guard let date = (try? isoFractionalParser.parse(value)) ?? (try? isoParser.parse(value)) else {
+      return nil
+    }
+    // FormatStyle은 소수초를 1µs 미만 다르게 읽는다. 서버 값(ms)과 정확히 같게 밀리초로 맞춘다.
+    let milliseconds = (date.timeIntervalSince1970 * 1000).rounded()
+    return Date(timeIntervalSince1970: milliseconds / 1000)
   }
 
   static func isoString(from date: Date) -> String {
