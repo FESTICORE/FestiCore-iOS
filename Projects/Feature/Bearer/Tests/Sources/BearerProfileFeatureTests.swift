@@ -449,4 +449,106 @@ struct BearerProfileFeatureTests {
     }
     await store.send(.destination(.presented(.alert(.confirmTapped)))) { $0.destination = nil }
   }
+
+  @Test("깃발 삭제는 마이에서 연 수정의 원래 기수에게만 보인다")
+  func deleteMenuOnlyForOwnerInEditMode() {
+    #expect(ownerEditState().showsDeleteMenu)
+    #expect(!BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true
+    ).showsDeleteMenu)
+    #expect(!BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isOwner: true
+    ).showsDeleteMenu)
+    #expect(!newState().showsDeleteMenu)
+  }
+
+  @Test("공동 기수는 깃발 삭제를 눌러도 확인 팝업을 띄우지 않는다")
+  func coBearerCannotDelete() async {
+    let store = TestStore(initialState: BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true
+    )) {
+      BearerProfileFeature()
+    }
+
+    await store.send(.view(.deleteTapped))
+  }
+
+  @Test("삭제를 확인하면 깃발을 지우고 부모에 알린다")
+  func deleteConfirmedDeletesAndNotifiesParent() async {
+    let deleted = LockIsolated<[String]>([])
+    let store = TestStore(initialState: ownerEditState()) {
+      BearerProfileFeature()
+    } withDependencies: {
+      $0.bearerUseCase = BearerUseCaseStub(deleteFlag: { flagID in
+        deleted.withValue { $0.append(flagID) }
+      })
+    }
+
+    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+    await store.send(.deleteAlert(.presented(.confirmTapped))) {
+      $0.deleteAlert = nil
+      $0.isDeletePending = true
+    }
+    await store.receive(\.async.delete)
+    await store.receive(\.inner.deleted) { $0.isDeletePending = false }
+    await store.receive(\.delegate.deleted)
+    #expect(deleted.value == ["flg_1"])
+  }
+
+  @Test("삭제 팝업에서 취소하면 지우지 않는다")
+  func deleteCancelledKeepsFlag() async {
+    let store = TestStore(initialState: ownerEditState()) {
+      BearerProfileFeature()
+    }
+
+    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+    await store.send(.deleteAlert(.presented(.cancelTapped))) { $0.deleteAlert = nil }
+  }
+
+  @Test("삭제에 실패하면 이유를 팝업으로 알리고 화면을 닫지 않는다")
+  func deleteFailureShowsMessage() async {
+    let cases: [(error: BearerError, message: String)] = [
+      (.notOwner, "처음 깃발을 만든 기수만 지울 수 있어요"),
+      (.unavailable, "깃발을 지우지 못했어요. 잠시 후 다시 시도해 주세요"),
+    ]
+    for item in cases {
+      let error = item.error
+      let message = item.message
+      let store = TestStore(initialState: ownerEditState()) {
+        BearerProfileFeature()
+      } withDependencies: {
+        $0.bearerUseCase = BearerUseCaseStub(deleteFlag: { _ in throw error })
+      }
+
+      await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+      await store.send(.deleteAlert(.presented(.confirmTapped))) {
+        $0.deleteAlert = nil
+        $0.isDeletePending = true
+      }
+      await store.receive(\.async.delete)
+      await store.receive(\.inner.deleteFailed) {
+        $0.isDeletePending = false
+        $0.destination = .alert(.bearerDeleteFlagFailed(message: message))
+      }
+    }
+  }
+
+  private func ownerEditState() -> BearerProfileFeature.State {
+    return BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true,
+      isOwner: true
+    )
+  }
 }

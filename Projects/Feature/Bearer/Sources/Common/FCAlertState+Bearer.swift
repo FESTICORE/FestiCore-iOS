@@ -24,6 +24,26 @@ extension FCAlertState where Action == FCAlertAction {
     .alert(title: "초대하지 못했어요", message: message, confirmTitle: "확인", cancelTitle: "닫기")
   }
 
+  /// 원래 기수의 깃발 삭제 확인. 깃발 상세와 같은 문구다.
+  static func bearerDeleteFlag() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "깃발을 삭제할까요?",
+      message: "팔로워와 공동 기수 연결이 모두 지워지고 되돌릴 수 없어요.",
+      confirmTitle: "삭제",
+      style: .destructiveConfirmation
+    )
+  }
+
+  /// 깃발 삭제 실패
+  static func bearerDeleteFlagFailed(message: String) -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "깃발을 지우지 못했어요",
+      message: message,
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
   /// 코드 없는 등록에서 같은 페스티벌에 같은 깃발 이름이 있을 때(409 FLAG_NAME_TAKEN)
   static func bearerNameTaken() -> FCAlertState<FCAlertAction> {
     return .alert(

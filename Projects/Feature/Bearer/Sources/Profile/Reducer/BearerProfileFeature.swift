@@ -31,6 +31,8 @@ public struct BearerProfileFeature {
     public let isNewBearer: Bool
     /// 마이 내 깃발(More D)에서 연 수정(Figma S10 F). 참여 페스티벌을 잠가 보이고, 저장하면 완료 화면 없이 마이로 돌아간다.
     public let isEditMode: Bool
+    /// 내가 이 깃발의 원래 기수다. 마이에서 연 수정이면 맨 아래에 '깃발 삭제'를 보인다.
+    public let isOwner: Bool
     public var festivalName: String?
     public var festivalDateText: String?
     public var festivalDisplayTitle: String {
@@ -76,9 +78,11 @@ public struct BearerProfileFeature {
     public var saveError: String?
     public var isSaving = false
     public var isInviting = false
+    public var isDeletePending = false
     /// 저장을 마치면 완료 화면(E)을 보여 준다.
     public var savedProfile: BearerFlagProfile?
     @Presents public var destination: Destination.State?
+    @Presents var deleteAlert: FCAlertState<FCAlertAction>?
 
     /// - Parameter profile: 코드 등록 응답의 프로필. 없으면 서버에서 읽는다.
     public init(
@@ -86,12 +90,14 @@ public struct BearerProfileFeature {
       flagID: String,
       profile: BearerFlagProfile? = nil,
       isNewBearer: Bool = false,
-      isEditMode: Bool = false
+      isEditMode: Bool = false,
+      isOwner: Bool = false
     ) {
       self.festivalID = festivalID
       self.flagID = flagID
       self.isNewBearer = isNewBearer
       self.isEditMode = isEditMode
+      self.isOwner = isOwner
       isLoading = profile == nil
       if let profile {
         apply(profile)
@@ -111,6 +117,7 @@ public struct BearerProfileFeature {
     case async(AsyncAction)
     case inner(InnerAction)
     case destination(PresentationAction<Destination.Action>)
+    case deleteAlert(PresentationAction<FCAlertAction>)
     case delegate(DelegateAction)
   }
 
@@ -131,6 +138,7 @@ public struct BearerProfileFeature {
     case photoPicked(Data)
     case photoCancelTapped
     case inviteTapped
+    case deleteTapped
     case saveTapped
     case doneTapped
     case backTapped
@@ -144,6 +152,7 @@ public struct BearerProfileFeature {
     case uploadPhoto(Data)
     case save(BearerProfileChange)
     case invite
+    case delete
   }
 
   // MARK: - 앱내에서 사용하는 액션
@@ -163,6 +172,8 @@ public struct BearerProfileFeature {
     case saveFailed(BearerError)
     case invited(BearerInvite)
     case inviteFailed(BearerError)
+    case deleted
+    case deleteFailed(BearerError)
   }
 
   // MARK: - Destination
@@ -181,6 +192,7 @@ public struct BearerProfileFeature {
     case upload
     case save
     case invite
+    case delete
   }
 
   @Dependency(\.bearerUseCase) private var bearerUseCase
@@ -201,11 +213,25 @@ public struct BearerProfileFeature {
       case .destination(let destinationAction):
         return handleDestinationAction(state: &state, action: destinationAction)
 
+      case .deleteAlert(.presented(.confirmTapped)):
+        state.deleteAlert = nil
+        guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
+        state.isDeletePending = true
+        return .send(.async(.delete))
+
+      case .deleteAlert:
+        state.deleteAlert = nil
+        return .none
+
       case .delegate(let delegateAction):
         return handleDelegateAction(state: &state, action: delegateAction)
       }
     }
     .ifLet(\.$destination, action: \.destination)
+    .ifLet(
+      \.$deleteAlert,
+      action: \.deleteAlert
+    ) { FCConfirmAlert() }
   }
 }
 
@@ -215,6 +241,11 @@ extension BearerProfileFeature.State {
   public var isUploadingPhoto: Bool {
     if case .uploading = photoUpload { return true }
     return false
+  }
+
+  /// '깃발 삭제'는 마이에서 연 수정에서 내가 원래 기수일 때만 보인다. 공동 기수에게는 숨긴다.
+  public var showsDeleteMenu: Bool {
+    return isEditMode && isOwner && !isLoading
   }
 
   public var canSave: Bool {
@@ -301,6 +332,11 @@ extension BearerProfileFeature {
       guard !state.isInviting else { return .none }
       state.isInviting = true
       return .send(.async(.invite))
+
+    case .deleteTapped:
+      guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
+      state.deleteAlert = .bearerDeleteFlag()
+      return .none
 
     case .saveTapped:
       guard state.canSave else { return .none }
@@ -418,6 +454,23 @@ extension BearerProfileFeature {
         }
       }
       .cancellable(id: CancelID.invite, cancelInFlight: true)
+
+    case .delete:
+      let flagID = state.flagID
+      return .run { send in
+        do {
+          try await bearerUseCase.deleteFlag(flagID: flagID)
+          await send(.inner(.deleted))
+        } catch let error as BearerError {
+          await send(.inner(.deleteFailed(error)))
+        } catch {
+          await send(.inner(.deleteFailed(.unavailable)))
+        }
+      }
+      .cancellable(
+        id: CancelID.delete,
+        cancelInFlight: true
+      )
     }
   }
 
@@ -488,6 +541,17 @@ extension BearerProfileFeature {
       state.isInviting = false
       state.destination = .alert(.coBearerInviteFailed(message: Self.inviteMessage(for: error)))
       return .none
+
+    case .deleted:
+      guard state.isDeletePending else { return .none }
+      state.isDeletePending = false
+      return .send(.delegate(.deleted(flagID: state.flagID)))
+
+    case .deleteFailed(let error):
+      guard state.isDeletePending else { return .none }
+      state.isDeletePending = false
+      state.destination = .alert(.bearerDeleteFlagFailed(message: Self.deleteMessage(for: error)))
+      return .none
     }
   }
 
@@ -510,7 +574,7 @@ extension BearerProfileFeature {
     action: DelegateAction
   ) -> Effect<Action> {
     switch action {
-    case .finished, .closeRequested, .planRequested:
+    case .finished, .closeRequested, .planRequested, .deleted:
       return .none
     }
   }
@@ -540,6 +604,16 @@ extension BearerProfileFeature {
     case .termsRequired: return "새 약관에 동의한 뒤에 저장해 주세요"
     case .notAuthenticated: return "로그인한 뒤에 저장해 주세요"
     default: return "저장하지 못했어요. 잠시 후 다시 시도해 주세요"
+    }
+  }
+
+  /// 깃발 상세의 삭제 실패 안내와 같은 문구
+  static func deleteMessage(for error: BearerError) -> String {
+    switch error {
+    case .notOwner, .notBearer: return "처음 깃발을 만든 기수만 지울 수 있어요"
+    case .notAuthenticated: return "로그인한 뒤에 다시 시도해 주세요"
+    case .termsRequired: return "새 약관에 동의한 뒤에 다시 시도해 주세요"
+    default: return "깃발을 지우지 못했어요. 잠시 후 다시 시도해 주세요"
     }
   }
 
