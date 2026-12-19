@@ -355,6 +355,27 @@ struct BearerUseCaseTests {
     #expect(empty.zones.isEmpty)
   }
 
+  @Test("받아 둔 팩이 없으면 바로 받아 존을 채운다")
+  func fetchFestivalSyncsMissingPack() async throws {
+    let pack = CachedFestivalPack(
+      festivalID: "fst_1",
+      packVersion: 1,
+      etag: "e",
+      pack: Data(#"{"zones":[{"id":"zone_a","name":"리벳 스테이지 앞"}]}"#.utf8)
+    )
+    let festival = try await withDependencies {
+      $0.packSyncService = StubPackSyncService(
+        pack: nil,
+        synced: pack
+      )
+    } operation: { BearerUseCaseImpl() }.fetchFestival(festivalID: "fst_1")
+
+    #expect(festival.zones == [BearerZone(
+      id: "zone_a",
+      name: "리벳 스테이지 앞"
+    )])
+  }
+
   @Test("팩 공연을 시작 순으로 읽고 무대 이름은 무대 목록에서 채우며 시간이 틀린 공연은 건너뛴다")
   func fetchFestivalSets() async throws {
     let pack = CachedFestivalPack(
