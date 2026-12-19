@@ -727,7 +727,6 @@ private extension FestivalWidgetView {
     }
   }
 
-  @ViewBuilder
   func poster() -> some View {
     GeometryReader { geometry in
       VStack(spacing: 0) {
@@ -773,7 +772,6 @@ private extension FestivalWidgetView {
     .accessibilityHidden(true)
   }
 
-  @ViewBuilder
   func posterBody() -> some View {
     // Figma: Small 패딩 12/14/12/4·간격 6, Medium 14/12/14/4·간격 2, Large 16/16/16/8·간격 6
     VStack(
@@ -921,7 +919,6 @@ private extension FestivalWidgetView {
     .foregroundStyle(assistive)
   }
 
-  @ViewBuilder
   func schedule() -> some View {
     // Figma Widget Large List: 패딩 2/14/2/14, 행 간격 10
     VStack(
@@ -1013,7 +1010,6 @@ private extension FestivalWidgetView {
     }
   }
 
-  @ViewBuilder
   func footer() -> some View {
     // Figma Widget Bar: Small 패딩 12, Medium 14, Large 16·간격 6·아이콘 13
     HStack(spacing: isLarge ? FestiCoreSpacing.marginM6 : FestiCoreSpacing.marginM8) {
@@ -1066,11 +1062,10 @@ private extension FestivalWidgetView {
     .background(renderingMode == .fullColor ? WidgetPalette.black : .clear)
   }
 
-  @ViewBuilder
   func circular() -> some View {
     // Figma Lock Screen Circular: 숫자 Bagel 26 + 단위 Pretendard Bold 9, 간격 2
     ZStack {
-      AccessoryWidgetBackground()
+      lockScreenBackdrop
       VStack(spacing: FestiCoreSpacing.marginM2) {
         if let target = entry.accessoryTarget {
           Text(
@@ -1173,9 +1168,17 @@ private extension FestivalWidgetView {
       alignment: .leading
     )
     .background(
-      AccessoryWidgetBackground()
+      lockScreenBackdrop
         .clipShape(RoundedRectangle(cornerRadius: 14))
     )
+  }
+
+  /// 잠금 화면은 vibrant라 색을 직접 줄 수 없어, 시스템 배경을 두 겹 깔아 밝은 배경화면에서도 글자가 묻히지 않게 한다.
+  var lockScreenBackdrop: some View {
+    return ZStack {
+      AccessoryWidgetBackground()
+      AccessoryWidgetBackground()
+    }
   }
 }
 
