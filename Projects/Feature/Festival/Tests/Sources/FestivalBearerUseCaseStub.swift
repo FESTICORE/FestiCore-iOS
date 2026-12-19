@@ -13,6 +13,7 @@ struct FestivalBearerUseCaseStub: BearerUseCaseInterface {
   var flags: @Sendable (String?) async throws -> [BearerOwnedFlag] = { _ in return [] }
   var board: @Sendable (String) async throws -> BearerBoard = { try await MockBearerUseCase().fetchBoard(flagID: $0) }
   var delete: @Sendable (String) async throws -> Void = { try await MockBearerUseCase().deleteFlag(flagID: $0) }
+  var invite: @Sendable (String) async throws -> BearerInvite = { try await MockBearerUseCase().inviteCoBearer(flagID: $0) }
   let unregistered = MockBearerUseCase()
 
   func fetchBearerFlags(festivalID: String?) async throws -> [BearerOwnedFlag] {
@@ -99,7 +100,7 @@ struct FestivalBearerUseCaseStub: BearerUseCaseInterface {
   func pendingStatus(flagID: String) async -> [BearerStatusRequest] { return await unregistered.pendingStatus(flagID: flagID) }
   func statusEvents(flagID: String) async -> AsyncStream<BearerOutboxEvent> { return await unregistered.statusEvents(flagID: flagID) }
   func retryPendingStatus() async { await unregistered.retryPendingStatus() }
-  func inviteCoBearer(flagID: String) async throws -> BearerInvite { return try await unregistered.inviteCoBearer(flagID: flagID) }
+  func inviteCoBearer(flagID: String) async throws -> BearerInvite { return try await invite(flagID) }
   func removeCoBearer(
     flagID: String,
     userID: String

@@ -1005,6 +1005,66 @@ struct FestivalFlagDetailFeatureTests {
     }
   }
 
+  @Test("원래 기수만 공동 기수 초대하기가 보인다")
+  func inviteMenuShowsOnlyForOwner() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    #expect(!state.showsInviteMenu)
+    state.isOwner = true
+    #expect(state.showsInviteMenu)
+    state.isOffline = true
+    #expect(!state.showsInviteMenu)
+
+    state.isOffline = false
+    state.isOwner = false
+    let store = makeStore(state: state)
+    await store.send(.view(.inviteTapped))
+  }
+
+  @Test("초대하면 코드 안내 팝업을 보인다")
+  func inviteShowsCodeAlert() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.isOwner = true
+    let invite = BearerInvite(
+      code: "ABC234",
+      expiresAt: Date(timeIntervalSince1970: 0)
+    )
+    let store = makeStore(
+      state: state,
+      bearerUseCase: FestivalBearerUseCaseStub(invite: { _ in invite })
+    )
+
+    await store.send(.view(.inviteTapped)) {
+      $0.isInvitePending = true
+    }
+    await store.receive(\.async.invite)
+    await store.receive(\.inner.invited) {
+      $0.isInvitePending = false
+      $0.inviteAlert = .coBearerInvite(code: "ABC234")
+    }
+  }
+
+  @Test("초대하지 못하면 실패 팝업을 보인다")
+  func inviteFailureShowsAlert() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.isOwner = true
+    let store = makeStore(
+      state: state,
+      bearerUseCase: FestivalBearerUseCaseStub(invite: { _ in throw BearerError.coBearerFull })
+    )
+
+    await store.send(.view(.inviteTapped)) {
+      $0.isInvitePending = true
+    }
+    await store.receive(\.async.invite)
+    await store.receive(\.inner.inviteFailed) {
+      $0.isInvitePending = false
+      $0.inviteAlert = .coBearerInviteFailed(message: FestivalFlagDetailFeature.inviteMessage(for: .coBearerFull))
+    }
+  }
+
   private nonisolated static func ownedFlag(isOwner: Bool) -> BearerOwnedFlag {
     return BearerOwnedFlag(
       festivalID: "fst_wonder",
