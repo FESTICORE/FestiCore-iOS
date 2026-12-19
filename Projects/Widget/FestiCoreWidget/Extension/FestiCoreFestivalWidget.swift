@@ -1142,6 +1142,8 @@ private extension FestivalWidgetView {
             size: 12
           ))
           .lineLimit(1)
+          // 'MOONBEAR x HERO STAGE'처럼 긴 무대 이름이 값 옆에서 잘리지 않게 글자를 줄여 보인다.
+          .minimumScaleFactor(0.7)
         Spacer(minLength: 0)
         rectangularValue()
           .font(WidgetFont.bagel(16))
@@ -1173,9 +1175,11 @@ private extension FestivalWidgetView {
     )
   }
 
-  /// 잠금 화면은 vibrant라 색을 직접 줄 수 없어, 시스템 배경을 두 겹 깔아 밝은 배경화면에서도 글자가 묻히지 않게 한다.
+  /// 잠금 화면은 vibrant라 색을 직접 줄 수 없다. 밝은 배경화면도 분기하지 않고 어두운 배경화면에서처럼 보이게
+  /// 시스템 배경을 세 겹 깔아 진한 판 위에 글자를 둔다(테스터 기기에서 밝은 사진 배경화면에 글자가 묻힌다는 제보).
   var lockScreenBackdrop: some View {
     return ZStack {
+      AccessoryWidgetBackground()
       AccessoryWidgetBackground()
       AccessoryWidgetBackground()
     }
