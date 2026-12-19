@@ -61,6 +61,7 @@ public extension FestivalLiveBoardDataDTO {
       name: profile?.name ?? status?.flagId ?? id ?? "깃발",
       status: status?.status ?? missingStatus,
       zoneID: status?.zoneId,
+      zoneLabel: status?.zoneLabel,
       activity: status?.activity,
       thumbnailURL: imageURL(profile?.thumbUrl),
       tags: profile?.tags ?? [],

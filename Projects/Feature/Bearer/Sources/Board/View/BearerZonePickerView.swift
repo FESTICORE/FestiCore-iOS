@@ -27,12 +27,13 @@ public struct BearerZonePickerView: View {
     ) {
       header
       if store.zones.isEmpty {
-        Text("받아 둔 페스티벌 정보에 존이 없어요. 라이브 보드에서 정보를 받은 뒤 다시 열어 주세요.")
+        Text("직접 입력으로 지금 있는 곳을 적어 주세요")
           .festiCoreFont(.baseFootnoteRegular)
           .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
       } else {
         zoneGrid
       }
+      labelSection
     }
     // 시트가 손잡이 아래 16pt를 두므로 위 여백은 넣지 않는다.
     .padding(
@@ -61,6 +62,29 @@ private extension BearerZonePickerView {
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+    }
+  }
+
+  var labelSection: some View {
+    return VStack(
+      alignment: .leading,
+      spacing: FestiCoreSpacing.marginM12
+    ) {
+      FCTextField(
+        text: Binding(
+          get: { store.label },
+          set: { send(.labelChanged($0)) }
+        ),
+        placeholder: "예) 2층 매점 앞"
+      )
+      .label("직접 입력")
+      .maxLength(BearerZonePickerFeature.labelLimit)
+      FCPrimaryButton(
+        "이 위치로 올리기",
+        isEnabled: store.canSubmitLabel
+      ) {
+        AnalyticsScreen.bearerZonePicker.trackAction(.submit) { send(.labelSubmitted) }
+      }
     }
   }
 

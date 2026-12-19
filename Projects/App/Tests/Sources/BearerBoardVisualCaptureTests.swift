@@ -194,7 +194,7 @@ extension FestivalS01VisualCaptureTests {
       state.lastSyncedAt = now.addingTimeInterval(-3 * 60 - 5)
       state.pending = [
         BearerStatusRequest(
-          change: .move(zoneID: "zone-1"),
+          change: .move(spot: .zone("zone-1")),
           idempotencyKey: "pending-1",
           clientAt: now
         ),
