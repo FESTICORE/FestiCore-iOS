@@ -68,6 +68,10 @@ public struct MockBearerRepository: BearerRepositoryInterface {
     throw unregistered()
   }
 
+  public func deleteFlag(flagID: String) async throws {
+    throw unregistered()
+  }
+
   private func unregistered() -> BearerError {
     reportIssue("\(dependencyName) 미등록")
     return .unavailable

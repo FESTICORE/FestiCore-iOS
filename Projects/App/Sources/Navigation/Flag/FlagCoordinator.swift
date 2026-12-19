@@ -67,6 +67,7 @@ struct FlagCoordinator {
     case reportLoginRequested
     case termsAcceptanceRequested
     case flagBlocked
+    case flagDeleted
     case blockedListRequested
   }
 
@@ -185,6 +186,14 @@ extension FlagCoordinator {
         ))),
         .send(.delegate(.flagBlocked))
       )
+
+    case let .routeAction(
+      id: _,
+      action: .detail(.delegate(.deleted(flagID)))
+    ):
+      state.routes.goBack()
+      state.directory.snapshot = state.directory.snapshot?.excludingFlags([flagID])
+      return .send(.delegate(.flagDeleted))
 
     case let .routeAction(
       id: _,

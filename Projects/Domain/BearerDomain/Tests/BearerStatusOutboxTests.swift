@@ -261,6 +261,7 @@ private actor ScriptedRepository: BearerRepositoryInterface {
   }
   func inviteCoBearer(flagID: String) async throws -> BearerInvite { throw BearerError.unavailable }
   func removeCoBearer(flagID: String, userID: String) async throws { throw BearerError.unavailable }
+  func deleteFlag(flagID: String) async throws { throw BearerError.unavailable }
   func register(_ request: BearerRegisterRequest) async throws -> BearerClaim { throw BearerError.unavailable }
   func fetchBearerFlags(festivalID: String?) async throws -> [BearerOwnedFlag] { throw BearerError.unavailable }
   func fetchPinnedFlag() async throws -> BearerPinnedFlag? { throw BearerError.unavailable }
@@ -324,6 +325,7 @@ private actor GatedRepository: BearerRepositoryInterface {
   }
   func inviteCoBearer(flagID: String) async throws -> BearerInvite { throw BearerError.unavailable }
   func removeCoBearer(flagID: String, userID: String) async throws { throw BearerError.unavailable }
+  func deleteFlag(flagID: String) async throws { throw BearerError.unavailable }
   func register(_ request: BearerRegisterRequest) async throws -> BearerClaim { throw BearerError.unavailable }
   func fetchBearerFlags(festivalID: String?) async throws -> [BearerOwnedFlag] { throw BearerError.unavailable }
   func fetchPinnedFlag() async throws -> BearerPinnedFlag? { throw BearerError.unavailable }
