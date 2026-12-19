@@ -1145,14 +1145,12 @@ private extension FestivalWidgetView {
           // 'MOONBEAR x HERO STAGE'처럼 긴 무대 이름이 값 옆에서 잘리지 않게 글자를 줄여 보인다.
           .minimumScaleFactor(0.7)
         Spacer(minLength: 0)
+        // 남은 시간(.relative)은 가장 긴 문구 폭을 요구한다. 고정 폭·우선순위를 주면 무대 라벨이 밀려 사라지므로 폭을 나눠 쓴다.
         rectangularValue()
           .font(WidgetFont.bagel(16))
           .lineLimit(1)
-          .fixedSize(
-            horizontal: true,
-            vertical: false
-          )
-          .layoutPriority(1)
+          .minimumScaleFactor(0.7)
+          .multilineTextAlignment(.trailing)
       }
     }
     .foregroundStyle(.primary)
