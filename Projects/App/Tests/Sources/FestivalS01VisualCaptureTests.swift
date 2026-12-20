@@ -17,6 +17,15 @@ import XCTest
 /// App이 소유한 로그인 시트(C-1/C-2), 상태 표시줄과 메인 탭은 실기기에서 별도로 검증한다.
 @MainActor
 final class FestivalS01VisualCaptureTests: XCTestCase {
+  /// 시각 자료가 필요할 때만 켠다(`TEST_RUNNER_FESTICORE_VISUAL_CAPTURE=1`).
+  /// 큰 창을 여러 번 띄워 CI 러너에서 호스트 앱이 강제 종료(signal term·kill)되며 실패해 기본은 건너뛴다.
+  override func setUpWithError() throws {
+    try XCTSkipUnless(
+      ProcessInfo.processInfo.environment["FESTICORE_VISUAL_CAPTURE"] == "1",
+      "시각 캡처는 FESTICORE_VISUAL_CAPTURE=1일 때만 만든다."
+    )
+  }
+
   func testCaptureLiveBoardStates() async throws {
     for scenario in Scenario.allCases {
       let state = try fixture(scenario)
