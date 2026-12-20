@@ -13,6 +13,7 @@ import ComposableArchitecture
 import FeatureAssembly
 import FestiCoreAds
 import FestiCoreAnalytics
+import FestiCoreMetricsInterface
 import FestiCoreStorageInterface
 import FestivalDomainInterface
 import FestiCoreUtility
@@ -37,6 +38,7 @@ struct FestiCoreApp: App {
 
 private struct RootView: View {
   let appDelegate: AppDelegate
+  @Dependency(\.metricsRecorder) private var metricsRecorder
   @State private var store = Store(initialState: AppCoordinator.State()) {
     AppCoordinator()
   } withDependencies: {
@@ -69,7 +71,17 @@ private struct RootView: View {
       .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
         Task { await refreshNotificationPermission() }
       }
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+        // 백그라운드에서 멈추기 전에 쌓인 운영 지표를 보낸다.
+        let recorder = metricsRecorder
+        Task { @MainActor in
+          let task = UIApplication.shared.beginBackgroundTask(withName: "metrics.flush")
+          await recorder.flush()
+          UIApplication.shared.endBackgroundTask(task)
+        }
+      }
       .onAppear {
+        ColdStartMetric.recordOnce(to: metricsRecorder)
         appDelegate.remoteContentHandler = { request in
           let task = store.send(.view(.remoteContentChanged))
           Task { @MainActor in

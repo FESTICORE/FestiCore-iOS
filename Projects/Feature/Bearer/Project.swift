@@ -23,6 +23,10 @@ let project = Project.makeModule(
       .analytics,
       .interface
     ),
+    .service(
+      .metrics,
+      .interface
+    ),
     .ui(.designSystem),
     .ui(.sharedUI),
     .SPM.composableArchitecture,

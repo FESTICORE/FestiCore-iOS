@@ -9,6 +9,7 @@ import BearerDomainInterface
 import BearerInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
+import FestiCoreMetricsInterface
 import FestiCoreSharedUI
 import Foundation
 
@@ -163,6 +164,7 @@ public struct BearerBoardFeature {
   }
 
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
+  @Dependency(\.metricsRecorder) private var metricsRecorder
   @Dependency(\.bearerUseCase) private var bearerUseCase
   @Dependency(\.date) private var date
   @Dependency(\.continuousClock) private var clock
@@ -363,6 +365,12 @@ extension BearerBoardFeature {
     case .enqueue(let request):
       guard let ownerUserID = state.viewerUserID else { return .none }
       let flagID = state.flagID
+      // 깃발 상태·위치 변경은 모두 오프라인 대기열을 거쳐 보낸다.
+      metricsRecorder.record(MetricEvent(
+        .statusUpdate,
+        festivalID: state.festivalID,
+        props: ["kind": .string("flag"), "queued": .bool(true)]
+      ))
       return .run { _ in
         await bearerUseCase.enqueueStatus(flagID: flagID, ownerUserID: ownerUserID, request: request)
       }

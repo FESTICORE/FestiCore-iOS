@@ -1,6 +1,7 @@
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestiCoreLocationInterface
+import FestiCoreMetricsInterface
 import FestivalDomainInterface
 import FestiCorePackInterface
 import FestiCoreSharedUI
@@ -547,6 +548,7 @@ public struct FestivalFeature {
   @Dependency(\.locationClient) var locationClient
   @Dependency(\.appleMapsClient) var appleMapsClient
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
+  @Dependency(\.metricsRecorder) private var metricsRecorder
 
   public var body: some ReducerOf<Self> {
     Scope(
@@ -1617,6 +1619,7 @@ extension FestivalFeature {
       state.isLoadingMoreCatalog = false
       if state.connection != .live {
         state.imageRetryPending = true
+        recordOfflineOpen(state)
         state.connection = .offline
       }
       return .none
@@ -1697,6 +1700,7 @@ extension FestivalFeature {
       guard state.selectedFestivalID == id else { return .none }
       state.imageRetryPending = true
       state.packWatchFailed = true
+      recordOfflineOpen(state)
       state.connection = .offline
       return .none
 
@@ -2321,6 +2325,16 @@ extension FestivalFeature {
       id: CancelID.mySchedule,
       cancelInFlight: true
     )
+  }
+
+  /// 라이브 보드가 오프라인으로 바뀌는 처음 한 번만 서버 운영 지표 offline.open을 남긴다.
+  private func recordOfflineOpen(_ state: State) {
+    guard state.connection != .offline else { return }
+    metricsRecorder.record(MetricEvent(
+      .offlineOpen,
+      festivalID: state.selectedFestivalID,
+      props: ["screen": .string("live_board")]
+    ))
   }
 
   private func watchSelectedPack(_ state: State) -> Effect<Action> {

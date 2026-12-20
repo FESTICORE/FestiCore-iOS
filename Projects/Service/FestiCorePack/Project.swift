@@ -12,6 +12,10 @@ let project = Project.makeModule(
       .interface
     ),
     .service(.apiEndpoint),
+    .service(
+      .metrics,
+      .interface
+    ),
     .SPM.sqliteData
   ],
   hasTests: true,

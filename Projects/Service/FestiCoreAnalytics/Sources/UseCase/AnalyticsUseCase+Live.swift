@@ -10,6 +10,7 @@ import Foundation
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestiCoreLogger
+import FestiCoreMetricsInterface
 import FestiCoreStorageInterface
 import FirebaseAnalytics
 import Mixpanel
@@ -81,6 +82,8 @@ extension AnalyticsUseCase: DependencyKey {
       SentrySDK.setUser(user)
     },
     track: { event in
+      // 서버 운영 지표는 사용자 식별 없이 기기 단위로 쌓이므로 분석 수집 동의와 별개로 보낸다.
+      recordScreenOpenMetric(event)
       guard collectionEnabled() else { return }
       let name = eventName(event)
       let properties = eventProperties(event)
@@ -115,6 +118,26 @@ extension AnalyticsUseCase: DependencyKey {
       FestiCoreAnalyticsConfiguration.applyCollectionPreference()
     }
     )
+  }
+
+  /// 주요 화면 진입을 서버 운영 지표(screen.open)로 보낸다. 축제 ID는 기록기가 선택한 축제로 채운다.
+  private static func recordScreenOpenMetric(_ event: AnalyticsEvent) {
+    switch event {
+    case let .screenView(screen, _):
+      switch screen {
+      case .festivalList, .festivalFlag, .flagDetail, .liveBoard, .timetable, .crew,
+           .notificationInbox, .prepGuide, .zoneMap:
+        @Dependency(\.metricsRecorder) var metrics
+        metrics.record(MetricEvent(
+          .screenOpen,
+          props: ["screen": .string(screen.rawValue)]
+        ))
+      default:
+        break
+      }
+    default:
+      break
+    }
   }
 
   /// 추적한 사용자 동작을 Sentry에도 남긴다. breadcrumb는 이슈 맥락, 카운트는 추이용이다.

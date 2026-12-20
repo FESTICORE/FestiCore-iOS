@@ -57,6 +57,10 @@ let project = Project.makeAppModule(
     .service(.assembly),
     .service(.config),
     .service(.device, .interface),
+    .service(
+      .metrics,
+      .interface
+    ),
     .widget(.liveActivity),
     .appExtension(.notificationService),
     .SPM.composableArchitecture,
