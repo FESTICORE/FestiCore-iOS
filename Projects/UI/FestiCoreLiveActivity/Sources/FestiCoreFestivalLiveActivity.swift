@@ -23,6 +23,7 @@ public struct FestiCoreFestivalPushToken: Equatable, Sendable {
 public struct FestiCoreFestivalActivitySummary: Equatable, Sendable {
   public let id: String
   public let festivalID: String
+  public let festivalName: String
   public let state: ActivityState
   public let phase: FestiCoreFestivalActivityAttributes.ContentState.Phase
   public let startDate: Date
@@ -34,10 +35,12 @@ public struct FestiCoreFestivalActivitySummary: Equatable, Sendable {
     state: ActivityState,
     phase: FestiCoreFestivalActivityAttributes.ContentState.Phase,
     startDate: Date,
-    endDate: Date?
+    endDate: Date?,
+    festivalName: String = ""
   ) {
     self.id = id
     self.festivalID = festivalID
+    self.festivalName = festivalName
     self.state = state
     self.phase = phase
     self.startDate = startDate
@@ -64,7 +67,8 @@ public enum FestiCoreFestivalLiveActivity {
         state: activity.activityState,
         phase: activity.content.state.phase,
         startDate: activity.content.state.startDate,
-        endDate: activity.content.state.endDate
+        endDate: activity.content.state.endDate,
+        festivalName: activity.attributes.festivalName
       )
     }
   }

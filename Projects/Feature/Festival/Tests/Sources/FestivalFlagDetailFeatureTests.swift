@@ -900,6 +900,27 @@ struct FestivalFlagDetailFeatureTests {
     await store.receive(\.delegate.festivalTransferRequested)
   }
 
+  @Test("내 깃발이면 기수 보드를 누를 때 부모에 깃발의 페스티벌과 함께 기수 보드를 요청한다")
+  func bearerBoardTappedRequestsBoard() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.boardFestivalID = "fst_wonder"
+    let store = makeStore(state: state)
+
+    await store.send(.view(.bearerBoardTapped))
+    await store.receive(\.delegate.bearerBoardRequested)
+  }
+
+  @Test("내 깃발이 아니면 기수 보드를 눌러도 아무것도 하지 않는다")
+  func bearerBoardHiddenForViewer() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    let store = makeStore(state: state)
+
+    #expect(!store.state.showsBearerBoardButton)
+    await store.send(.view(.bearerBoardTapped))
+  }
+
   @Test("옮긴 뒤에는 상세를 다시 불러오고 완료 안내를 보인다")
   func transferredReloads() async {
     var state = Self.state()

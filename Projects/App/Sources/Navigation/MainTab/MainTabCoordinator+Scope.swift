@@ -204,6 +204,16 @@ extension MainTabCoordinator {
         .send(.profileCoordinator(.profile(.view(.bearerFlagsRefreshRequested))))
       )
 
+    case let .delegate(.bearerBoardRequested(
+      festivalID,
+      flagID
+    )):
+      return .send(.flagCoordinator(.navigation(.showBearerBoard(
+        festivalID: festivalID,
+        flagID: flagID,
+        viewerUserID: state.authFlow.verifiedUserID
+      ))))
+
     case .delegate(.blockedListRequested):
       return .concatenate(
         .send(.selectTab(.my)),
