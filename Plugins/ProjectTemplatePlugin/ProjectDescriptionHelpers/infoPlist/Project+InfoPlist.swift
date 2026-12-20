@@ -68,6 +68,11 @@ public extension InfoPlist {
         .string("귀가 카드에서 지금 위치부터 역·셔틀 정류장까지 걸어서 걸리는 시간을 Apple 지도로 계산하는 데 사용해요.")
       )
       .set("NSSupportsLiveActivities", .boolean(true))
+      // 무대가 바뀔 때마다 우선순위 10 갱신을 받으므로 시스템 갱신 예산을 늘린다.
+      .set(
+        "NSSupportsLiveActivitiesFrequentUpdates",
+        .boolean(true)
+      )
       .set(
         "UIBackgroundModes",
         .array([.string("remote-notification")])

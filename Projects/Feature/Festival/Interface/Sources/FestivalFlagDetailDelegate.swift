@@ -28,6 +28,11 @@ public enum FestivalFlagDetailDelegate: Equatable, Sendable {
     flagID: String,
     festivalID: String
   )
+  /// 내 깃발의 '기수 보드'. 부모가 기수 보드를 띄운다.
+  case bearerBoardRequested(
+    festivalID: String,
+    flagID: String
+  )
   /// 상세에서 팔로우를 바꿨다. 부모가 깃발 목록 카드에 같은 값을 반영한다.
   case followChanged(
     flagID: String,

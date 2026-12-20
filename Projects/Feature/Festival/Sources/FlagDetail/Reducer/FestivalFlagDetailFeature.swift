@@ -77,6 +77,8 @@ public struct FestivalFlagDetailFeature {
     public var isOwner = false
     /// 내가 원래 기수이고 공동 기수가 없을 때 깃발의 지금 페스티벌. 있으면 '다른 페스티벌로 옮기기'를 보인다.
     public var transferFestivalID: String?
+    /// 내가 원래 기수·공동 기수인 깃발의 페스티벌. 있으면 '기수 보드'를 보인다.
+    public var boardFestivalID: String?
     public var toast: Toast?
     public var now: Date
     @Presents public var destination: Destination.State?
@@ -129,6 +131,7 @@ public struct FestivalFlagDetailFeature {
     case transferTapped
     case deleteTapped
     case inviteTapped
+    case bearerBoardTapped
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
     /// 부모가 축제 팩·내 일정·계정이 바뀌었을 때 보내는 새 표시 입력.
@@ -159,7 +162,8 @@ public struct FestivalFlagDetailFeature {
       detail: FestivalFlagDetail,
       at: Date,
       isOwner: Bool,
-      transferFestivalID: String?
+      transferFestivalID: String?,
+      boardFestivalID: String? = nil
     )
     case loadFailed(
       generation: Int,
@@ -405,6 +409,13 @@ extension FestivalFlagDetailFeature {
         festivalID: festivalID
       )))
 
+    case .bearerBoardTapped:
+      guard state.showsBearerBoardButton, let festivalID = state.boardFestivalID else { return .none }
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: state.flagID
+      )))
+
     case .deleteTapped:
       guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
       state.deleteAlert = .deleteOwnFlag()
@@ -443,6 +454,7 @@ extension FestivalFlagDetailFeature {
     state.isInvitePending = false
     state.isOwner = false
     state.transferFestivalID = nil
+    state.boardFestivalID = nil
     state.pin = State.PinState()
     state.destination = nil
     state.blockAlert = nil
@@ -489,7 +501,8 @@ extension FestivalFlagDetailFeature {
             detail: detail,
             at: date.now,
             isOwner: ownership.isOwner,
-            transferFestivalID: ownership.transferFestivalID
+            transferFestivalID: ownership.transferFestivalID,
+            boardFestivalID: ownership.boardFestivalID
           )))
         } catch let error as FestivalFlagDetailError {
           await send(.inner(.loadFailed(
@@ -663,12 +676,14 @@ extension FestivalFlagDetailFeature {
       detail,
       at,
       isOwner,
-      transferFestivalID
+      transferFestivalID,
+      boardFestivalID
     ):
       guard generation == state.loadGeneration else { return .none }
       state.content = .loaded(detail)
       state.isOwner = isOwner
       state.transferFestivalID = transferFestivalID
+      state.boardFestivalID = boardFestivalID
       state.lastLoadedAt = at
       state.now = at
       state.isOffline = false
@@ -692,6 +707,7 @@ extension FestivalFlagDetailFeature {
         state.inviteAlert = nil
         state.isOwner = false
         state.transferFestivalID = nil
+        state.boardFestivalID = nil
       } else if error == .notFound {
         state.content = .failed(.notFound)
         state.isOffline = false
@@ -937,6 +953,11 @@ extension FestivalFlagDetailFeature.State {
     return detail != nil && transferFestivalID != nil && !isOffline
   }
 
+  /// '기수 보드'는 내가 원래 기수·공동 기수인 깃발을 연결된 상태에서 볼 때만 보인다.
+  public var showsBearerBoardButton: Bool {
+    return detail != nil && boardFestivalID != nil && !isOffline
+  }
+
   /// '깃발 삭제'는 내가 원래 기수인 깃발을 연결된 상태에서 볼 때만 보인다. 공동 기수에게는 숨긴다.
   public var showsDeleteMenu: Bool {
     return detail != nil && isOwner && !isOffline
@@ -1062,19 +1083,26 @@ extension FestivalFlagDetailFeature {
     bearerUseCase: any BearerUseCaseInterface
   ) async -> Ownership {
     guard let owned = try? await bearerUseCase.fetchBearerFlags(festivalID: nil)
-      .first(where: { $0.id == flagID }),
-      owned.isOwner else { return Ownership() }
+      .first(where: { $0.id == flagID }) else { return Ownership() }
+    guard owned.isOwner else { return Ownership(boardFestivalID: owned.festivalID) }
     guard let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
-          board.coBearers.isEmpty else { return Ownership(isOwner: true) }
+          board.coBearers.isEmpty else {
+      return Ownership(
+        isOwner: true,
+        boardFestivalID: owned.festivalID
+      )
+    }
     return Ownership(
       isOwner: true,
-      transferFestivalID: owned.festivalID
+      transferFestivalID: owned.festivalID,
+      boardFestivalID: owned.festivalID
     )
   }
 
   struct Ownership {
     var isOwner = false
     var transferFestivalID: String?
+    var boardFestivalID: String?
   }
 }
 

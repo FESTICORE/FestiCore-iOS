@@ -161,6 +161,10 @@ private extension FestivalFlagDetailView {
           alignment: .leading,
           spacing: FestiCoreSpacing.paddingP20
         ) {
+          if store.showsBearerBoardButton {
+            bearerBoardButton
+          }
+
           VStack(spacing: Metric.nowSectionSpacing) {
             nowCard()
 
@@ -314,6 +318,14 @@ private extension FestivalFlagDetailView {
       )
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
     }
+  }
+
+  /// 내 깃발(원래 기수·공동 기수)에만 보이는 기수 보드 진입. 시안이 없어 기본 버튼을 쓴다.
+  var bearerBoardButton: some View {
+    return FCButton("기수 보드 열기") { AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.bearerBoardTapped) } }
+      .style(.primary)
+      .size(.large)
+      .isFullWidth(true)
   }
 
   /// 내 깃발(원래 기수·공동 기수 없음)에만 보이는 '다른 페스티벌로 옮기기'. 신고 줄과 같은 스타일이다.
