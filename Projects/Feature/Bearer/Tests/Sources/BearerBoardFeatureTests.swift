@@ -137,7 +137,11 @@ struct BearerBoardFeatureTests {
     let (events, continuation) = AsyncStream.makeStream(of: BearerOutboxEvent.self)
     let retried = LockIsolated(0)
     let pending = [
-      BearerStatusRequest(change: .move(zoneID: "zone_b"), idempotencyKey: "key-1", clientAt: now),
+      BearerStatusRequest(
+        change: .move(spot: .zone("zone_b")),
+        idempotencyKey: "key-1",
+        clientAt: now
+      ),
       BearerStatusRequest(change: .rest, idempotencyKey: "key-2", clientAt: now.addingTimeInterval(1))
     ]
     let active = board(.active)
@@ -259,8 +263,8 @@ struct BearerBoardFeatureTests {
       $0.sheet = .startZone
       $0.destination = .zonePicker(.init(zones: zones, selectedZoneID: "zone_a"))
     }
-    await store.send(.destination(.presented(.zonePicker(.delegate(.picked("zone_a")))))) {
-      $0.sheet = .startActivity(zoneID: "zone_a")
+    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.zone("zone_a"))))))) {
+      $0.sheet = .startActivity(spot: .zone("zone_a"))
       $0.destination = .activityPicker(.init(selected: nil))
     }
     await store.send(.destination(.presented(.activityPicker(.delegate(.picked(.sing)))))) {
@@ -270,7 +274,63 @@ struct BearerBoardFeatureTests {
       $0.current?.zoneID = "zone_a"
       $0.current?.activity = .sing
       $0.lastActivity = .sing
-      $0.pending = [BearerStatusRequest(change: .start(zoneID: "zone_a", activity: .sing), idempotencyKey: "key-1", clientAt: now)]
+      $0.pending = [
+        BearerStatusRequest(
+          change: .start(
+            spot: .zone("zone_a"),
+            activity: .sing
+          ),
+          idempotencyKey: "key-1",
+          clientAt: now
+        )
+      ]
+    }
+    await store.skipInFlightEffects()
+  }
+
+  @Test("직접 쓴 위치로 옮기면 존 대신 그 글자로 올리고 입력칸에 미리 채운다")
+  func moveToLabel() async {
+    let store = TestStore(initialState: loaded(board(.active))) {
+      BearerBoardFeature()
+    } withDependencies: {
+      $0.date = .constant(now)
+      $0.continuousClock = TestClock()
+      $0.bearerUseCase = BearerUseCaseStub(
+        makeStatusRequest: requests(),
+        enqueueStatus: { _, _, _ in }
+      )
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.zoneTapped)) {
+      $0.sheet = .move
+      $0.destination = .zonePicker(.init(
+        zones: zones,
+        selectedZoneID: "zone_a"
+      ))
+    }
+    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.label("2층 매점 앞"))))))) {
+      $0.destination = nil
+      $0.sheet = nil
+      $0.current?.zoneID = nil
+      $0.current?.zoneLabel = "2층 매점 앞"
+      $0.pending = [
+        BearerStatusRequest(
+          change: .move(spot: .label("2층 매점 앞")),
+          idempotencyKey: "key-1",
+          clientAt: now
+        )
+      ]
+    }
+    #expect(store.state.current.map(store.state.placeName(of:)) == "2층 매점 앞")
+
+    await store.send(.view(.zoneTapped)) {
+      $0.sheet = .move
+      $0.destination = .zonePicker(.init(
+        zones: zones,
+        selectedZoneID: nil,
+        label: "2층 매점 앞"
+      ))
     }
     await store.skipInFlightEffects()
   }

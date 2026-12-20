@@ -44,6 +44,13 @@ public struct BearerProfileView: View {
       }
     }
     .fcAlert($store.scope(state: \.destination?.alert, action: \.destination.alert))
+    .fcAlert(
+      $store.scope(
+        state: \.deleteAlert,
+        action: \.deleteAlert
+      ),
+      textAlignment: .center
+    )
     .onAppear { send(.onAppear) }
     .festiAnalyticsScreen(.bearerProfile)
   }
@@ -88,6 +95,9 @@ extension BearerProfileView {
                 .festiCoreFont(.baseFootnoteRegular)
                 .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
             }
+            if store.showsDeleteMenu {
+              deleteButton
+            }
           }
           .padding(FestiCoreSpacing.paddingP16)
           // Figma S10 Contents 아래 여백 32 = 공통 16 + 16
@@ -112,6 +122,20 @@ extension BearerProfileView {
         }
       }
     }
+  }
+
+  /// 원래 기수에게만 보이는 '깃발 삭제'. 깃발 상세와 같은 스타일이고 누르면 되돌릴 수 없다는 확인 팝업을 띄운다.
+  private var deleteButton: some View {
+    return Button { AnalyticsScreen.bearerProfile.trackAction(.delete) { send(.deleteTapped) } } label: {
+      Text("깃발 삭제")
+        .festiCoreFont(.baseFootnoteMedium)
+        .festiCoreLineBox(.baseFootnoteMedium)
+        .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(store.isDeletePending)
   }
 
   @ViewBuilder

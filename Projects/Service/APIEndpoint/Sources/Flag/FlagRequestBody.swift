@@ -11,6 +11,8 @@ import Foundation
 public struct FlagStatusBody: Encodable, Sendable, Equatable {
   public let clientAt: String
   public let zoneId: String?
+  /// 존 대신 직접 쓴 위치. `zoneId`와 함께 보내지 않는다.
+  public let zoneLabel: String?
   public let activity: String?
   public let status: String?
   public let restart: Bool?
@@ -18,12 +20,14 @@ public struct FlagStatusBody: Encodable, Sendable, Equatable {
   public init(
     clientAt: String,
     zoneId: String? = nil,
+    zoneLabel: String? = nil,
     activity: String? = nil,
     status: String? = nil,
     restart: Bool? = nil
   ) {
     self.clientAt = clientAt
     self.zoneId = zoneId
+    self.zoneLabel = zoneLabel
     self.activity = activity
     self.status = status
     self.restart = restart

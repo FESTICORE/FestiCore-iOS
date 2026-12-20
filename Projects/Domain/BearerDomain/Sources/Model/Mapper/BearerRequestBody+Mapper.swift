@@ -14,19 +14,47 @@ extension BearerStatusRequest {
   var body: FlagStatusBody {
     let clientAt = BearerDateFormat.string(from: clientAt)
     switch change {
-    case let .start(zoneID, activity):
-      return FlagStatusBody(clientAt: clientAt, zoneId: zoneID, activity: activity.rawValue)
-    case let .move(zoneID):
-      return FlagStatusBody(clientAt: clientAt, zoneId: zoneID)
+    case let .start(spot, activity):
+      return FlagStatusBody(
+        clientAt: clientAt,
+        zoneId: spot.zoneID,
+        zoneLabel: spot.zoneLabel,
+        activity: activity.rawValue
+      )
+    case let .move(spot):
+      return FlagStatusBody(
+        clientAt: clientAt,
+        zoneId: spot.zoneID,
+        zoneLabel: spot.zoneLabel
+      )
     case let .activity(activity):
       return FlagStatusBody(clientAt: clientAt, activity: activity.rawValue)
     case .rest:
       return FlagStatusBody(clientAt: clientAt, status: "resting")
     case .end:
       return FlagStatusBody(clientAt: clientAt, status: "ended")
-    case let .restart(zoneID, activity):
-      return FlagStatusBody(clientAt: clientAt, zoneId: zoneID, activity: activity.rawValue, restart: true)
+    case let .restart(spot, activity):
+      return FlagStatusBody(
+        clientAt: clientAt,
+        zoneId: spot.zoneID,
+        zoneLabel: spot.zoneLabel,
+        activity: activity.rawValue,
+        restart: true
+      )
     }
+  }
+}
+
+extension BearerZoneSpot {
+  /// 서버는 `zoneId`와 `zoneLabel`을 함께 받지 않으므로 하나만 채운다.
+  var zoneID: String? {
+    guard case let .zone(id) = self else { return nil }
+    return id
+  }
+
+  var zoneLabel: String? {
+    guard case let .label(label) = self else { return nil }
+    return label
   }
 }
 

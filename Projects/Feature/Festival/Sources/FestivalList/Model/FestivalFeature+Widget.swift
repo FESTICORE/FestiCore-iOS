@@ -105,7 +105,7 @@ extension FestivalFeature.State {
     guard let pinnedID = board.pinnedFlagID,
           let flag = board.followedFlags.first(where: { $0.id == pinnedID }) else { return nil }
     let details = [
-      document?.zoneName(for: flag.zoneID),
+      flag.zoneLabel ?? document?.zoneName(for: flag.zoneID),
       flag.activity.flatMap(FestivalLiveBoardPresentation.tagText),
     ].compactMap { $0 }
     guard !details.isEmpty else { return nil }

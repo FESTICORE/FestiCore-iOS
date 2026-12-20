@@ -21,6 +21,7 @@ let project = Project.makeModule(
     .service(.auth),
     .service(.device),
     .service(.festivalCatalog),
+    .service(.metrics),
     .service(.pack),
     .SPM.dependencies
   ],

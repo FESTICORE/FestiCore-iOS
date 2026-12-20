@@ -9,6 +9,7 @@ import BearerDomainInterface
 import BearerInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
+import FestiCoreMetricsInterface
 import FestiCoreSharedUI
 import Foundation
 
@@ -60,6 +61,8 @@ public struct BearerBoardFeature {
   public struct Current: Equatable, Sendable {
     public var lifecycle: BearerFlagLifecycle
     public var zoneID: String?
+    /// 존 대신 직접 쓴 위치
+    public var zoneLabel: String?
     public var activity: BearerActivity?
     public var updatedAt: Date
     public var updatedBy: BearerCoBearer?
@@ -67,6 +70,7 @@ public struct BearerBoardFeature {
     init(_ status: BearerFlagStatus) {
       lifecycle = status.lifecycle
       zoneID = status.zoneID
+      zoneLabel = status.zoneLabel
       activity = status.activity
       updatedAt = status.updatedAt
       updatedBy = status.updatedBy
@@ -78,9 +82,9 @@ public struct BearerBoardFeature {
     case move
     case changeActivity
     case startZone
-    case startActivity(zoneID: String)
+    case startActivity(spot: BearerZoneSpot)
     case restartZone
-    case restartActivity(zoneID: String)
+    case restartActivity(spot: BearerZoneSpot)
   }
 
   /// Figma S09 D 누른 직후 1초 확인
@@ -160,6 +164,7 @@ public struct BearerBoardFeature {
   }
 
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
+  @Dependency(\.metricsRecorder) private var metricsRecorder
   @Dependency(\.bearerUseCase) private var bearerUseCase
   @Dependency(\.date) private var date
   @Dependency(\.continuousClock) private var clock
@@ -187,11 +192,38 @@ public struct BearerBoardFeature {
   }
 }
 
+extension BearerBoardFeature.Current {
+  /// 지금 올린 위치. 서버는 존과 직접 쓴 위치 중 하나만 둔다.
+  var spot: BearerZoneSpot? {
+    get {
+      return zoneLabel.map(BearerZoneSpot.label) ?? zoneID.map(BearerZoneSpot.zone)
+    }
+    set {
+      switch newValue {
+      case .zone(let id)?:
+        zoneID = id
+        zoneLabel = nil
+      case .label(let label)?:
+        zoneID = nil
+        zoneLabel = label
+      case nil:
+        zoneID = nil
+        zoneLabel = nil
+      }
+    }
+  }
+}
+
 extension BearerBoardFeature.State {
   public var zones: [BearerZone] { festival?.zones ?? [] }
 
   public func zoneName(for zoneID: String?) -> String? {
     festival?.zoneName(for: zoneID)
+  }
+
+  /// 직접 쓴 위치가 있으면 그 글자, 없으면 존 이름이다.
+  public func placeName(of current: BearerBoardFeature.Current) -> String? {
+    return current.zoneLabel ?? zoneName(for: current.zoneID)
   }
 
   /// 오늘 재시작을 이미 썼는지. 보내기 전 재시작도 포함한다.
@@ -250,7 +282,12 @@ extension BearerBoardFeature {
       guard let current = state.current, current.lifecycle == .active || current.lifecycle == .resting else {
         return .none
       }
-      return presentZonePicker(&state, for: .move, selected: current.zoneID)
+      return presentZonePicker(
+        &state,
+        for: .move,
+        selected: current.zoneID,
+        label: current.zoneLabel
+      )
 
     case .activityTapped:
       guard let current = state.current, current.lifecycle == .active || current.lifecycle == .resting else {
@@ -328,6 +365,12 @@ extension BearerBoardFeature {
     case .enqueue(let request):
       guard let ownerUserID = state.viewerUserID else { return .none }
       let flagID = state.flagID
+      // 깃발 상태·위치 변경은 모두 오프라인 대기열을 거쳐 보낸다.
+      metricsRecorder.record(MetricEvent(
+        .statusUpdate,
+        festivalID: state.festivalID,
+        props: ["kind": .string("flag"), "queued": .bool(true)]
+      ))
       return .run { _ in
         await bearerUseCase.enqueueStatus(flagID: flagID, ownerUserID: ownerUserID, request: request)
       }
@@ -428,20 +471,23 @@ extension BearerBoardFeature {
     action: PresentationAction<Destination.Action>
   ) -> Effect<Action> {
     switch action {
-    case .presented(.zonePicker(.delegate(.picked(let zoneID)))):
+    case .presented(.zonePicker(.delegate(.picked(let spot)))):
       let sheet = state.sheet
       state.destination = nil
       switch sheet {
       case .move?:
         state.sheet = nil
-        guard zoneID != state.current?.zoneID else { return .none }
-        return enqueue(&state, .move(zoneID: zoneID))
+        guard spot != state.current?.spot else { return .none }
+        return enqueue(
+          &state,
+          .move(spot: spot)
+        )
       case .startZone?:
-        state.sheet = .startActivity(zoneID: zoneID)
+        state.sheet = .startActivity(spot: spot)
         state.destination = .activityPicker(.init(selected: state.lastActivity))
         return .none
       case .restartZone?:
-        state.sheet = .restartActivity(zoneID: zoneID)
+        state.sheet = .restartActivity(spot: spot)
         state.destination = .activityPicker(.init(selected: state.lastActivity))
         return .none
       default:
@@ -457,10 +503,22 @@ extension BearerBoardFeature {
       case .changeActivity?:
         guard state.current?.lifecycle == .resting || activity != state.current?.activity else { return .none }
         return enqueue(&state, .activity(activity))
-      case .startActivity(let zoneID)?:
-        return enqueue(&state, .start(zoneID: zoneID, activity: activity))
-      case .restartActivity(let zoneID)?:
-        return enqueue(&state, .restart(zoneID: zoneID, activity: activity))
+      case .startActivity(let spot)?:
+        return enqueue(
+          &state,
+          .start(
+            spot: spot,
+            activity: activity
+          )
+        )
+      case .restartActivity(let spot)?:
+        return enqueue(
+          &state,
+          .restart(
+            spot: spot,
+            activity: activity
+          )
+        )
       default:
         return .none
       }
@@ -510,9 +568,20 @@ extension BearerBoardFeature {
 }
 
 extension BearerBoardFeature {
-  private func presentZonePicker(_ state: inout State, for sheet: Sheet, selected: String?) -> Effect<Action> {
+  private func presentZonePicker(
+    _ state: inout State,
+    for sheet: Sheet,
+    selected: String?,
+    label: String? = nil
+  ) -> Effect<Action> {
     state.sheet = sheet
-    state.destination = .zonePicker(.init(zones: state.zones, selectedZoneID: selected))
+    state.destination = .zonePicker(
+      .init(
+        zones: state.zones,
+        selectedZoneID: selected,
+        label: label
+      )
+    )
     return .none
   }
 
@@ -547,12 +616,12 @@ extension BearerBoardFeature {
 
   private func apply(_ change: BearerStatusChange, to current: inout Current, at date: Date) {
     switch change {
-    case let .start(zoneID, activity), let .restart(zoneID, activity):
+    case let .start(spot, activity), let .restart(spot, activity):
       current.lifecycle = .active
-      current.zoneID = zoneID
+      current.spot = spot
       current.activity = activity
-    case .move(let zoneID):
-      current.zoneID = zoneID
+    case .move(let spot):
+      current.spot = spot
     case .activity(let activity):
       current.lifecycle = .active
       current.activity = activity
@@ -561,7 +630,7 @@ extension BearerBoardFeature {
       current.activity = nil
     case .end:
       current.lifecycle = .ended
-      current.zoneID = nil
+      current.spot = nil
       current.activity = nil
     }
     current.updatedAt = date
@@ -585,7 +654,8 @@ extension BearerBoardFeature {
     switch change {
     case .start: return "깃발을 올렸어요"
     case .restart: return "깃발을 다시 올렸어요"
-    case .move(let zoneID): return "\((state.zoneName(for: zoneID) ?? "새 존").withEuro) 바뀌었어요"
+    case .move(.zone(let zoneID)): return "\((state.zoneName(for: zoneID) ?? "새 존").withEuro) 바뀌었어요"
+    case .move(.label(let label)): return "\(label.withEuro) 바뀌었어요"
     case .activity(let activity): return "\(activity.title.withEuro) 바뀌었어요"
     case .rest: return "쉬는 중으로 바뀌었어요"
     case .end: return "오늘 깃발을 내렸어요"

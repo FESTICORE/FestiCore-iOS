@@ -75,6 +75,7 @@ public enum ServiceModule: String, CaseIterable {
   case config = "FestiCoreConfig"
   case festivalCatalog = "FestiCoreFestivalCatalog"
   case device = "FestiCoreDevice"
+  case metrics = "FestiCoreMetrics"
   case pack = "FestiCorePack"
   case assembly = "ServiceAssembly"
 

@@ -197,6 +197,23 @@ extension MainTabCoordinator {
     case .delegate(.flagBlocked):
       return refreshBlockedFlagLists(state: state)
 
+    case .delegate(.flagDeleted):
+      // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 다시 읽는다.
+      return .merge(
+        refreshBlockedFlagLists(state: state),
+        .send(.profileCoordinator(.profile(.view(.bearerFlagsRefreshRequested))))
+      )
+
+    case let .delegate(.bearerBoardRequested(
+      festivalID,
+      flagID
+    )):
+      return .send(.flagCoordinator(.navigation(.showBearerBoard(
+        festivalID: festivalID,
+        flagID: flagID,
+        viewerUserID: state.authFlow.verifiedUserID
+      ))))
+
     case .delegate(.blockedListRequested):
       return .concatenate(
         .send(.selectTab(.my)),
@@ -241,13 +258,15 @@ extension MainTabCoordinator {
 
     case let .profile(.delegate(.bearerProfileRequested(
       festivalID,
-      flagID
+      flagID,
+      isOwner
     ))):
       state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
         festivalID: festivalID,
         flagID: flagID,
         viewerUserID: state.authFlow.verifiedUserID,
-        opensBoard: false
+        opensBoard: false,
+        isOwner: isOwner
       )
       return .none
 
@@ -338,6 +357,17 @@ extension MainTabCoordinator {
           host: host
         ),
         refreshFlags
+      )
+
+    case .flagDeleted:
+      // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 흐름을 닫고 다시 읽는다.
+      return .merge(
+        closeBearerFlow(
+          state: &state,
+          host: host
+        ),
+        refreshFlags,
+        refreshBlockedFlagLists(state: state)
       )
 
     case let .festivalPinRequested(festivalID):

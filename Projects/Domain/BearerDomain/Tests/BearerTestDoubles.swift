@@ -180,10 +180,14 @@ struct StubDeviceService: DeviceRegistrationService {
 
 struct StubPackSyncService: PackSyncService {
   let pack: CachedFestivalPack?
+  var synced: CachedFestivalPack?
 
   func cachedPack(for festivalID: String) async throws -> CachedFestivalPack? { pack }
   func cachedPacks() async throws -> [CachedFestivalPack] { pack.map { [$0] } ?? [] }
-  func sync(for festivalID: String) async throws -> PackSyncResult { throw CancellationError() }
+  func sync(for festivalID: String) async throws -> PackSyncResult {
+    guard let synced else { throw CancellationError() }
+    return .updated(synced)
+  }
   func updates(for festivalID: String) -> AsyncThrowingStream<PackSyncResult, Error> {
     AsyncThrowingStream { $0.finish() }
   }

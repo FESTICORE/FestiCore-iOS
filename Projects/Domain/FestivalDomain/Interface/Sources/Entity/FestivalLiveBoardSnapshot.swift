@@ -13,6 +13,8 @@ public struct FestivalLiveBoardSnapshot: Equatable, Sendable {
     public let name: String
     public let status: String
     public let zoneID: String?
+    /// 존 대신 직접 쓴 위치. 있으면 존 이름 대신 보여 준다.
+    public let zoneLabel: String?
     public let activity: String?
     public let thumbnailURL: URL?
     public let tags: [String]
@@ -27,6 +29,7 @@ public struct FestivalLiveBoardSnapshot: Equatable, Sendable {
       name: String,
       status: String,
       zoneID: String?,
+      zoneLabel: String? = nil,
       activity: String?,
       thumbnailURL: URL?,
       tags: [String] = [],
@@ -39,6 +42,7 @@ public struct FestivalLiveBoardSnapshot: Equatable, Sendable {
       self.name = name
       self.status = status
       self.zoneID = zoneID
+      self.zoneLabel = zoneLabel
       self.activity = activity
       self.thumbnailURL = thumbnailURL
       self.tags = tags

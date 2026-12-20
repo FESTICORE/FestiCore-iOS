@@ -53,6 +53,7 @@ struct BearerUseCaseStub: BearerUseCaseInterface {
   var retryPendingStatus: @Sendable () async -> Void = { Issue.record("retryPendingStatus 미주입") }
   var inviteCoBearer: @Sendable (String) async throws -> BearerInvite = { _ in try unexpected() }
   var removeCoBearer: @Sendable (String, String) async throws -> Void = { _, _ in try unexpected() }
+  var deleteFlag: @Sendable (String) async throws -> Void = { _ in try unexpected() }
   var makeFestivalTransferRequestHandler: @Sendable (
     String,
     String,
@@ -118,6 +119,7 @@ struct BearerUseCaseStub: BearerUseCaseInterface {
   func retryPendingStatus() async { await retryPendingStatus() }
   func inviteCoBearer(flagID: String) async throws -> BearerInvite { try await inviteCoBearer(flagID) }
   func removeCoBearer(flagID: String, userID: String) async throws { try await removeCoBearer(flagID, userID) }
+  func deleteFlag(flagID: String) async throws { try await deleteFlag(flagID) }
 }
 
 private func unexpected<T>() throws -> T {

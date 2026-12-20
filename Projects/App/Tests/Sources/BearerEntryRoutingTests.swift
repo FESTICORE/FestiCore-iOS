@@ -273,6 +273,32 @@ struct BearerEntryRoutingTests {
     await store.receive(\.profileCoordinator.profile.view.bearerFlagsRefreshRequested)
   }
 
+  @Test("프로필 수정에서 깃발을 지우면 기수 화면을 닫고 마이 내 깃발을 다시 읽는다")
+  func profileDeleteClosesFlowAndRefreshesFlags() async {
+    var state = loggedInState()
+    state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      viewerUserID: "usr_me",
+      opensBoard: false,
+      isOwner: true
+    )
+    #expect(state.profileCoordinatorState.bearer?.routes.first?.screen.profile?.isOwner == true)
+    let store = TestStore(initialState: state) { MainTabCoordinator() }
+    store.exhaustivity = .off
+
+    await store.send(.profileCoordinator(.router(.routeAction(
+      id: 1,
+      action: .bearer(.profile(.delegate(.deleted(flagID: "flg_1"))))
+    ))))
+    await store.receive({ action in
+      guard case .profileCoordinator(.bearer(.delegate(.flagDeleted))) = action else { return false }
+      return true
+    })
+    #expect(store.state.profileCoordinatorState.bearer == nil)
+    await store.receive(\.profileCoordinator.profile.view.bearerFlagsRefreshRequested)
+  }
+
   @Test("마이 내 깃발 줄은 프로필 수정, 기수 보드 열기는 보드를 바로 연다")
   func myFlagOpensProfileOrBoard() async {
     let store = TestStore(initialState: loggedInState()) { MainTabCoordinator() }
@@ -280,7 +306,8 @@ struct BearerEntryRoutingTests {
 
     await store.send(.profileCoordinator(.profile(.delegate(.bearerProfileRequested(
       festivalID: "fst_1",
-      flagID: "flg_1"
+      flagID: "flg_1",
+      isOwner: true
     )))))
     #expect(store.state.profileCoordinatorState.bearer?.festivalID == "fst_1")
     #expect(store.state.profileCoordinatorState.bearer?.routes.first?.screen.profile?.flagID == "flg_1")

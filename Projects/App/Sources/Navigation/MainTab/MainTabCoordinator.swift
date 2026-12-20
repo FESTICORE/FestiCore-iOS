@@ -73,8 +73,16 @@ struct MainTabCoordinator {
       if selectedTab == .my, profileCoordinatorState.hidesTabBarForRoute {
         return false
       }
+      if selectedTab == .flag, isFlagRoutePushed {
+        return false
+      }
       return selectedTab != .live
         || (festivalState.routes.count != 1 && !isNotificationInboxOnTop && !isCrewOnTop)
+    }
+
+    /// 깃발 탭에서 디렉토리 위에 상세(·옮기기)를 push했다. 맨 아래 삭제·신고 줄이 가리지 않게 탭바 없이 표시한다.
+    var isFlagRoutePushed: Bool {
+      return flagCoordinatorState.routes.count > 1
     }
 
     var isNotificationInboxOnTop: Bool {
@@ -110,8 +118,7 @@ struct MainTabCoordinator {
         return profileState.isProfileOverlayPresented
           || profileCoordinatorState.hidesTabBarForRoute
       case .flag:
-        // Figma S05: 깃발 상세에서도 탭바(깃발 탭 선택)를 보인다.
-        return false
+        return isFlagRoutePushed
       }
     }
 

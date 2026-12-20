@@ -41,6 +41,9 @@ struct FlagCoordinatorView: View {
             .hidden,
             for: .navigationBar
           )
+
+      case let .bearerBoard(bearerStore):
+        BearerBoardView(store: bearerStore)
       }
     }
   }

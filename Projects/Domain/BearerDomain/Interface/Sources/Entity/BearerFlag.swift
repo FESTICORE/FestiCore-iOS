@@ -36,6 +36,8 @@ public struct BearerFlagStatus: Sendable, Equatable {
   public let flagID: String
   public let lifecycle: BearerFlagLifecycle
   public let zoneID: String?
+  /// 존 목록 대신 직접 쓴 위치. 있으면 존 이름 대신 보여 준다.
+  public let zoneLabel: String?
   /// 쉬는 중이면 서버가 `resting`을 보내므로 nil이다.
   public let activity: BearerActivity?
   public let updatedAt: Date
@@ -46,6 +48,7 @@ public struct BearerFlagStatus: Sendable, Equatable {
     flagID: String,
     lifecycle: BearerFlagLifecycle,
     zoneID: String?,
+    zoneLabel: String? = nil,
     activity: BearerActivity?,
     updatedAt: Date,
     updatedBy: BearerCoBearer? = nil
@@ -53,6 +56,7 @@ public struct BearerFlagStatus: Sendable, Equatable {
     self.flagID = flagID
     self.lifecycle = lifecycle
     self.zoneID = zoneID
+    self.zoneLabel = zoneLabel
     self.activity = activity
     self.updatedAt = updatedAt
     self.updatedBy = updatedBy

@@ -191,7 +191,8 @@ private extension LockScreenSettingsView {
         store.activities,
         id: \.id
       ) { activity in
-        Text("축제 ID: \(activity.festivalID)")
+        // 내부 ID 대신 축제 이름을 보인다. 이름이 없는 예전 활동은 일반 문구로 둔다.
+        Text(activity.festivalName.isEmpty ? "축제 라이브 활동" : activity.festivalName)
           .festiCoreFont(.baseBodyRegular)
           .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
       }

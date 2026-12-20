@@ -13,7 +13,8 @@ extension FestivalLiveActivityClient: @retroactive DependencyKey {
           festivalID: $0.festivalID,
           phase: .init(rawValue: $0.phase.rawValue) ?? .upcoming,
           startDate: $0.startDate,
-          endDate: $0.endDate
+          endDate: $0.endDate,
+          festivalName: $0.festivalName
         )
       }
     },

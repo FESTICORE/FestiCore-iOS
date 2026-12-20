@@ -727,7 +727,6 @@ private extension FestivalWidgetView {
     }
   }
 
-  @ViewBuilder
   func poster() -> some View {
     GeometryReader { geometry in
       VStack(spacing: 0) {
@@ -773,7 +772,6 @@ private extension FestivalWidgetView {
     .accessibilityHidden(true)
   }
 
-  @ViewBuilder
   func posterBody() -> some View {
     // Figma: Small 패딩 12/14/12/4·간격 6, Medium 14/12/14/4·간격 2, Large 16/16/16/8·간격 6
     VStack(
@@ -921,7 +919,6 @@ private extension FestivalWidgetView {
     .foregroundStyle(assistive)
   }
 
-  @ViewBuilder
   func schedule() -> some View {
     // Figma Widget Large List: 패딩 2/14/2/14, 행 간격 10
     VStack(
@@ -1013,7 +1010,6 @@ private extension FestivalWidgetView {
     }
   }
 
-  @ViewBuilder
   func footer() -> some View {
     // Figma Widget Bar: Small 패딩 12, Medium 14, Large 16·간격 6·아이콘 13
     HStack(spacing: isLarge ? FestiCoreSpacing.marginM6 : FestiCoreSpacing.marginM8) {
@@ -1066,11 +1062,10 @@ private extension FestivalWidgetView {
     .background(renderingMode == .fullColor ? WidgetPalette.black : .clear)
   }
 
-  @ViewBuilder
   func circular() -> some View {
     // Figma Lock Screen Circular: 숫자 Bagel 26 + 단위 Pretendard Bold 9, 간격 2
     ZStack {
-      AccessoryWidgetBackground()
+      lockScreenBackdrop
       VStack(spacing: FestiCoreSpacing.marginM2) {
         if let target = entry.accessoryTarget {
           Text(
@@ -1147,15 +1142,15 @@ private extension FestivalWidgetView {
             size: 12
           ))
           .lineLimit(1)
+          // 'MOONBEAR x HERO STAGE'처럼 긴 무대 이름이 값 옆에서 잘리지 않게 글자를 줄여 보인다.
+          .minimumScaleFactor(0.7)
         Spacer(minLength: 0)
+        // 남은 시간(.relative)은 가장 긴 문구 폭을 요구한다. 고정 폭·우선순위를 주면 무대 라벨이 밀려 사라지므로 폭을 나눠 쓴다.
         rectangularValue()
           .font(WidgetFont.bagel(16))
           .lineLimit(1)
-          .fixedSize(
-            horizontal: true,
-            vertical: false
-          )
-          .layoutPriority(1)
+          .minimumScaleFactor(0.7)
+          .multilineTextAlignment(.trailing)
       }
     }
     .foregroundStyle(.primary)
@@ -1173,9 +1168,19 @@ private extension FestivalWidgetView {
       alignment: .leading
     )
     .background(
-      AccessoryWidgetBackground()
+      lockScreenBackdrop
         .clipShape(RoundedRectangle(cornerRadius: 14))
     )
+  }
+
+  /// 잠금 화면은 vibrant라 색을 직접 줄 수 없다. 밝은 배경화면도 분기하지 않고 어두운 배경화면에서처럼 보이게
+  /// 시스템 배경을 세 겹 깔아 진한 판 위에 글자를 둔다(테스터 기기에서 밝은 사진 배경화면에 글자가 묻힌다는 제보).
+  var lockScreenBackdrop: some View {
+    return ZStack {
+      AccessoryWidgetBackground()
+      AccessoryWidgetBackground()
+      AccessoryWidgetBackground()
+    }
   }
 }
 

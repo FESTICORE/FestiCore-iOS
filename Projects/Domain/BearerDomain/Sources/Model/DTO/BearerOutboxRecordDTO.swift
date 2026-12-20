@@ -16,6 +16,8 @@ struct BearerOutboxRecordDTO: Codable, Equatable {
   let clientAt: Date
   let kind: String
   let zoneID: String?
+  /// 직접 쓴 위치. 이 값이 생기기 전에 남긴 파일에는 없다.
+  let zoneLabel: String?
   let activity: String?
 
   init(_ item: BearerStatusOutboxImpl.Item) {
@@ -23,35 +25,56 @@ struct BearerOutboxRecordDTO: Codable, Equatable {
     ownerUserID = item.ownerUserID
     idempotencyKey = item.request.idempotencyKey
     clientAt = item.request.clientAt
+    let spot: BearerZoneSpot?
     switch item.request.change {
-    case let .start(zoneID, activity):
-      (kind, self.zoneID, self.activity) = ("start", zoneID, activity.rawValue)
-    case let .move(zoneID):
-      (kind, self.zoneID, self.activity) = ("move", zoneID, nil)
+    case let .start(zoneSpot, activity):
+      (kind, spot, self.activity) = ("start", zoneSpot, activity.rawValue)
+    case let .move(zoneSpot):
+      (kind, spot, self.activity) = ("move", zoneSpot, nil)
     case let .activity(activity):
-      (kind, self.zoneID, self.activity) = ("activity", nil, activity.rawValue)
+      (kind, spot, self.activity) = ("activity", nil, activity.rawValue)
     case .rest:
-      (kind, self.zoneID, self.activity) = ("rest", nil, nil)
+      (kind, spot, self.activity) = ("rest", nil, nil)
     case .end:
-      (kind, self.zoneID, self.activity) = ("end", nil, nil)
-    case let .restart(zoneID, activity):
-      (kind, self.zoneID, self.activity) = ("restart", zoneID, activity.rawValue)
+      (kind, spot, self.activity) = ("end", nil, nil)
+    case let .restart(zoneSpot, activity):
+      (kind, spot, self.activity) = ("restart", zoneSpot, activity.rawValue)
     }
+    zoneID = spot?.zoneID
+    zoneLabel = spot?.zoneLabel
   }
 
   var item: BearerStatusOutboxImpl.Item? {
     // 사용자를 모르는 변경은 다른 계정으로 보낼 수 있어 읽지 않는다.
     guard let ownerUserID else { return nil }
     let activity = activity.flatMap(BearerActivity.init(rawValue:))
+    let spot = zoneID.map(BearerZoneSpot.zone) ?? zoneLabel.map(BearerZoneSpot.label)
     let change: BearerStatusChange
-    switch (kind, zoneID, activity) {
-    case let ("start", zone?, activity?): change = .start(zoneID: zone, activity: activity)
-    case let ("move", zone?, _): change = .move(zoneID: zone)
-    case let ("activity", _, activity?): change = .activity(activity)
-    case ("rest", _, _): change = .rest
-    case ("end", _, _): change = .end
-    case let ("restart", zone?, activity?): change = .restart(zoneID: zone, activity: activity)
-    default: return nil
+    switch kind {
+    case "start":
+      guard let spot, let activity else { return nil }
+      change = .start(
+        spot: spot,
+        activity: activity
+      )
+    case "move":
+      guard let spot else { return nil }
+      change = .move(spot: spot)
+    case "activity":
+      guard let activity else { return nil }
+      change = .activity(activity)
+    case "rest":
+      change = .rest
+    case "end":
+      change = .end
+    case "restart":
+      guard let spot, let activity else { return nil }
+      change = .restart(
+        spot: spot,
+        activity: activity
+      )
+    default:
+      return nil
     }
     return .init(
       flagID: flagID,

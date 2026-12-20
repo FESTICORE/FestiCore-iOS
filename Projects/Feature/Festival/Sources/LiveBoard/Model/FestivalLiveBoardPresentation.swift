@@ -466,7 +466,7 @@ extension FestivalLiveBoardPresentation {
     now: Date,
     festivalEnded: Bool = false
   ) -> Flag {
-    let zone = zoneName(flag.zoneID)
+    let zone = flag.zoneLabel ?? zoneName(flag.zoneID)
     return Flag(
       id: flag.id,
       name: flag.name,

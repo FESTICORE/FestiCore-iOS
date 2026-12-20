@@ -134,6 +134,7 @@ struct FestivalFlagDetailFeatureTests {
       generation: 7,
       detail: Self.detail(),
       at: Self.now,
+      isOwner: false,
       transferFestivalID: nil
     )))
     #expect(store.state.content == .loading)
@@ -899,6 +900,27 @@ struct FestivalFlagDetailFeatureTests {
     await store.receive(\.delegate.festivalTransferRequested)
   }
 
+  @Test("내 깃발이면 기수 보드를 누를 때 부모에 깃발의 페스티벌과 함께 기수 보드를 요청한다")
+  func bearerBoardTappedRequestsBoard() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.boardFestivalID = "fst_wonder"
+    let store = makeStore(state: state)
+
+    await store.send(.view(.bearerBoardTapped))
+    await store.receive(\.delegate.bearerBoardRequested)
+  }
+
+  @Test("내 깃발이 아니면 기수 보드를 눌러도 아무것도 하지 않는다")
+  func bearerBoardHiddenForViewer() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    let store = makeStore(state: state)
+
+    #expect(!store.state.showsBearerBoardButton)
+    await store.send(.view(.bearerBoardTapped))
+  }
+
   @Test("옮긴 뒤에는 상세를 다시 불러오고 완료 안내를 보인다")
   func transferredReloads() async {
     var state = Self.state()
@@ -916,6 +938,152 @@ struct FestivalFlagDetailFeatureTests {
       $0.toast = .transferred
     }
     await store.send(.view(.onDisappear))
+  }
+
+  // MARK: - 깃발 삭제
+
+  @Test("원래 기수는 공동 기수가 있어도 삭제 메뉴를 보고, 공동 기수는 보지 않는다")
+  func deleteMenuFollowsOwnership() async {
+    let owner = makeStore(bearerUseCase: FestivalBearerUseCaseStub(
+      flags: { _ in return [Self.ownedFlag(isOwner: true)] },
+      board: { _ in
+        return Self.board(coBearers: [BearerCoBearer(
+          userID: "usr_2",
+          nickname: "둘째"
+        )])
+      }
+    ))
+    owner.exhaustivity = .off
+    await owner.send(.view(.onAppear))
+    await owner.receive(\.inner.loaded)
+    #expect(owner.state.showsDeleteMenu)
+    #expect(!owner.state.showsTransferMenu)
+    await owner.send(.view(.onDisappear))
+
+    let coBearer = makeStore(bearerUseCase: FestivalBearerUseCaseStub(flags: { _ in
+      return [Self.ownedFlag(isOwner: false)]
+    }))
+    coBearer.exhaustivity = .off
+    await coBearer.send(.view(.onAppear))
+    await coBearer.receive(\.inner.loaded)
+    #expect(!coBearer.state.showsDeleteMenu)
+    await coBearer.send(.view(.deleteTapped))
+    #expect(coBearer.state.deleteAlert == nil)
+    await coBearer.send(.view(.onDisappear))
+  }
+
+  @Test("삭제를 확인하면 깃발을 지우고 부모에 알린다")
+  func deleteConfirmedNotifiesParent() async {
+    let deletedIDs = LockIsolated<[String]>([])
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.isOwner = true
+    let store = makeStore(
+      state: state,
+      bearerUseCase: FestivalBearerUseCaseStub(delete: { flagID in
+        deletedIDs.withValue { $0.append(flagID) }
+      })
+    )
+
+    await store.send(.view(.deleteTapped)) {
+      $0.deleteAlert = .deleteOwnFlag()
+    }
+    await store.send(.deleteAlert(.presented(.confirmTapped))) {
+      $0.deleteAlert = nil
+      $0.isDeletePending = true
+    }
+    await store.receive(\.async.delete)
+    await store.receive(\.inner.deleted) {
+      $0.isDeletePending = false
+    }
+    await store.receive(\.delegate.deleted)
+    #expect(deletedIDs.value == ["flg_1"])
+  }
+
+  @Test("삭제가 거절되거나 실패하면 안내를 보인다")
+  func deleteFailureShowsToast() async {
+    let errors: [BearerError] = [.notOwner, .unavailable]
+    for error in errors {
+      let toast: FestivalFlagDetailFeature.State.Toast = error == .notOwner ? .deleteNotOwner : .deleteFailed
+      var state = Self.state()
+      state.content = .loaded(Self.detail())
+      state.isOwner = true
+      let store = makeStore(
+        state: state,
+        bearerUseCase: FestivalBearerUseCaseStub(delete: { _ in throw error })
+      )
+      store.exhaustivity = .off
+
+      await store.send(.view(.deleteTapped))
+      await store.send(.deleteAlert(.presented(.confirmTapped)))
+      await store.receive(\.inner.deleteFailed) {
+        $0.isDeletePending = false
+      }
+      await store.receive(\.async.showToast) {
+        $0.toast = toast
+      }
+      await store.skipInFlightEffects()
+    }
+  }
+
+  @Test("원래 기수만 공동 기수 초대하기가 보인다")
+  func inviteMenuShowsOnlyForOwner() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    #expect(!state.showsInviteMenu)
+    state.isOwner = true
+    #expect(state.showsInviteMenu)
+    state.isOffline = true
+    #expect(!state.showsInviteMenu)
+
+    state.isOffline = false
+    state.isOwner = false
+    let store = makeStore(state: state)
+    await store.send(.view(.inviteTapped))
+  }
+
+  @Test("초대하면 코드 안내 팝업을 보인다")
+  func inviteShowsCodeAlert() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.isOwner = true
+    let invite = BearerInvite(
+      code: "ABC234",
+      expiresAt: Date(timeIntervalSince1970: 0)
+    )
+    let store = makeStore(
+      state: state,
+      bearerUseCase: FestivalBearerUseCaseStub(invite: { _ in invite })
+    )
+
+    await store.send(.view(.inviteTapped)) {
+      $0.isInvitePending = true
+    }
+    await store.receive(\.async.invite)
+    await store.receive(\.inner.invited) {
+      $0.isInvitePending = false
+      $0.inviteAlert = .coBearerInvite(code: "ABC234")
+    }
+  }
+
+  @Test("초대하지 못하면 실패 팝업을 보인다")
+  func inviteFailureShowsAlert() async {
+    var state = Self.state()
+    state.content = .loaded(Self.detail())
+    state.isOwner = true
+    let store = makeStore(
+      state: state,
+      bearerUseCase: FestivalBearerUseCaseStub(invite: { _ in throw BearerError.coBearerFull })
+    )
+
+    await store.send(.view(.inviteTapped)) {
+      $0.isInvitePending = true
+    }
+    await store.receive(\.async.invite)
+    await store.receive(\.inner.inviteFailed) {
+      $0.isInvitePending = false
+      $0.inviteAlert = .coBearerInviteFailed(message: FestivalFlagDetailFeature.inviteMessage(for: .coBearerFull))
+    }
   }
 
   private nonisolated static func ownedFlag(isOwner: Bool) -> BearerOwnedFlag {

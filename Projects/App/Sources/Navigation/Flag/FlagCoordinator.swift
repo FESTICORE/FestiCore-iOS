@@ -57,6 +57,11 @@ struct FlagCoordinator {
       context: FestivalFlagDetailContext
     )
     case updateDetailContext(FestivalFlagDetailContext)
+    case showBearerBoard(
+      festivalID: String,
+      flagID: String,
+      viewerUserID: String?
+    )
   }
 
   @CasePathable
@@ -67,7 +72,12 @@ struct FlagCoordinator {
     case reportLoginRequested
     case termsAcceptanceRequested
     case flagBlocked
+    case flagDeleted
     case blockedListRequested
+    case bearerBoardRequested(
+      festivalID: String,
+      flagID: String
+    )
   }
 
   func handleRoute(
@@ -188,6 +198,14 @@ extension FlagCoordinator {
 
     case let .routeAction(
       id: _,
+      action: .detail(.delegate(.deleted(flagID)))
+    ):
+      state.routes.goBack()
+      state.directory.snapshot = state.directory.snapshot?.excludingFlags([flagID])
+      return .send(.delegate(.flagDeleted))
+
+    case let .routeAction(
+      id: _,
       action: .detail(.delegate(.festivalTransferRequested(
         flagID,
         festivalID
@@ -197,6 +215,26 @@ extension FlagCoordinator {
         flagID: flagID,
         fromFestivalID: festivalID
       )))
+      return .none
+
+    case let .routeAction(
+      id: _,
+      action: .detail(.delegate(.bearerBoardRequested(
+        festivalID,
+        flagID
+      )))
+    ):
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: flagID
+      )))
+
+    // MARK: 기수 보드
+    case .routeAction(
+      id: _,
+      action: .bearerBoard(.delegate(.closeRequested))
+    ):
+      state.routes.dismiss()
       return .none
 
     // MARK: 다른 페스티벌로 옮기기
@@ -249,6 +287,19 @@ extension FlagCoordinator {
         )))
       }
       return .merge(effects)
+
+    case let .showBearerBoard(
+      festivalID,
+      flagID,
+      viewerUserID
+    ):
+      guard !state.routes.contains(where: { $0.screen.is(\.bearerBoard) }) else { return .none }
+      state.routes.presentCover(.bearerBoard(BearerBoardFeature.State(
+        festivalID: festivalID,
+        flagID: flagID,
+        viewerUserID: viewerUserID
+      )))
+      return .none
     }
   }
 
@@ -277,6 +328,8 @@ extension FlagCoordinator {
     case detail(FestivalFlagDetailFeature)
     /// 깃발 상세 메뉴의 다른 페스티벌로 옮기기
     case festivalTransfer(BearerFestivalTransferFeature)
+    /// 내 깃발 상세의 '기수 보드'
+    case bearerBoard(BearerBoardFeature)
   }
 }
 

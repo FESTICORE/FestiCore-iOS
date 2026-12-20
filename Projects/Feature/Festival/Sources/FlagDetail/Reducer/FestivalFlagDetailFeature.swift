@@ -8,6 +8,7 @@
 import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
+import FestiCoreMetricsInterface
 import FestiCoreSharedUI
 import FestivalDomainInterface
 import FestivalInterface
@@ -45,6 +46,8 @@ public struct FestivalFlagDetailFeature {
       case pinFailed
       case transferred
       case blockFailed
+      case deleteNotOwner
+      case deleteFailed
     }
 
     /// 팔로우 응답으로 바뀐 값. 다음 조회 결과가 오면 비운다.
@@ -69,12 +72,20 @@ public struct FestivalFlagDetailFeature {
     public var isFollowPending = false
     public var isReportPending = false
     public var isBlockPending = false
+    public var isDeletePending = false
+    public var isInvitePending = false
+    /// 내가 이 깃발의 원래 기수다. 공동 기수와 구별해 '깃발 삭제'를 보인다.
+    public var isOwner = false
     /// 내가 원래 기수이고 공동 기수가 없을 때 깃발의 지금 페스티벌. 있으면 '다른 페스티벌로 옮기기'를 보인다.
     public var transferFestivalID: String?
+    /// 내가 원래 기수·공동 기수인 깃발의 페스티벌. 있으면 '기수 보드'를 보인다.
+    public var boardFestivalID: String?
     public var toast: Toast?
     public var now: Date
     @Presents public var destination: Destination.State?
     @Presents var blockAlert: FCAlertState<FCAlertAction>?
+    @Presents var deleteAlert: FCAlertState<FCAlertAction>?
+    @Presents var inviteAlert: FCAlertState<FCAlertAction>?
     @Presents var reportCompletion: FCAlertState<FCAlertAction>?
     var followOverride: FollowOverride?
     var pin = PinState()
@@ -99,6 +110,8 @@ public struct FestivalFlagDetailFeature {
     case inner(InnerAction)
     case destination(PresentationAction<Destination.Action>)
     case blockAlert(PresentationAction<FCAlertAction>)
+    case deleteAlert(PresentationAction<FCAlertAction>)
+    case inviteAlert(PresentationAction<FCAlertAction>)
     case reportCompletion(PresentationAction<FCAlertAction>)
     case delegate(DelegateAction)
   }
@@ -117,6 +130,9 @@ public struct FestivalFlagDetailFeature {
     case reportTapped
     case blockTapped
     case transferTapped
+    case deleteTapped
+    case inviteTapped
+    case bearerBoardTapped
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
     /// 부모가 축제 팩·내 일정·계정이 바뀌었을 때 보내는 새 표시 입력.
@@ -132,6 +148,8 @@ public struct FestivalFlagDetailFeature {
     case setPinned(Bool)
     case report(FestivalFlagReportReason)
     case block
+    case delete
+    case invite
     case startClock
     case showToast(State.Toast)
   }
@@ -144,7 +162,9 @@ public struct FestivalFlagDetailFeature {
       generation: Int,
       detail: FestivalFlagDetail,
       at: Date,
-      transferFestivalID: String?
+      isOwner: Bool,
+      transferFestivalID: String?,
+      boardFestivalID: String? = nil
     )
     case loadFailed(
       generation: Int,
@@ -159,6 +179,10 @@ public struct FestivalFlagDetailFeature {
     case reportFailed(FestivalFlagReportError)
     case blocked([String])
     case blockFailed(FestivalFlagBlockError)
+    case deleted
+    case deleteFailed(BearerError)
+    case invited(BearerInvite)
+    case inviteFailed(BearerError)
     case clockTicked(Date)
     case toastExpired
   }
@@ -184,6 +208,8 @@ public struct FestivalFlagDetailFeature {
     case pin
     case report
     case block
+    case delete
+    case invite
     case toast
   }
 
@@ -191,6 +217,7 @@ public struct FestivalFlagDetailFeature {
   @Dependency(\.festivalFlagUseCase) private var flagUseCase
   @Dependency(\.bearerUseCase) private var bearerUseCase
   @Dependency(\.date) private var date
+  @Dependency(\.metricsRecorder) private var metricsRecorder
   @Dependency(\.continuousClock) private var clock
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
 
@@ -249,6 +276,20 @@ public struct FestivalFlagDetailFeature {
         state.blockAlert = nil
         return .none
 
+      case .deleteAlert(.presented(.confirmTapped)):
+        state.deleteAlert = nil
+        guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
+        state.isDeletePending = true
+        return .send(.async(.delete))
+
+      case .deleteAlert:
+        state.deleteAlert = nil
+        return .none
+
+      case .inviteAlert:
+        state.inviteAlert = nil
+        return .none
+
       case .delegate:
         return .none
       }
@@ -260,6 +301,14 @@ public struct FestivalFlagDetailFeature {
     .ifLet(
       \.$blockAlert,
       action: \.blockAlert
+    ) { FCConfirmAlert() }
+    .ifLet(
+      \.$deleteAlert,
+      action: \.deleteAlert
+    ) { FCConfirmAlert() }
+    .ifLet(
+      \.$inviteAlert,
+      action: \.inviteAlert
     ) { FCConfirmAlert() }
     .ifLet(
       \.$reportCompletion,
@@ -362,6 +411,23 @@ extension FestivalFlagDetailFeature {
         festivalID: festivalID
       )))
 
+    case .bearerBoardTapped:
+      guard state.showsBearerBoardButton, let festivalID = state.boardFestivalID else { return .none }
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: state.flagID
+      )))
+
+    case .deleteTapped:
+      guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
+      state.deleteAlert = .deleteOwnFlag()
+      return .none
+
+    case .inviteTapped:
+      guard state.showsInviteMenu, !state.isInvitePending else { return .none }
+      state.isInvitePending = true
+      return .send(.async(.invite))
+
     case .festivalTransferred:
       // 옮긴 페스티벌 기준 메뉴 노출은 다시 받은 값으로 정한다.
       state.transferFestivalID = nil
@@ -386,10 +452,16 @@ extension FestivalFlagDetailFeature {
     state.isFollowPending = false
     state.isReportPending = false
     state.isBlockPending = false
+    state.isDeletePending = false
+    state.isInvitePending = false
+    state.isOwner = false
     state.transferFestivalID = nil
+    state.boardFestivalID = nil
     state.pin = State.PinState()
     state.destination = nil
     state.blockAlert = nil
+    state.deleteAlert = nil
+    state.inviteAlert = nil
     state.reportCompletion = nil
     state.content = .loading
     state.isOffline = false
@@ -399,6 +471,8 @@ extension FestivalFlagDetailFeature {
       .cancel(id: CancelID.pin),
       .cancel(id: CancelID.report),
       .cancel(id: CancelID.block),
+      .cancel(id: CancelID.delete),
+      .cancel(id: CancelID.invite),
       .send(.async(.load(generation: state.loadGeneration)))
     )
   }
@@ -418,17 +492,19 @@ extension FestivalFlagDetailFeature {
       return .run { [detailUseCase, bearerUseCase, date] send in
         do {
           let detail = try await detailUseCase.detail(flagID: flagID)
-          let transferFestivalID = hasSession
-            ? await Self.transferFestivalID(
+          let ownership = hasSession
+            ? await Self.ownership(
               flagID: flagID,
               bearerUseCase: bearerUseCase
             )
-            : nil
+            : Ownership()
           await send(.inner(.loaded(
             generation: generation,
             detail: detail,
             at: date.now,
-            transferFestivalID: transferFestivalID
+            isOwner: ownership.isOwner,
+            transferFestivalID: ownership.transferFestivalID,
+            boardFestivalID: ownership.boardFestivalID
           )))
         } catch let error as FestivalFlagDetailError {
           await send(.inner(.loadFailed(
@@ -530,6 +606,40 @@ extension FestivalFlagDetailFeature {
         cancelInFlight: true
       )
 
+    case .delete:
+      let flagID = state.flagID
+      return .run { [bearerUseCase] send in
+        do {
+          try await bearerUseCase.deleteFlag(flagID: flagID)
+          await send(.inner(.deleted))
+        } catch let error as BearerError {
+          await send(.inner(.deleteFailed(error)))
+        } catch {
+          await send(.inner(.deleteFailed(.unavailable)))
+        }
+      }
+      .cancellable(
+        id: CancelID.delete,
+        cancelInFlight: true
+      )
+
+    case .invite:
+      let flagID = state.flagID
+      return .run { [bearerUseCase] send in
+        do {
+          let invite = try await bearerUseCase.inviteCoBearer(flagID: flagID)
+          await send(.inner(.invited(invite)))
+        } catch let error as BearerError {
+          await send(.inner(.inviteFailed(error)))
+        } catch {
+          await send(.inner(.inviteFailed(.unavailable)))
+        }
+      }
+      .cancellable(
+        id: CancelID.invite,
+        cancelInFlight: true
+      )
+
     case .startClock:
       return .run { [clock, date] send in
         for await _ in clock.timer(interval: .seconds(60)) {
@@ -567,11 +677,15 @@ extension FestivalFlagDetailFeature {
       generation,
       detail,
       at,
-      transferFestivalID
+      isOwner,
+      transferFestivalID,
+      boardFestivalID
     ):
       guard generation == state.loadGeneration else { return .none }
       state.content = .loaded(detail)
+      state.isOwner = isOwner
       state.transferFestivalID = transferFestivalID
+      state.boardFestivalID = boardFestivalID
       state.lastLoadedAt = at
       state.now = at
       state.isOffline = false
@@ -591,12 +705,22 @@ extension FestivalFlagDetailFeature {
         state.destination = nil
         state.blockAlert = nil
         state.reportCompletion = nil
+        state.deleteAlert = nil
+        state.inviteAlert = nil
+        state.isOwner = false
         state.transferFestivalID = nil
+        state.boardFestivalID = nil
       } else if error == .notFound {
         state.content = .failed(.notFound)
         state.isOffline = false
       } else if state.detail != nil {
         // 받은 상세는 남기고 오프라인으로 알린다.
+        if !state.isOffline {
+          metricsRecorder.record(MetricEvent(
+            .offlineOpen,
+            props: ["screen": .string("flag_detail")]
+          ))
+        }
         state.isOffline = true
       } else {
         state.content = .failed(.unavailable)
@@ -664,6 +788,44 @@ extension FestivalFlagDetailFeature {
         return .send(.delegate(.termsAcceptanceRequested))
       case .cannotBlockSelf, .notFound, .invalidRequest, .invalidResponse, .unavailable:
         return .send(.async(.showToast(.blockFailed)))
+      }
+
+    case .deleted:
+      guard state.isDeletePending else { return .none }
+      state.isDeletePending = false
+      return .send(.delegate(.deleted(flagID: state.flagID)))
+
+    case let .deleteFailed(error):
+      guard state.isDeletePending else { return .none }
+      state.isDeletePending = false
+      switch error {
+      case .notAuthenticated:
+        return .send(.delegate(.reportLoginRequested))
+      case .termsRequired:
+        return .send(.delegate(.termsAcceptanceRequested))
+      case .notOwner, .notBearer:
+        return .send(.async(.showToast(.deleteNotOwner)))
+      default:
+        return .send(.async(.showToast(.deleteFailed)))
+      }
+
+    case let .invited(invite):
+      guard state.isInvitePending else { return .none }
+      state.isInvitePending = false
+      state.inviteAlert = .coBearerInvite(code: invite.code)
+      return .none
+
+    case let .inviteFailed(error):
+      guard state.isInvitePending else { return .none }
+      state.isInvitePending = false
+      switch error {
+      case .notAuthenticated:
+        return .send(.delegate(.reportLoginRequested))
+      case .termsRequired:
+        return .send(.delegate(.termsAcceptanceRequested))
+      default:
+        state.inviteAlert = .coBearerInviteFailed(message: Self.inviteMessage(for: error))
+        return .none
       }
 
     case let .clockTicked(now):
@@ -799,6 +961,21 @@ extension FestivalFlagDetailFeature.State {
     return detail != nil && transferFestivalID != nil && !isOffline
   }
 
+  /// '기수 보드'는 내가 원래 기수·공동 기수인 깃발을 연결된 상태에서 볼 때만 보인다.
+  public var showsBearerBoardButton: Bool {
+    return detail != nil && boardFestivalID != nil && !isOffline
+  }
+
+  /// '깃발 삭제'는 내가 원래 기수인 깃발을 연결된 상태에서 볼 때만 보인다. 공동 기수에게는 숨긴다.
+  public var showsDeleteMenu: Bool {
+    return detail != nil && isOwner && !isOffline
+  }
+
+  /// '공동 기수 초대하기'는 내가 원래 기수인 깃발을 연결된 상태에서 볼 때만 보인다. 서버가 원래 기수만 허용한다.
+  public var showsInviteMenu: Bool {
+    return detail != nil && isOwner && !isOffline
+  }
+
   /// '사용자 차단'은 내 깃발이 아닌 상세를 연결된 상태에서 볼 때만 보인다.
   public var showsBlockMenu: Bool {
     guard let detail else { return false }
@@ -832,7 +1009,7 @@ extension FestivalFlagDetailFeature.State {
     guard let detail else { return nil }
     if detail.status == .ended { return .ended }
     let zoneID = detail.zoneID ?? detail.homeZoneID
-    let zone = zoneID.flatMap { context.zoneNames[$0] } ?? "위치를 아직 알리지 않았어요"
+    let zone = detail.zoneLabel ?? zoneID.flatMap { context.zoneNames[$0] } ?? "위치를 아직 알리지 않았어요"
     let isStale = now.timeIntervalSince(detail.statusUpdatedAt) >= Self.staleInterval
     return .located(
       zone: zone,
@@ -908,26 +1085,79 @@ extension FestivalFlagDetailFeature.State {
 // MARK: - 다른 페스티벌로 옮기기
 
 extension FestivalFlagDetailFeature {
-  /// 내가 원래 기수이고 공동 기수가 없으면 깃발의 지금 페스티벌을 돌려준다. 확인하지 못하면 메뉴를 숨기도록 nil이다.
-  static func transferFestivalID(
+  /// 내가 원래 기수인지와, 공동 기수가 없을 때 깃발의 지금 페스티벌을 돌려준다. 확인하지 못하면 두 메뉴를 숨긴다.
+  static func ownership(
     flagID: String,
     bearerUseCase: any BearerUseCaseInterface
-  ) async -> String? {
+  ) async -> Ownership {
     guard let owned = try? await bearerUseCase.fetchBearerFlags(festivalID: nil)
-      .first(where: { $0.id == flagID }),
-      owned.isOwner,
-      let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
-      board.coBearers.isEmpty else { return nil }
-    return owned.festivalID
+      .first(where: { $0.id == flagID }) else { return Ownership() }
+    guard owned.isOwner else { return Ownership(boardFestivalID: owned.festivalID) }
+    guard let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
+          board.coBearers.isEmpty else {
+      return Ownership(
+        isOwner: true,
+        boardFestivalID: owned.festivalID
+      )
+    }
+    return Ownership(
+      isOwner: true,
+      transferFestivalID: owned.festivalID,
+      boardFestivalID: owned.festivalID
+    )
+  }
+
+  struct Ownership {
+    var isOwner = false
+    var transferFestivalID: String?
+    var boardFestivalID: String?
+  }
+}
+
+extension FestivalFlagDetailFeature {
+  static func inviteMessage(for error: BearerError) -> String {
+    switch error {
+    case .notOwner: return "처음 깃발을 만든 기수만 초대할 수 있어요."
+    case .coBearerFull: return "공동 기수는 깃발마다 3명까지예요."
+    case .offline: return "인터넷에 연결되지 않았어요."
+    default: return "초대 코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요."
+    }
   }
 }
 
 extension FCAlertState where Action == FCAlertAction {
+  static func coBearerInvite(code: String) -> Self {
+    return .alert(
+      title: "공동 기수 초대 코드",
+      message: "\(code)\n24시간 안에 함께할 기수가 기수 인증 코드에 입력하면 돼요.",
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
+  static func coBearerInviteFailed(message: String) -> Self {
+    return .alert(
+      title: "초대하지 못했어요",
+      message: message,
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
   static func blockFlag(named name: String) -> Self {
     return .alert(
       title: "\(name.withEulReul) 차단할까요?",
       message: "이 기수의 깃발이 목록, 라이브 보드, 알림에서\n보이지 않고 팔로우도 끊겨요.",
       confirmTitle: "차단하기",
+      style: .destructiveConfirmation
+    )
+  }
+
+  static func deleteOwnFlag() -> Self {
+    return .alert(
+      title: "깃발을 삭제할까요?",
+      message: "팔로워와 공동 기수 연결이 모두 지워지고 되돌릴 수 없어요.",
+      confirmTitle: "삭제",
       style: .destructiveConfirmation
     )
   }

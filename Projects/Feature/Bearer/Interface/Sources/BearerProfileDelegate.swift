@@ -15,4 +15,6 @@ public enum BearerProfileDelegate: Equatable, Sendable {
   case closeRequested
   /// '오늘 계획'을 눌렀다. 부모가 내 일정(공연 고르기)을 연다.
   case planRequested(festivalID: String)
+  /// 원래 기수가 깃발을 지웠다. 부모가 화면을 닫고 내 깃발 목록을 다시 읽는다.
+  case deleted(flagID: String)
 }

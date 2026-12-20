@@ -289,7 +289,8 @@ extension ProfileFeature {
       guard let flag = state.myFlag else { return .none }
       return .send(.delegate(.bearerProfileRequested(
         festivalID: flag.festivalID,
-        flagID: flag.id
+        flagID: flag.id,
+        isOwner: flag.isOwner
       )))
 
     case .bearerBoardTapped:

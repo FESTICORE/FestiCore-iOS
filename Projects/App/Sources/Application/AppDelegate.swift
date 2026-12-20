@@ -10,6 +10,7 @@ import ComposableArchitecture
 import CoreAssembly
 import FestiCoreAnalyticsInterface
 import FestiCoreAuthInterface
+import FestiCoreMetricsInterface
 import ServiceAssembly
 
 @MainActor
@@ -19,10 +20,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   @Dependency(\.deviceRegistrationService) var deviceRegistrationService
   @Dependency(\.liveActivityRegistrationService) var liveActivityRegistrationService
   @Dependency(\.analyticsUseCase) var analyticsUseCase
+  @Dependency(\.metricsRecorder) var metricsRecorder
   var deviceRegistration = DeviceRegistrationRuntime()
   var notificationAuthorization = NotificationAuthorizationRuntime()
   /// 화면이 떠 있을 때만 RootView가 등록한다. 씬 없이 백그라운드로 실행되면 비어 있다.
   var remoteContentHandler: ((RemoteContentRefreshRequest) -> Void)?
+  /// 첫 잠금 해제 전에 시작한 프로세스가 잠금 해제를 기다리는 관찰자.
+  var protectedDataObserver: NSObjectProtocol?
 
   @MainActor
   struct DeviceRegistrationRuntime {
@@ -44,6 +48,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    relaunchAfterFirstUnlockIfNeeded(application)
     configure()
     configurePushNotifications()
     return true

@@ -16,6 +16,7 @@ public enum FestivalLiveActivityPhase: String, Equatable, Sendable {
 public struct FestivalLiveActivityRecord: Equatable, Sendable {
   public let id: String
   public let festivalID: String
+  public let festivalName: String
   public let phase: FestivalLiveActivityPhase
   public let startDate: Date
   public let endDate: Date?
@@ -25,10 +26,12 @@ public struct FestivalLiveActivityRecord: Equatable, Sendable {
     festivalID: String,
     phase: FestivalLiveActivityPhase,
     startDate: Date,
-    endDate: Date?
+    endDate: Date?,
+    festivalName: String = ""
   ) {
     self.id = id
     self.festivalID = festivalID
+    self.festivalName = festivalName
     self.phase = phase
     self.startDate = startDate
     self.endDate = endDate

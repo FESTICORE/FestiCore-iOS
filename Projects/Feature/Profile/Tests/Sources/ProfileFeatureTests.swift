@@ -994,4 +994,5 @@ struct ProfileBearerUseCase: BearerUseCaseInterface {
       userID: userID
     )
   }
+  func deleteFlag(flagID: String) async throws { try await unregistered.deleteFlag(flagID: flagID) }
 }

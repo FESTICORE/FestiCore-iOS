@@ -12,6 +12,8 @@ enum FestivalAccessibilityID {
   static let liveBoardSkeleton = "festivalLiveBoardSkeleton"
   static let flagDetailSkeleton = "festivalFlagDetailSkeleton"
   static let flagDetailTransfer = "festivalFlagDetailTransfer"
+  static let flagDetailInvite = "festivalFlagDetailInvite"
+  static let flagDetailDelete = "festivalFlagDetailDelete"
 
   static func card(_ festivalID: String) -> String {
     "festivalCard_\(festivalID)"

@@ -32,6 +32,10 @@ let project = Project.makeModule(
       .analytics,
       .interface
     ),
+    .service(
+      .metrics,
+      .interface
+    ),
     .service(.pack, .interface),
     .feature(.web),
     .feature(

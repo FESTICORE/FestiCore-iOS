@@ -37,7 +37,8 @@ struct BearerEntryCoordinator {
       festivalID: String,
       flagID: String,
       viewerUserID: String?,
-      opensBoard: Bool
+      opensBoard: Bool,
+      isOwner: Bool = false
     ) {
       self.festivalID = festivalID
       self.viewerUserID = viewerUserID
@@ -50,7 +51,8 @@ struct BearerEntryCoordinator {
         : .profile(BearerProfileFeature.State(
           festivalID: festivalID,
           flagID: flagID,
-          isEditMode: true
+          isEditMode: true,
+          isOwner: isOwner
         ))
       routes = [.root(
         root,
@@ -93,6 +95,8 @@ struct BearerEntryCoordinator {
     case festivalPinRequested(String)
     /// 저장 완료의 '팩 받기'. 부모가 흐름을 닫고 그 페스티벌 라이브 보드를 연다.
     case packRequested(String)
+    /// 프로필 수정에서 원래 기수가 깃발을 지웠다. 부모가 흐름을 닫고 깃발 목록을 다시 읽는다.
+    case flagDeleted
   }
 
   func handleRoute(
@@ -243,6 +247,12 @@ struct BearerEntryCoordinator {
       )):
       // 등록을 마친 뒤 인증 화면으로 돌아가지 않도록 프로필·보드의 뒤로도 흐름을 닫는다.
       return .send(.delegate(.closeRequested))
+
+    case .router(.routeAction(
+      id: _,
+      action: .profile(.delegate(.deleted))
+    )):
+      return .send(.delegate(.flagDeleted))
 
     case .delegate, .router:
       return .none

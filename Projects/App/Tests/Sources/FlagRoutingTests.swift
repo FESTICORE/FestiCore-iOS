@@ -11,7 +11,7 @@ import TCAFlow
 @MainActor
 @Suite("깃발 탭 이동")
 struct FlagRoutingTests {
-  @Test("디렉토리 카드를 누르면 선택 축제 문맥으로 상세를 열고 탭바를 그대로 보인다")
+  @Test("디렉토리 카드를 누르면 선택 축제 문맥으로 상세를 열고 탭바를 숨긴다")
   func cardTapOpensDetailWithContext() async throws {
     let state = try Self.flagTabState()
     let store = TestStore(initialState: state) {
@@ -30,8 +30,29 @@ struct FlagRoutingTests {
     #expect(detail.context == Self.expectedContext)
     #expect(store.state.flagCoordinatorState.routes.count == 2)
     #expect(store.state.flagCoordinatorState.routes[1].isPush)
-    #expect(!store.state.shouldHideTabBar)
-    #expect(store.state.shouldReserveTabBarSpace)
+    #expect(store.state.shouldHideTabBar)
+    #expect(!store.state.shouldReserveTabBarSpace)
+  }
+
+  @Test("깃발을 지우면 상세를 닫고 디렉토리에서 빼며 마이 내 깃발을 다시 읽는다")
+  func deletedDetailClosesAndRefreshesMyFlags() async throws {
+    var state = try Self.flagTabState()
+    state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+    }
+    store.exhaustivity = .off
+
+    await store.send(.flagCoordinator(.router(.routeAction(
+      id: 1,
+      action: .detail(.delegate(.deleted(flagID: "flg_1")))
+    ))))
+    #expect(store.state.flagCoordinatorState.routes.count == 1)
+    #expect(store.state.flagState.snapshot?.directoryFlags.isEmpty == true)
+    await store.receive(\.flagCoordinator.delegate.flagDeleted)
+    await store.receive(\.profileCoordinator.profile.view.bearerFlagsRefreshRequested)
   }
 
   @Test("차단 성공 시 깃발을 즉시 숨긴 디렉토리로 돌아가 안내하고 목록을 다시 받는다")
@@ -101,7 +122,7 @@ struct FlagRoutingTests {
     #expect(store.state.shouldHideTabBar)
   }
 
-  @Test("상세 뒤로 가기와 스와이프는 디렉토리로 돌아가도 탭바를 유지한다")
+  @Test("상세 뒤로 가기와 스와이프로 디렉토리에 돌아오면 탭바를 다시 보인다")
   func backAndSwipeCloseDetail() async throws {
     var state = try Self.flagTabState()
     state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
@@ -305,7 +326,7 @@ struct FlagRoutingTests {
     await store.skipReceivedActions()
   }
 
-  @Test("깃발 링크는 깃발 탭을 고르고 상세를 연다")
+  @Test("깃발 링크는 깃발 탭을 고르고 탭바 없이 상세를 연다")
   func flagDeeplinkOpensDetail() async throws {
     var state = try Self.flagTabState()
     state.selectedTab = .live
@@ -323,7 +344,7 @@ struct FlagRoutingTests {
     let detail = try #require(store.state.flagCoordinatorState.routes.last?.screen.detail)
     #expect(detail.flagID == "flg_9")
     #expect(detail.context == Self.expectedContext)
-    #expect(!store.state.shouldHideTabBar)
+    #expect(store.state.shouldHideTabBar)
   }
 }
 

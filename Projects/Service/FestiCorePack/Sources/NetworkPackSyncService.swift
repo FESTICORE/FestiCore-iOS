@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import APIEndpoint
+import FestiCoreMetricsInterface
 import FestiCorePackInterface
 import FestiCoreNetworkInterface
 import SQLiteData
@@ -10,6 +11,7 @@ private enum PackUpdateWaitError: Error { case idleTimeout, packDeleted }
 public actor NetworkPackSyncService: PackSyncService {
   private let cache: PackCache
   private let client: any FestiCoreWebSocketClient
+  private let metrics: any MetricsRecorder
   private let responseTimeoutNanoseconds: UInt64
   private let rejectedHandshakeRetryNanoseconds: UInt64
   private let downloadRetryBudgetNanoseconds: UInt64
@@ -21,13 +23,15 @@ public actor NetworkPackSyncService: PackSyncService {
   public init(
     cacheDirectory: URL,
     database: (any DatabaseWriter)? = nil,
-    client: any FestiCoreWebSocketClient
+    client: any FestiCoreWebSocketClient,
+    metrics: any MetricsRecorder = NoopMetricsRecorder()
   ) {
     cache = PackCache(
       directory: cacheDirectory,
       database: database
     )
     self.client = client
+    self.metrics = metrics
     responseTimeoutNanoseconds = 15_000_000_000
     rejectedHandshakeRetryNanoseconds = 300_000_000_000
     downloadRetryBudgetNanoseconds = 30_000_000_000
@@ -46,6 +50,7 @@ public actor NetworkPackSyncService: PackSyncService {
       database: database
     )
     self.client = client
+    metrics = NoopMetricsRecorder()
     self.responseTimeoutNanoseconds = responseTimeoutNanoseconds
     self.rejectedHandshakeRetryNanoseconds = rejectedHandshakeRetryNanoseconds
     self.downloadRetryBudgetNanoseconds = downloadRetryBudgetNanoseconds
@@ -82,6 +87,7 @@ public actor NetworkPackSyncService: PackSyncService {
   ) async {
     do {
       guard isValidFestivalID(festivalID) else { throw PackSyncError.invalidFestivalID }
+      let startedAt = ContinuousClock.now
       let socket = try connect()
       defer { socket.cancel() }
       let progress: @Sendable (PackDownloadProgress) -> Void = { value in
@@ -116,6 +122,17 @@ public actor NetworkPackSyncService: PackSyncService {
         }
       } onCancel: {
         socket.cancel()
+      }
+      if case .updated = result {
+        // 실제로 받은 팩만 센다. 변경이 없으면 내려받은 것이 없다.
+        let elapsed = startedAt.duration(to: .now)
+        let milliseconds = Int(elapsed.components.seconds) * 1000
+          + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+        metrics.record(MetricEvent(
+          .packDownload,
+          festivalID: festivalID,
+          value: milliseconds
+        ))
       }
       continuation.yield(.finished(result))
       continuation.finish()

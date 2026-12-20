@@ -13,6 +13,10 @@ let project = Project.makeModule(
     .domain(.festival),
     .service(.auth, .interface),
     .service(.device, .interface),
+    .service(
+      .metrics,
+      .interface
+    ),
     .SPM.alamofire,
   ],
   hasTests: true,
