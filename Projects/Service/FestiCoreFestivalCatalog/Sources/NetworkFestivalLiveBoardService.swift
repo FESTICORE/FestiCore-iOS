@@ -1,4 +1,5 @@
 import FestiCoreDeviceInterface
+import FestiCoreMetricsInterface
 import FestiCoreAuthInterface
 import FestivalDomain
 import FestivalDomainInterface
@@ -14,6 +15,7 @@ public actor NetworkFestivalLiveBoardService: FestivalLiveBoardService {
   private let client: any FestiCoreRequestClient
   private let auth: any AuthService
   private let device: any DeviceRegistrationService
+  private let metrics: any MetricsRecorder
   private let imageResolver: FestivalImageURLResolver
   private let now: @Sendable () -> Date
   private var cachedBoards: [String: CachedBoard] = [:]
@@ -25,11 +27,13 @@ public actor NetworkFestivalLiveBoardService: FestivalLiveBoardService {
     auth: any AuthService,
     device: any DeviceRegistrationService,
     baseURL: URL?,
+    metrics: any MetricsRecorder = NoopMetricsRecorder(),
     now: @escaping @Sendable () -> Date = { Date() }
   ) {
     self.client = client
     self.auth = auth
     self.device = device
+    self.metrics = metrics
     imageResolver = FestivalImageURLResolver(baseURL: baseURL)
     self.now = now
   }
@@ -54,12 +58,25 @@ public actor NetworkFestivalLiveBoardService: FestivalLiveBoardService {
       }
     }
 
-    let response = try await client.sendResponse(FestivalLiveRequest(
+    let response: FestiCoreHTTPResponse
+    do {
+      response = try await client.sendResponse(FestivalLiveRequest(
+        festivalID: festivalID,
+        deviceID: deviceID,
+        etag: sessionID == nil ? nil : cachedBoards[festivalID]?.etag,
+        authorization: sessionID == nil ? .none : .automatic
+      ))
+    } catch {
+      recordPoll(
+        festivalID: festivalID,
+        status: .string("err")
+      )
+      throw error
+    }
+    recordPoll(
       festivalID: festivalID,
-      deviceID: deviceID,
-      etag: sessionID == nil ? nil : cachedBoards[festivalID]?.etag,
-      authorization: sessionID == nil ? .none : .automatic
-    ))
+      status: response.statusCode == 200 || response.statusCode == 304 ? .int(response.statusCode) : .string("err")
+    )
     let boardData = try decodeBoardData(response, festivalID: festivalID, sessionID: sessionID)
     // 라이브 상태를 확인한 시각이다. 공개 프로필 요청이 오래 걸려도 그 뒤로 미루지 않는다.
     let receivedAt = now()
@@ -88,6 +105,18 @@ public actor NetworkFestivalLiveBoardService: FestivalLiveBoardService {
     }
     retryNotBefore[festivalID] = nil
     return snapshot
+  }
+
+  /// 서버 운영 지표용 live.poll. 상태는 200·304가 아니면 'err'다.
+  private func recordPoll(
+    festivalID: String,
+    status: MetricEvent.Property
+  ) {
+    metrics.record(MetricEvent(
+      .livePoll,
+      festivalID: festivalID,
+      props: ["status": status]
+    ))
   }
 
   private func decodeBoardData(

@@ -11,12 +11,15 @@ import FestiCoreAuthInterface
 import FestiCoreDevice
 import FestiCoreDeviceInterface
 import FestiCoreFestivalCatalog
+import FestiCoreMetrics
+import FestiCoreMetricsInterface
 import FestivalDomainInterface
 import FestiCoreNetworkInterface
 import FestiCoreNetwork
 import FestiCorePack
 import FestiCorePackInterface
 import FestiCoreStorage
+import Dependencies
 import Foundation
 
 public enum NetworkContainer {
@@ -32,6 +35,9 @@ public enum NetworkContainer {
   }
   public static var deviceNotificationSettingsService: any DeviceNotificationSettingsService {
     assembly.deviceNotificationSettingsService
+  }
+  public static var metricsRecorder: any MetricsRecorder {
+    return assembly.metricsRecorder
   }
   public static var packSyncService: any PackSyncService { assembly.packSyncService }
   public static var festivalCatalogService: any FestivalCatalogService { assembly.festivalCatalogService }
@@ -60,10 +66,19 @@ public enum NetworkContainer {
         )
       }
     )
+    let metricsRecorder = NetworkMetricsRecorder(
+      client: NetworkAssembly.plainClient(),
+      deviceID: { try await deviceRegistrationService.installationDeviceID() },
+      currentFestivalID: {
+        @Dependency(\.festivalSelectionStore) var selectionStore
+        return selectionStore.load()
+      }
+    )
     return Assembly(
       authenticatedClient: auth.authenticatedClient,
       authService: auth,
       deviceRegistrationService: deviceRegistrationService,
+      metricsRecorder: metricsRecorder,
       deviceNotificationSettingsService: NetworkDeviceNotificationSettingsService(
         client: auth.authenticatedClient,
         registration: deviceRegistrationService
@@ -72,7 +87,8 @@ public enum NetworkContainer {
       packSyncService: NetworkPackSyncService(
         cacheDirectory: packCacheDirectory,
         database: StorageFactory.persistentDatabaseWriter,
-        client: NetworkAssembly.webSocketClient()
+        client: NetworkAssembly.webSocketClient(),
+        metrics: metricsRecorder
       ),
       festivalCatalogService: NetworkFestivalCatalogService(
         client: NetworkAssembly.plainClient(),
@@ -83,7 +99,8 @@ public enum NetworkContainer {
         client: auth.authenticatedClient,
         auth: auth,
         device: deviceRegistrationService,
-        baseURL: NetworkClientFactory.bundleBaseURL
+        baseURL: NetworkClientFactory.bundleBaseURL,
+        metrics: metricsRecorder
       ),
       festivalOfficialNewsService: NetworkFestivalOfficialNewsService(client: NetworkAssembly.plainClient()),
       festivalFlagFollowService: NetworkFestivalFlagFollowService(client: auth.authenticatedClient, auth: auth),
@@ -104,6 +121,7 @@ private extension NetworkContainer {
     let authenticatedClient: any FestiCoreNetworkClient
     let authService: any AuthService
     let deviceRegistrationService: any DeviceRegistrationService
+    let metricsRecorder: any MetricsRecorder
     let deviceNotificationSettingsService: any DeviceNotificationSettingsService
     let liveActivityRegistrationService: any LiveActivityRegistrationService
     let packSyncService: any PackSyncService

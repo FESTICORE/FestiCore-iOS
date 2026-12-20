@@ -40,6 +40,7 @@
     { "target": { "containerPath": "container:Projects/Service/APIEndpoint/APIEndpoint.xcodeproj", "identifier": "9F29EBA035376AB47820DAD4", "name": "APIEndpointTests" } },
     { "target": { "containerPath": "container:Projects/Service/FestiCoreAuth/FestiCoreAuth.xcodeproj", "identifier": "CD229F4A06E3E8E646ECCE43", "name": "FestiCoreAuthTests" } },
     { "target": { "containerPath": "container:Projects/Service/FestiCoreDevice/FestiCoreDevice.xcodeproj", "identifier": "07CB41584352B22A9AF55AAC", "name": "FestiCoreDeviceTests" } },
+    { "target": { "containerPath": "container:Projects/Service/FestiCoreMetrics/FestiCoreMetrics.xcodeproj", "identifier": "6F327163261F86D47DB01E0B", "name": "FestiCoreMetricsTests" } },
     { "target": { "containerPath": "container:Projects/Service/FestiCoreFestivalCatalog/FestiCoreFestivalCatalog.xcodeproj", "identifier": "DFE4266116A46AE7A8F8F4C2", "name": "FestiCoreFestivalCatalogTests" } },
     { "target": { "containerPath": "container:Projects/Service/FestiCorePack/FestiCorePack.xcodeproj", "identifier": "4C8BA15B30B80AFEB38BB934", "name": "FestiCorePackTests" } },
     { "target": { "containerPath": "container:Projects/Service/ServiceAssembly/ServiceAssembly.xcodeproj", "identifier": "221DF709E8C424F75EB43F24", "name": "ServiceAssemblyTests" } },

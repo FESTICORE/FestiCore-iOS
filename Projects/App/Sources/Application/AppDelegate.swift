@@ -10,6 +10,7 @@ import ComposableArchitecture
 import CoreAssembly
 import FestiCoreAnalyticsInterface
 import FestiCoreAuthInterface
+import FestiCoreMetricsInterface
 import ServiceAssembly
 
 @MainActor
@@ -19,6 +20,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   @Dependency(\.deviceRegistrationService) var deviceRegistrationService
   @Dependency(\.liveActivityRegistrationService) var liveActivityRegistrationService
   @Dependency(\.analyticsUseCase) var analyticsUseCase
+  @Dependency(\.metricsRecorder) var metricsRecorder
   var deviceRegistration = DeviceRegistrationRuntime()
   var notificationAuthorization = NotificationAuthorizationRuntime()
   /// 화면이 떠 있을 때만 RootView가 등록한다. 씬 없이 백그라운드로 실행되면 비어 있다.

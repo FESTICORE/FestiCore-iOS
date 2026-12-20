@@ -15,6 +15,10 @@ let project = Project.makeModule(
   product: .framework,
   dependencies: [
     .service(.config),
+    .service(
+      .metrics,
+      .interface
+    ),
     .SPM.firebaseAnalyticsCore,
     .core(.logger),
     .core(

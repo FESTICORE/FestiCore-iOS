@@ -8,6 +8,7 @@
 import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
+import FestiCoreMetricsInterface
 import FestiCoreSharedUI
 import FestivalDomainInterface
 import FestivalInterface
@@ -216,6 +217,7 @@ public struct FestivalFlagDetailFeature {
   @Dependency(\.festivalFlagUseCase) private var flagUseCase
   @Dependency(\.bearerUseCase) private var bearerUseCase
   @Dependency(\.date) private var date
+  @Dependency(\.metricsRecorder) private var metricsRecorder
   @Dependency(\.continuousClock) private var clock
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
 
@@ -713,6 +715,12 @@ extension FestivalFlagDetailFeature {
         state.isOffline = false
       } else if state.detail != nil {
         // 받은 상세는 남기고 오프라인으로 알린다.
+        if !state.isOffline {
+          metricsRecorder.record(MetricEvent(
+            .offlineOpen,
+            props: ["screen": .string("flag_detail")]
+          ))
+        }
         state.isOffline = true
       } else {
         state.content = .failed(.unavailable)
