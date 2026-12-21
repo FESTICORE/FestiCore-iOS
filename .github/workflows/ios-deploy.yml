@@ -194,6 +194,7 @@ jobs:
           BUILD_NUMBER: ${{ steps.deploy.outputs.build_number }}
         run: bundle exec fastlane ios distribute_external "version:$VERSION" "build_number:$BUILD_NUMBER"
       - name: Upload dSYMs to Sentry
+        id: sentry
         if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
         timeout-minutes: 5
         continue-on-error: true
@@ -237,11 +238,25 @@ jobs:
           if sentry-cli debug-files upload --type dsym --org "$SENTRY_ORG" --project "$SENTRY_PROJECT" \
             --wait-for 30 "$dsym_dir" >/dev/null 2>&1; then
             echo "Sentry dSYM 업로드 완료"
+            echo "uploaded=true" >> "$GITHUB_OUTPUT"
           else
             cli_exit=$?
             echo "::warning::Sentry dSYM 업로드 실패 (종료 코드 $cli_exit)"
             exit "$cli_exit"
           fi
+      # dSYM이 Sentry에 올라간 아카이브만 지운다. 러너 Mac의 Xcode Archives에 배포마다 쌓이던 것을 막는다.
+      - name: Remove uploaded archive
+        if: ${{ always() && steps.sentry.outputs.uploaded == 'true' }}
+        env:
+          ARCHIVE_PATH: ${{ steps.deploy.outputs.archive_path }}
+        run: |
+          [[ "$ARCHIVE_PATH" == *"/../"* ]] && exit 0
+          case "$ARCHIVE_PATH" in
+            "$HOME/Library/Developer/Xcode/Archives/"*.xcarchive)
+              rm -rf -- "$ARCHIVE_PATH"
+              rmdir -- "$(dirname "$ARCHIVE_PATH")" 2>/dev/null || true
+              ;;
+          esac
       - name: Clean deploy DerivedData
         if: always()
         run: bash Scripts/clean-ci-derived-data.sh FestiCore-deploy
