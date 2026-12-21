@@ -54,6 +54,11 @@ struct BearerDomainTests {
       spot: .zone("zone_a"),
       activity: .sing
     ))
+    let startWithoutSpot = try body(.start(
+      spot: nil,
+      activity: .slam
+    ))
+    #expect(startWithoutSpot.keys.sorted() == ["activity", "clientAt"])
     #expect(start.keys.sorted() == ["activity", "clientAt", "zoneId"])
     #expect(start["clientAt"] as? String == "2026-10-21T00:00:00.000Z")
     #expect(try body(.move(spot: .zone("zone_b"))).keys.sorted() == ["clientAt", "zoneId"])
