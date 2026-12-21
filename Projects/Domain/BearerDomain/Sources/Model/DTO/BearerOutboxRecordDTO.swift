@@ -52,7 +52,7 @@ struct BearerOutboxRecordDTO: Codable, Equatable {
     let change: BearerStatusChange
     switch kind {
     case "start":
-      guard let spot, let activity else { return nil }
+      guard let activity else { return nil }
       change = .start(
         spot: spot,
         activity: activity
@@ -68,7 +68,7 @@ struct BearerOutboxRecordDTO: Codable, Equatable {
     case "end":
       change = .end
     case "restart":
-      guard let spot, let activity else { return nil }
+      guard let activity else { return nil }
       change = .restart(
         spot: spot,
         activity: activity

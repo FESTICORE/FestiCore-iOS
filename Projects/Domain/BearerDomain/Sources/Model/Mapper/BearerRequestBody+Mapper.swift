@@ -17,8 +17,8 @@ extension BearerStatusRequest {
     case let .start(spot, activity):
       return FlagStatusBody(
         clientAt: clientAt,
-        zoneId: spot.zoneID,
-        zoneLabel: spot.zoneLabel,
+        zoneId: spot?.zoneID,
+        zoneLabel: spot?.zoneLabel,
         activity: activity.rawValue
       )
     case let .move(spot):
@@ -36,8 +36,8 @@ extension BearerStatusRequest {
     case let .restart(spot, activity):
       return FlagStatusBody(
         clientAt: clientAt,
-        zoneId: spot.zoneID,
-        zoneLabel: spot.zoneLabel,
+        zoneId: spot?.zoneID,
+        zoneLabel: spot?.zoneLabel,
         activity: activity.rawValue,
         restart: true
       )

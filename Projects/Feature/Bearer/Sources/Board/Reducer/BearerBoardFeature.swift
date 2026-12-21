@@ -81,10 +81,8 @@ public struct BearerBoardFeature {
   public enum Sheet: Equatable, Sendable {
     case move
     case changeActivity
-    case startZone
-    case startActivity(spot: BearerZoneSpot)
-    case restartZone
-    case restartActivity(spot: BearerZoneSpot)
+    case startActivity(spot: BearerZoneSpot?)
+    case restartActivity(spot: BearerZoneSpot?)
   }
 
   /// Figma S09 D 누른 직후 1초 확인
@@ -317,11 +315,16 @@ extension BearerBoardFeature {
 
     case .raiseTapped:
       guard state.current?.lifecycle == .scheduled else { return .none }
-      return presentZonePicker(&state, for: .startZone, selected: state.board?.profile.homeZoneID)
+      // 위치를 고르지 않고 활동만 고르면 바로 활동 중으로 올린다. 위치는 올린 뒤 '존' 버튼으로 정한다.
+      state.sheet = .startActivity(spot: state.board?.profile.homeZoneID.map(BearerZoneSpot.zone))
+      state.destination = .activityPicker(.init(selected: state.lastActivity))
+      return .none
 
     case .restartTapped:
       guard state.current?.lifecycle == .ended, !state.restartUsedToday else { return .none }
-      return presentZonePicker(&state, for: .restartZone, selected: state.board?.profile.homeZoneID)
+      state.sheet = .restartActivity(spot: state.board?.profile.homeZoneID.map(BearerZoneSpot.zone))
+      state.destination = .activityPicker(.init(selected: state.lastActivity))
+      return .none
     }
   }
 
@@ -482,14 +485,6 @@ extension BearerBoardFeature {
           &state,
           .move(spot: spot)
         )
-      case .startZone?:
-        state.sheet = .startActivity(spot: spot)
-        state.destination = .activityPicker(.init(selected: state.lastActivity))
-        return .none
-      case .restartZone?:
-        state.sheet = .restartActivity(spot: spot)
-        state.destination = .activityPicker(.init(selected: state.lastActivity))
-        return .none
       default:
         state.sheet = nil
         return .none
