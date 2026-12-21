@@ -33,7 +33,43 @@ struct BearerEntryRoutingTests {
     var state = MainTabCoordinator.State(selectedTab: .my)
     state.authFlow.hasSession = true
     state.authFlow.verifiedUserID = "usr_me"
+    state.authFlow.profile = AuthProfile(
+      user: AuthUser(
+        id: "usr_me",
+        provider: "google",
+        email: nil,
+        nickname: "로이",
+        nicknameConfirmed: true,
+        termsAcceptedAt: "2026-10-30T00:00:00Z",
+        termsVersion: "2026-10",
+        pushOptIn: false,
+        profileImageURL: nil
+      ),
+      currentTermsVersion: "2026-10",
+      bearerMode: false
+    )
     return state
+  }
+
+  @Test("가입 정보를 마치지 않은 계정은 깃발 등록 대신 프로필을 다시 읽어 가입 화면부터 띄운다")
+  func unfinishedSignUpFetchesProfileInsteadOfRegister() async {
+    var state = loggedInState()
+    state.authFlow.profile = nil
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      // 프로필 재조회 효과가 쓰는 의존성을 명시한다. 결과가 아니라 등록 대신 재조회로 가는지만 본다.
+      $0.useAppCoordinatorFestivalUseCases()
+      $0.authService = StubAuthService(
+        loggedIn: false,
+        userID: nil
+      )
+    }
+    store.exhaustivity = .off
+
+    await store.send(.profileCoordinator(.profile(.delegate(.bearerRequested))))
+    await store.receive(\.session.view.fetchProfile)
+    #expect(store.state.profileCoordinatorState.bearer == nil)
   }
 
   @Test("라이브 탭에서 연 페스티벌을 먼저 고른 코드 없는 깃발 등록(S14 D)을 연다")

@@ -413,10 +413,14 @@ extension MainTabCoordinator {
     }
   }
 
-  /// 마이 '기수이신가요?'·'다른 페스티벌 깃발 만들기'는 코드 없는 깃발 등록(S14 D)을 연다. 로그인이 필요하다.
+  /// 마이 '기수이신가요?'·'다른 페스티벌 깃발 만들기'는 코드 없는 깃발 등록(S14 D)을 연다. 로그인과 가입 완료가 필요하다.
   /// 페스티벌은 등록 화면에서 고르고, 라이브 탭에서 연 페스티벌을 먼저 골라 둔다.
   private func handleBearerRequested(state: inout State) -> Effect<Action> {
     guard state.authFlow.hasSession else { return .send(.auth(.view(.loginRequested(nil)))) }
+    // 가입 정보·약관을 마치지 않은 계정은 프로필을 다시 읽어 가입 화면(S14 B)부터 띄운다.
+    guard state.authFlow.profile?.isEligible == true else {
+      return .send(.session(.view(.fetchProfile(generation: state.authFlow.beginRequest()))))
+    }
     state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
       registerPreferredFestivalID: state.bearerFestivalID,
       viewerUserID: state.authFlow.verifiedUserID,

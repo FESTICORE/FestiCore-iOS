@@ -248,7 +248,7 @@ struct BearerBoardFeatureTests {
     await empty.receive(.delegate(.closeRequested))
   }
 
-  @Test("시작 전에는 존과 활동을 차례로 골라 깃발을 올린다")
+  @Test("시작 전에는 위치를 고르지 않고 활동만 골라 바로 깃발을 올린다")
   func raise() async {
     let store = TestStore(initialState: loaded(board(.scheduled))) {
       BearerBoardFeature()
@@ -260,10 +260,6 @@ struct BearerBoardFeatureTests {
     store.exhaustivity = .off(showSkippedAssertions: false)
 
     await store.send(.view(.raiseTapped)) {
-      $0.sheet = .startZone
-      $0.destination = .zonePicker(.init(zones: zones, selectedZoneID: "zone_a"))
-    }
-    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.zone("zone_a"))))))) {
       $0.sheet = .startActivity(spot: .zone("zone_a"))
       $0.destination = .activityPicker(.init(selected: nil))
     }
