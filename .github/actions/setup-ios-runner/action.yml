@@ -68,9 +68,16 @@ runs:
         echo "Disk space after FestiCore CI cleanup:"
         df -h "$HOME"
 
+    # 러너에서 mise install이 설치를 마친 뒤 shim 재생성 중 멈추는 일이 있어, 이미 설치된 버전이면 건너뛴다.
     - name: Install Tuist
       shell: bash
-      run: mise install tuist
+      run: |
+        version=$(sed -n 's/^tuist *= *"\([^"]*\)".*/\1/p' .mise.toml)
+        if [[ -n "$version" && -x "$HOME/.local/share/mise/installs/tuist/$version/bin/tuist" ]]; then
+          echo "Tuist $version 이미 설치됨"
+          exit 0
+        fi
+        timeout 600 mise install tuist
 
     - name: Configure Tuist authentication
       shell: bash
