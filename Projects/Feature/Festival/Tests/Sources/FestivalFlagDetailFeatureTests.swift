@@ -986,7 +986,10 @@ struct FestivalFlagDetailFeatureTests {
     )
 
     await store.send(.view(.deleteTapped)) {
-      $0.deleteAlert = .deleteOwnFlag()
+      $0.deleteAlert = .deleteOwnFlag(
+        name: Self.detail().name,
+        followerCount: Self.detail().followerCount
+      )
     }
     await store.send(.deleteAlert(.presented(.confirmTapped))) {
       $0.deleteAlert = nil

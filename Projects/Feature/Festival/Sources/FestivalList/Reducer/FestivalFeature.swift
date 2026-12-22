@@ -11,6 +11,7 @@ import Foundation
 import UserNotificationDomainInterface
 import Web
 import WebInterface
+import UIKit
 
 @Reducer
 public struct FestivalFeature {
@@ -48,6 +49,8 @@ public struct FestivalFeature {
     /// 목록에서 연 상세 화면의 선택 정보. 디스크 캐시나 첫 페이지에 없어도 유지한다.
     var selectedCatalogItem: FestivalCatalogItem?
     public var bookedFestivalIDs: Set<String> = []
+    /// 전환 시트에서 뺀 페스티벌
+    @Shared(.hiddenSwitcherFestivalIDs) public var hiddenSwitcherFestivalIDs
     public var bookedUserID: String?
     public var recentSearches: [String] = []
     var listInteraction = FestivalListInteractionState()
@@ -137,6 +140,7 @@ public struct FestivalFeature {
     var pendingUserLiveActivityAction: AnalyticsLiveActivityAction?
     /// 마이 > 잠금화면의 '당일 자동 시작'(Figma S13-C). 끄면 라이브 활동을 자동으로 시작하지 않는다.
     @SharedReader(.liveActivityAutoStart) var isLiveActivityAutoStartOn
+    @Shared(.liveActivityDismissedDay) var liveActivityDismissedDay
 
     public var cacheReadFailed: Bool {
       catalogCacheReadFailed || packCacheReadFailed
@@ -179,6 +183,25 @@ public struct FestivalFeature {
     public var bearerFlagID: String? {
       guard hasSession, let liveBoard, liveBoard.festivalID == selectedFestivalID else { return nil }
       return liveBoard.bearerFlagIDs.first
+    }
+
+    /// 고른 페스티벌의 라이브 활동이 실제로 떠 있다(저장한 설정이 아니다).
+    var isLiveActivityShowing: Bool {
+      guard let id = selectedFestivalID, let activity = liveActivity.activities[id] else { return false }
+      return activity.phase != .finished
+    }
+
+    /// Figma S01 시안 4·5: 카드 아래 배너
+    var liveActivityBanner: LiveActivityBanner? {
+      guard !isLiveActivityShowing, let id = selectedFestivalID,
+            let mySchedule, mySchedule.festivalID == id else { return nil }
+      if mySchedule.setIDs.isEmpty { return .addSchedule }
+      return liveActivityState.isEnabled ? .turnOn : nil
+    }
+
+    enum LiveActivityBanner: Equatable {
+      case turnOn
+      case addSchedule
     }
 
     var liveActivityState: LiveActivityControlState {
@@ -432,6 +455,8 @@ public struct FestivalFeature {
     case retryMySchedule
     case retryLiveBoard
     case liveActivityTapped
+    /// 라이브 보드의 "내 일정을 넣으면" 배너
+    case timetableBannerTapped
     case loginTapped
     case festivalSwitchTapped
     case crewLoginTapped
@@ -534,6 +559,7 @@ public struct FestivalFeature {
   private struct LiveActivitySyncID: Hashable { let id: String }
   private struct PackDownloadID: Hashable { let id: String }
 
+  @Dependency(\.openURL) private var openURL
   @Dependency(\.festivalCatalogUseCase) private var catalogUseCase
   @Dependency(\.festivalPackUseCase) private var packUseCase
   @Dependency(\.festivalLibraryUseCase) private var libraryUseCase
@@ -580,6 +606,11 @@ public struct FestivalFeature {
           action: .confirm,
           screen: .liveBoard
         ))
+        if state.alert == .liveActivityFailed() {
+          state.alert = nil
+          guard let url = URL(string: UIApplication.openSettingsURLString) else { return .none }
+          return .run { _ in await openURL(url) }
+        }
         if let festivalID = state.selectedFestivalID {
           guideVisibilityUseCase.hide(for: festivalID)
           state.isFollowedFlagGuideHidden = true
@@ -600,10 +631,15 @@ public struct FestivalFeature {
         return .none
 
       case let .festivalSwitcher(.presented(.delegate(delegate))):
+        if case let .festivalRemoved(id) = delegate {
+          state.$hiddenSwitcherFestivalIDs.withLock { $0.append(id) }
+          return .none
+        }
         state.festivalSwitcher = nil
         switch delegate {
         case let .festivalSelected(id): return .send(.view(.selectFestival(id)))
         case .seeAllFestivals: return .send(.view(.backToFestivalList))
+        case .festivalRemoved: return .none
         }
 
       case .liveBoard(.delegate(.retryRequested)):
@@ -805,6 +841,8 @@ extension FestivalFeature {
     case let .selectFestival(id):
       guard state.festivals.contains(where: { $0.id == id }) else { return .none }
       analyticsUseCase.track(.festivalJourney(AnalyticsJourneyEvent(action: .selected)))
+      // 다시 연 페스티벌은 전환 목록에 돌려놓는다.
+      state.$hiddenSwitcherFestivalIDs.withLock { $0.removeAll { $0 == id } }
       state.selectedFestivalID = id
       if state.selectedCatalogItem != nil, let item = state.catalog[id: id] {
         state.selectedCatalogItem = item
@@ -975,6 +1013,9 @@ extension FestivalFeature {
         .send(.async(.startLiveBoard))
       )
 
+    case .timetableBannerTapped:
+      return .send(.delegate(.timetableRequested))
+
     case .liveActivityTapped:
       guard state.liveActivity.isReady,
             let festival = state.selectedFestival,
@@ -999,6 +1040,8 @@ extension FestivalFeature {
         )))
       }
       guard state.liveActivityState.isEnabled else { return .none }
+      // 직접 다시 켜면 '오늘 끔'을 풀어 원격 시작 토큰도 다시 등록한다.
+      state.$liveActivityDismissedDay.withLock { $0 = "" }
       state.liveActivity.busyFestivalID = festival.id
       state.pendingUserLiveActivityAction = .started
       state.liveActivity.revision += 1
@@ -1010,7 +1053,16 @@ extension FestivalFeature {
     case .festivalSwitchTapped:
       // 전환 목록은 이 기기에 받은 팩 기준이다. 북마크만 하고 팩이 없는 축제는 라이브 보드를 열 수 없다.
       let downloaded = FestivalListPresentation.sorted(
-        state.festivals.filter(\.isCached),
+        // Figma S01-A4: 끝난 페스티벌과 밀어서 뺀 페스티벌은 빠진다. 지금 보는 페스티벌은 남긴다.
+        state.festivals.filter { festival in
+          guard festival.isCached else { return false }
+          if festival.id == state.selectedFestivalID { return true }
+          return !state.hiddenSwitcherFestivalIDs.contains(festival.id)
+            && FestivalListPresentation.timing(
+              for: festival,
+              now: date.now
+            ) != .ended
+        },
         now: date.now
       )
       state.festivalSwitcher = FestivalSwitcherFeature.State(
@@ -1957,6 +2009,8 @@ extension FestivalFeature {
           result: .failure
         )))
         state.pendingUserLiveActivityAction = nil
+        // 눌러서 켠 경우만 알린다. iOS 설정에서 실시간 현황이 꺼져 있으면 설정에서만 켤 수 있다.
+        if action == .started { state.alert = .liveActivityFailed() }
       }
       return .none
 
@@ -1965,6 +2019,7 @@ extension FestivalFeature {
       performanceStart
     ):
       guard state.isForeground, state.liveActivity.isReady, state.hasSession,
+            state.liveActivityDismissedDay != date.now.liveActivityDay,
             state.selectedFestivalID == festivalID,
             state.mySchedule?.festivalID == festivalID,
             state.liveActivity.activities[festivalID] == nil,

@@ -100,7 +100,7 @@ private extension FCChoiceTile {
   }
 
   var shape: RoundedRectangle {
-    return RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
+    return RoundedRectangle(cornerRadius: size == .zone ? FestiCoreRadius.r12 : FestiCoreRadius.r16)
   }
 
   var foreground: Color {

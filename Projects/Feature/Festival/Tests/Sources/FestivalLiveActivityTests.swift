@@ -48,6 +48,17 @@ struct HomeLiveActivityTests {
     await store.skipInFlightEffects()
   }
 
+  @Test @MainActor func liveBoardBannerFollowsScheduleAndActivity() {
+    var state = FestivalFeature.State(selectedFestivalID: "festival")
+    #expect(state.liveActivityBanner == nil)
+    state.mySchedule = .init(
+      festivalID: "festival",
+      setIDs: []
+    )
+    #expect(state.liveActivityBanner == .addSchedule)
+    #expect(!state.isLiveActivityShowing)
+  }
+
   @Test @MainActor func savedPerformanceStartsAutomaticallyAtTwoHourWindowOnce() async {
     let now = ISO8601DateFormatter().date(from: "2026-10-29T08:00:00Z")!
     let start = ISO8601DateFormatter().date(from: "2026-10-29T09:00:00Z")!

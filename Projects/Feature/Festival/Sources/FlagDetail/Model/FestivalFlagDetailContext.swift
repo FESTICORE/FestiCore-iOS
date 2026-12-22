@@ -29,6 +29,8 @@ public struct FestivalFlagDetailContext: Equatable, Sendable {
     }
   }
 
+  /// 팩·내 일정을 가져온 페스티벌
+  public var festivalID: String?
   public var zoneNames: [String: String]
   public var performances: [String: Performance]
   public var mySetIDs: Set<String>
@@ -39,6 +41,7 @@ public struct FestivalFlagDetailContext: Equatable, Sendable {
   public var pinnedFlagID: String?
 
   public init(
+    festivalID: String? = nil,
     zoneNames: [String: String] = [:],
     performances: [String: Performance] = [:],
     mySetIDs: Set<String> = [],
@@ -46,11 +49,21 @@ public struct FestivalFlagDetailContext: Equatable, Sendable {
     accountID: String? = nil,
     pinnedFlagID: String? = nil
   ) {
+    self.festivalID = festivalID
     self.zoneNames = zoneNames
     self.performances = performances
     self.mySetIDs = mySetIDs
     self.hasSession = hasSession
     self.accountID = accountID
     self.pinnedFlagID = pinnedFlagID
+  }
+
+  /// 다른 페스티벌 깃발의 상세는 팩·일정·대표 깃발을 지키고 계정 값만 새 입력을 따른다.
+  public func merged(_ next: FestivalFlagDetailContext) -> FestivalFlagDetailContext {
+    guard let festivalID, next.festivalID != festivalID else { return next }
+    var result = self
+    result.hasSession = next.hasSession
+    result.accountID = next.accountID
+    return result
   }
 }

@@ -14,20 +14,34 @@ public struct FestivalSwitcherView: View {
   public var body: some View {
     VStack(spacing: .zero) {
       heading()
-      ScrollView {
-        LazyVStack(spacing: .zero) {
-          ForEach(store.festivals) { festival in
-            festivalRow(festival)
+      // 밀어서 삭제는 List에서만 쓸 수 있다.
+      List(store.festivals) { festival in
+        festivalRow(festival)
+          .listRowInsets(EdgeInsets())
+          .listRowSeparator(.hidden)
+          .listRowBackground(FestiCoreSemanticColor.backgroundElevated.color)
+          .swipeActions(
+            edge: .trailing,
+            allowsFullSwipe: false
+          ) {
+            if festival.id != store.selectedFestivalID {
+              Button("삭제") { AnalyticsScreen.festivalSwitcher.trackAction(.delete) { send(.removeTapped(festival.id)) } }
+                .tint(FestiCoreSemanticColor.statusNegative.color)
+            }
           }
-        }
       }
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
       .scrollIndicators(.hidden)
+      .environment(
+        \.defaultMinListRowHeight,
+        Metric.rowHeight
+      )
       .frame(height: min(
-        CGFloat(store.festivals.count) * 68,
-        204
+        CGFloat(store.festivals.count) * Metric.rowHeight,
+        Metric.rowHeight * 3
       ))
 
-      // Figma Festival Switch Sheet: 목록·구분선·전체 보기 행 사이 8
       Rectangle()
         .fill(FestiCoreSemanticColor.lineNormal.color)
         .frame(height: 1)
@@ -52,6 +66,10 @@ public struct FestivalSwitcherView: View {
 }
 
 private extension FestivalSwitcherView {
+  enum Metric {
+    static let rowHeight: CGFloat = 70
+  }
+
   @ViewBuilder
   func heading() -> some View {
     VStack(
@@ -95,7 +113,7 @@ private extension FestivalSwitcherView {
           .accessibilityHidden(true)
         VStack(
           alignment: .leading,
-          spacing: FestiCoreSpacing.marginM2
+          spacing: FestiCoreSpacing.marginM4
         ) {
           Text(festival.name)
             .festiCoreFont(.baseCalloutMedium)
@@ -123,7 +141,7 @@ private extension FestivalSwitcherView {
             .accessibilityHidden(true)
         }
       }
-      .frame(height: 68)
+      .frame(height: Metric.rowHeight)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

@@ -93,6 +93,9 @@ extension MainTabCoordinator {
         ))))
       )
 
+    case .delegate(.timetableRequested):
+      return .send(.selectTab(.timetable))
+
     case .delegate(.flagTabRequested):
       return .send(.selectTab(.flag))
 
@@ -153,6 +156,12 @@ extension MainTabCoordinator {
         setIDs: ids
       )))
 
+    case .delegate(.lockScreenSettingsRequested):
+      return .concatenate(
+        .send(.selectTab(.my)),
+        .send(.profileCoordinator(.profile(.view(.lockScreenSettingsRequested))))
+      )
+
     case .delegate(.retry):
       guard let index = state.festivalState.routes.lastIndex(where: { $0.screen.is(\.liveBoard) }) else {
         return .none
@@ -198,21 +207,51 @@ extension MainTabCoordinator {
       return refreshBlockedFlagLists(state: state)
 
     case .delegate(.flagDeleted):
+      // Figma S05 J-2: 삭제하면 마이로 돌아간다.
       // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 다시 읽는다.
       return .merge(
+        .send(.selectTab(.my)),
         refreshBlockedFlagLists(state: state),
         .send(.profileCoordinator(.profile(.view(.bearerFlagsRefreshRequested))))
       )
 
     case let .delegate(.bearerBoardRequested(
       festivalID,
-      flagID
+      flagID,
+      opensZonePicker
     )):
       return .send(.flagCoordinator(.navigation(.showBearerBoard(
         festivalID: festivalID,
         flagID: flagID,
-        viewerUserID: state.authFlow.verifiedUserID
+        viewerUserID: state.authFlow.verifiedUserID,
+        opensZonePicker: opensZonePicker
       ))))
+
+    case let .delegate(.festivalFlagRequested(
+      flagID,
+      festivalID
+    )):
+      return .send(.flagCoordinator(.navigation(.showDetail(
+        flagID: flagID,
+        context: flagDetailContext(
+          state,
+          festivalID: festivalID
+        )
+      ))))
+
+    case let .delegate(.profileEditRequested(
+      festivalID,
+      flagID,
+      isOwner
+    )):
+      state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
+        festivalID: festivalID,
+        flagID: flagID,
+        viewerUserID: state.authFlow.verifiedUserID,
+        opensBoard: false,
+        isOwner: isOwner
+      )
+      return .send(.selectTab(.my))
 
     case .delegate(.blockedListRequested):
       return .concatenate(
@@ -256,31 +295,21 @@ extension MainTabCoordinator {
     case .profile(.delegate(.bearerRequested)):
       return handleBearerRequested(state: &state)
 
-    case let .profile(.delegate(.bearerProfileRequested(
-      festivalID,
+    case let .profile(.delegate(.flagDetailRequested(
       flagID,
-      isOwner
+      festivalID
     ))):
-      state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
-        festivalID: festivalID,
-        flagID: flagID,
-        viewerUserID: state.authFlow.verifiedUserID,
-        opensBoard: false,
-        isOwner: isOwner
+      // Figma 마이 D: 깃발 줄은 상세(S05 J)를 연다. 상세는 깃발 탭 경로에 있다.
+      return .concatenate(
+        .send(.selectTab(.flag)),
+        .send(.flagCoordinator(.navigation(.showDetail(
+          flagID: flagID,
+          context: flagDetailContext(
+            state,
+            festivalID: festivalID
+          )
+        ))))
       )
-      return .none
-
-    case let .profile(.delegate(.bearerBoardRequested(
-      festivalID,
-      flagID
-    ))):
-      state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
-        festivalID: festivalID,
-        flagID: flagID,
-        viewerUserID: state.authFlow.verifiedUserID,
-        opensBoard: true
-      )
-      return .none
 
     case .profile(.delegate(.festivalListRequested)):
       return handleDeeplink(
@@ -361,7 +390,13 @@ extension MainTabCoordinator {
 
     case .flagDeleted:
       // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 흐름을 닫고 다시 읽는다.
+      // 상세의 ⋯ 메뉴에서 연 수정이면 지운 깃발의 상세도 걷고 마이에 머문다(S05 J-2).
+      let deletedFlagID = state.profileCoordinatorState.bearer?.routes.first?.screen.profile?.flagID
+      let removeDetail: Effect<Action> = deletedFlagID.map {
+        Effect<Action>.send(.flagCoordinator(.navigation(.removeDeletedFlag($0))))
+      } ?? .none
       return .merge(
+        removeDetail,
         closeBearerFlow(
           state: &state,
           host: host

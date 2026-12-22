@@ -14,6 +14,8 @@ public struct FCStatusChip: View {
     case resting
     case scheduled
     case endedToday
+    /// Figma S05 J "내 깃발"
+    case mine
 
     var title: String {
       switch self {
@@ -21,6 +23,7 @@ public struct FCStatusChip: View {
       case .resting: return "쉬는 중"
       case .scheduled: return "예정"
       case .endedToday: return "오늘 종료"
+      case .mine: return "내 깃발"
       }
     }
   }
@@ -51,7 +54,16 @@ public struct FCStatusChip: View {
 private extension FCStatusChip {
   @ViewBuilder
   var dot: some View {
-    if status == .scheduled {
+    if status == .mine {
+      Image(asset: .flag)
+        .resizable()
+        .frame(
+          width: Metric.iconSize,
+          height: Metric.iconSize
+        )
+        .foregroundStyle(foregroundColor.color)
+        .accessibilityHidden(true)
+    } else if status == .scheduled {
       Circle()
         .strokeBorder(FestiCoreSemanticColor.accentForegroundOrange.color, lineWidth: Metric.dotBorderWidth)
         .frame(width: Metric.dotSize, height: Metric.dotSize)
@@ -68,6 +80,7 @@ private extension FCStatusChip {
     case .resting: return .accentBackgroundGreen
     case .scheduled: return .accentBackgroundOrange
     case .endedToday: return .fillNormal
+    case .mine: return .accentPointLime
     }
   }
 
@@ -77,6 +90,7 @@ private extension FCStatusChip {
     case .resting: return .accentForegroundGreen
     case .scheduled: return .accentForegroundOrange
     case .endedToday: return .labelAssistive
+    case .mine: return .staticInk
     }
   }
 }
@@ -84,6 +98,7 @@ private extension FCStatusChip {
 private extension FCStatusChip {
   enum Metric {
     static let dotSize: CGFloat = 6
+    static let iconSize: CGFloat = 12
     static let dotBorderWidth: CGFloat = 1
   }
 }

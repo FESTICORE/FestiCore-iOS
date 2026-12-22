@@ -34,6 +34,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var lastMetadata: DeviceRegistrationMetadata?
     var liveActivityStartToken: String?
     var liveActivityStartTokenTask: Task<Void, Never>?
+    var liveActivityDismissalTasks: [Task<Void, Never>] = []
     var liveActivityTokenSync: LiveActivityTokenSync?
   }
 

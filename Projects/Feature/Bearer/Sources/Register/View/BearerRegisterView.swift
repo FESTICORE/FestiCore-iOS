@@ -70,7 +70,6 @@ private extension BearerRegisterView {
           spacing: Metric.sectionSpacing
         ) {
           header()
-          festivalSection
           photoSection
           FCTextField(
             text: Binding(
@@ -97,6 +96,15 @@ private extension BearerRegisterView {
             zoneSection()
           }
           settingSection()
+          // Figma S10: 깃발 프로필 아래 굵은 구분선, 그 아래 페스티벌을 고른다.
+          FestiCoreSemanticColor.fillNormal.color
+            .frame(height: Metric.sectionDividerHeight)
+            .padding(
+              .horizontal,
+              -FestiCoreSpacing.paddingP16
+            )
+            .accessibilityHidden(true)
+          festivalSection
           FCButton("공동 기수 초대 코드가 있어요") { AnalyticsScreen.bearerRegister.trackAction(.openClaim) { send(.claimTapped) } }
             .style(.ghost)
             .size(.medium)
@@ -109,6 +117,11 @@ private extension BearerRegisterView {
           }
         }
         .padding(FestiCoreSpacing.paddingP16)
+        // Figma S10·S14 D Contents 아래 여백 24 = 공통 16 + 8
+        .padding(
+          .bottom,
+          FestiCoreSpacing.paddingP8
+        )
       }
       .scrollDismissesKeyboard(.interactively)
       .safeAreaInset(
@@ -151,12 +164,20 @@ private extension BearerRegisterView {
   var festivalSection: some View {
     VStack(
       alignment: .leading,
-      spacing: Metric.groupSpacing
+      // Figma Group · 페스티벌: 묶음 사이 24, 제목 4, 묶음 안 12
+      spacing: FestiCoreSpacing.marginM24
     ) {
-      sectionLabel(
-        "어느 페스티벌의 깃발인가요?",
-        count: nil
-      )
+      VStack(
+        alignment: .leading,
+        spacing: FestiCoreSpacing.paddingP4
+      ) {
+        Text("이 깃발로 어느 페스티벌에 참여 예정인가요?")
+          .festiCoreFont(.baseBodyBold)
+          .festiCoreLineBox(.baseBodyBold)
+          .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+          .accessibilityAddTraits(.isHeader)
+        helper("여러 개 선택할 수 있어요")
+      }
       switch store.festivals.load {
       case .loading:
         ForEach(0 ..< BearerRegisterFeature.upcomingPreviewCount, id: \.self) { _ in
@@ -184,36 +205,57 @@ private extension BearerRegisterView {
 
   @ViewBuilder
   var festivalRows: some View {
-    let hasReceived = !store.festivals.received.isEmpty
-    if hasReceived {
-      helper("내가 받은 팩")
-      ForEach(store.festivals.received) { option in
-        festivalButton(option)
-      }
+    if !store.festivals.received.isEmpty {
+      festivalBlock(
+        "내가 받은 팩",
+        store.festivals.visibleReceived
+      )
       if !store.festivals.visibleUpcoming.isEmpty {
-        helper("다른 페스티벌")
+        festivalBlock(
+          "다른 페스티벌",
+          store.festivals.visibleUpcoming
+        )
       }
-    }
-    ForEach(store.festivals.visibleUpcoming) { option in
-      festivalButton(option)
+    } else {
+      festivalBlock(
+        nil,
+        store.festivals.visibleUpcoming
+      )
     }
     if store.festivals.canShowMore {
-      FCButton("다른 페스티벌 찾기") { AnalyticsScreen.bearerRegister.trackAction(.showMore) { send(.showMoreTapped) } }
-        .style(.ghost)
-        .frame(maxWidth: .infinity)
+      FCButton("페스티벌 더 보기") { AnalyticsScreen.bearerRegister.trackAction(.showMore) { send(.showMoreTapped) } }
+        .style(.secondary)
+        .size(.medium)
+        .isFullWidth(true)
     }
-    helper(hasReceived
-      ? "로그인 전에 받은 팩·핀한 페스티벌이 먼저 보여요. 깃발은 페스티벌마다 따로 만들어요."
-      : "앞으로 열리는 페스티벌이에요. 깃발은 페스티벌마다 따로 만들어요.")
+    helper("내 팩 최신 3개, 다른 페스티벌 최신 3개까지 보여요. 나중에 프로필 수정에서 더 추가할 수 있어요.")
+  }
+
+  func festivalBlock(
+    _ title: String?,
+    _ options: [BearerFestivalOption]
+  ) -> some View {
+    return VStack(
+      alignment: .leading,
+      spacing: Metric.groupSpacing
+    ) {
+      if let title {
+        helper(title)
+      }
+      ForEach(options) { option in
+        festivalButton(option)
+      }
+    }
   }
 
   func festivalButton(_ option: BearerFestivalOption) -> some View {
     return BearerZoneButton(
       name: option.title,
-      isSelected: store.selectedFestivalID == option.id
+      isSelected: store.state.isSelected(option.id)
     ) {
       AnalyticsScreen.bearerRegister.trackAction(.selectFestival) { send(.festivalTapped(option.id)) }
     }
+    .festivalStyle()
   }
 
   var photoSection: some View {
@@ -473,9 +515,10 @@ private extension BearerRegisterView {
 
   enum Metric {
     /// Figma S14 D Contents 섹션 사이(S10과 같다)
-    static let sectionSpacing: CGFloat = 28
+    static let sectionDividerHeight: CGFloat = 8
+    static let sectionSpacing: CGFloat = 24
     static let groupSpacing: CGFloat = 12
-    static let doneSectionSpacing: CGFloat = 40
+    static let doneSectionSpacing: CGFloat = 24
   }
 }
 

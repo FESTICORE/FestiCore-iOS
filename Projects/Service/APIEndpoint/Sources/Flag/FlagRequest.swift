@@ -26,6 +26,18 @@ public enum FlagRequest: FestiCoreDataRequest, Sendable {
     idempotencyKey: String,
     sessionID: UUID
   )
+  /// 원래 기수가 깃발의 참여 페스티벌을 더한다. 같은 선택의 재시도는 같은 멱등키를 쓴다.
+  case addFestivals(
+    flagID: String,
+    body: FlagFestivalsBody,
+    idempotencyKey: String,
+    sessionID: UUID
+  )
+  case removeFestival(
+    flagID: String,
+    festivalID: String,
+    sessionID: UUID
+  )
   /// 깃발 축제 이동. 재시도할 때도 같은 멱등키와 같은 본문을 보낸다.
   case festivalTransfer(
     flagID: String,
@@ -52,8 +64,8 @@ public enum FlagRequest: FestiCoreDataRequest, Sendable {
     switch self {
     case .bearer, .bearerFlags, .pinnedFlag, .follows: return .get
     case .updateProfile: return .patch
-    case .status, .inviteCoBearer, .claim, .register, .festivalTransfer: return .post
-    case .removeCoBearer, .delete: return .delete
+    case .status, .inviteCoBearer, .claim, .register, .festivalTransfer, .addFestivals: return .post
+    case .removeCoBearer, .delete, .removeFestival: return .delete
     }
   }
 
@@ -65,7 +77,9 @@ public enum FlagRequest: FestiCoreDataRequest, Sendable {
       return ["Idempotency-Key": idempotencyKey]
     case let .festivalTransfer(_, _, idempotencyKey, _):
       return ["Idempotency-Key": idempotencyKey]
-    case .bearer, .updateProfile, .inviteCoBearer, .removeCoBearer, .delete, .bearerFlags, .pinnedFlag, .follows: return [:]
+    case let .addFestivals(_, _, idempotencyKey, _):
+      return ["Idempotency-Key": idempotencyKey]
+    case .bearer, .updateProfile, .inviteCoBearer, .removeCoBearer, .delete, .removeFestival, .bearerFlags, .pinnedFlag, .follows: return [:]
     }
   }
 
@@ -95,6 +109,10 @@ public enum FlagRequest: FestiCoreDataRequest, Sendable {
       return .sessionBound(sessionID)
     case let .festivalTransfer(_, _, _, sessionID):
       return .sessionBound(sessionID)
+    case let .addFestivals(_, _, _, sessionID):
+      return .sessionBound(sessionID)
+    case let .removeFestival(_, _, sessionID):
+      return .sessionBound(sessionID)
     case let .bearerFlags(_, sessionID):
       return .sessionBound(sessionID)
     case let .pinnedFlag(sessionID):
@@ -115,11 +133,13 @@ public enum FlagRequest: FestiCoreDataRequest, Sendable {
       return body
     case let .festivalTransfer(_, body, _, _):
       return body
+    case let .addFestivals(_, body, _, _):
+      return body
     case let .bearerFlags(query, _):
       return query
     case let .follows(query, _):
       return query
-    case .bearer, .inviteCoBearer, .removeCoBearer, .delete, .pinnedFlag: return nil
+    case .bearer, .inviteCoBearer, .removeCoBearer, .delete, .removeFestival, .pinnedFlag: return nil
     }
   }
 
@@ -135,6 +155,13 @@ public enum FlagRequest: FestiCoreDataRequest, Sendable {
       _
     ):
       return .profile(flagID: flagID)
+    case let .addFestivals(flagID, _, _, _):
+      return .festivals(flagID: flagID)
+    case let .removeFestival(flagID, festivalID, _):
+      return .festival(
+        flagID: flagID,
+        festivalID: festivalID
+      )
     case .claim: return .claim
     case .register: return .register
     case let .festivalTransfer(flagID, _, _, _):

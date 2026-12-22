@@ -13,19 +13,21 @@ public struct FCBigButton: View {
   public enum Size: Sendable {
     case regular
     case small
+    /// Figma S09 보조 칸: 높이 56, 글자만
+    case compact
   }
 
   private var label: String
   private var sub: String
-  private var icon: ImageAsset
+  private var icon: ImageAsset?
   private var action: () -> Void
   private(set) var isSelected = false
   private(set) var size = Size.regular
 
   public init(
     _ label: String,
-    sub: String,
-    icon: ImageAsset,
+    sub: String = "",
+    icon: ImageAsset? = nil,
     action: @escaping () -> Void
   ) {
     self.label = label
@@ -40,6 +42,8 @@ public struct FCBigButton: View {
       regularButton
     case .small:
       smallButton
+    case .compact:
+      compactButton
     }
   }
 
@@ -49,9 +53,14 @@ private extension FCBigButton {
   var regularButton: some View {
     return Button(action: action) {
       VStack(spacing: FestiCoreSpacing.paddingP8) {
-        Image(asset: icon)
-          .resizable()
-          .frame(width: Metric.iconSize, height: Metric.iconSize)
+        if let icon {
+          Image(asset: icon)
+            .resizable()
+            .frame(
+              width: Metric.iconSize,
+              height: Metric.iconSize
+            )
+        }
         Text(label)
           .festiCoreFont(.baseTitle1Bold)
           .festiCoreLineBox(.baseTitle1Bold)
@@ -91,14 +100,16 @@ private extension FCBigButton {
     let shape = RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
     return Button(action: action) {
       VStack(spacing: FestiCoreSpacing.marginM6) {
-        Image(asset: icon)
-          .resizable()
-          .scaledToFit()
-          .frame(
-            width: Metric.smallIconSize,
-            height: Metric.smallIconSize
-          )
-          .accessibilityHidden(true)
+        if let icon {
+          Image(asset: icon)
+            .resizable()
+            .scaledToFit()
+            .frame(
+              width: Metric.smallIconSize,
+              height: Metric.smallIconSize
+            )
+            .accessibilityHidden(true)
+        }
         Text(label)
           .festiCoreFont(.baseFootnoteBold)
           .festiCoreLineBox(.baseFootnoteBold)
@@ -122,6 +133,35 @@ private extension FCBigButton {
         in: shape
       )
       .contentShape(shape)
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+  }
+
+  var compactButton: some View {
+    return Button(action: action) {
+      Text(label)
+        .festiCoreFont(.baseBodyBold)
+        .festiCoreLineBox(.baseBodyBold)
+        .lineLimit(1)
+        .foregroundStyle(isSelected ? FestiCoreSemanticColor.inverseLabel.color : FestiCoreSemanticColor.labelStrong.color)
+        .frame(
+          maxWidth: .infinity,
+          minHeight: Metric.compactHeight
+        )
+        .background(
+          isSelected ? FestiCoreSemanticColor.inverseBackground.color : FestiCoreSemanticColor.backgroundElevated.color,
+          in: shape
+        )
+        .overlay {
+          if !isSelected {
+            shape.stroke(
+              FestiCoreSemanticColor.lineNormal.color,
+              lineWidth: Metric.borderWidth
+            )
+          }
+        }
+        .contentShape(shape)
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -156,6 +196,7 @@ private extension FCBigButton {
     static let borderWidth: CGFloat = 1
     static let smallIconSize: CGFloat = 20
     static let smallHeight: CGFloat = 64
+    static let compactHeight: CGFloat = 56
   }
 }
 

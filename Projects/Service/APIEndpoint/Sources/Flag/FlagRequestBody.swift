@@ -36,18 +36,23 @@ public struct FlagStatusBody: Encodable, Sendable, Equatable {
 
 /// `PATCH flags/:flagId` 본문. 화면의 전체 프로필을 보내며 비운 소개·존은 null로 지운다.
 public struct FlagProfileBody: Encodable, Sendable, Equatable {
-  public let name: String
+  /// 이름·태그가 nil이면 보내지 않는다(여러 페스티벌 깃발의 공동 기수).
+  public let name: String?
   public let bio: String?
-  public let tags: [String]
+  public let tags: [String]?
   public let planVisible: Bool
   public let homeZoneId: String?
   /// 오늘 계획(셋 ID). nil이면 보내지 않아 서버 값을 그대로 둔다.
   public let plan: [String]?
 
+  /// 소개는 비우면 null을 보내므로, 보내지 않을 때를 따로 둔다.
+  public let includesBio: Bool
+
   public init(
-    name: String,
+    name: String?,
     bio: String?,
-    tags: [String],
+    tags: [String]?,
+    includesBio: Bool = true,
     planVisible: Bool,
     homeZoneId: String?,
     plan: [String]? = nil
@@ -55,6 +60,7 @@ public struct FlagProfileBody: Encodable, Sendable, Equatable {
     self.name = name
     self.bio = bio
     self.tags = tags
+    self.includesBio = includesBio
     self.planVisible = planVisible
     self.homeZoneId = homeZoneId
     self.plan = plan
@@ -66,15 +72,17 @@ public struct FlagProfileBody: Encodable, Sendable, Equatable {
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(
+    try container.encodeIfPresent(
       name,
       forKey: .name
     )
-    try container.encode(
-      bio,
-      forKey: .bio
-    )
-    try container.encode(
+    if includesBio {
+      try container.encode(
+        bio,
+        forKey: .bio
+      )
+    }
+    try container.encodeIfPresent(
       tags,
       forKey: .tags
     )
@@ -116,6 +124,8 @@ public struct BearerRegisterBody: Encodable, Sendable, Equatable {
   public let planVisible: Bool
   public let homeZoneId: String?
   public let plan: [String]?
+  /// 함께 참여할 페스티벌. nil이면 보내지 않는다.
+  public var additionalFestivalIds: [String]? = nil
 
   public init(
     festivalId: String,
@@ -133,6 +143,15 @@ public struct BearerRegisterBody: Encodable, Sendable, Equatable {
     self.planVisible = planVisible
     self.homeZoneId = homeZoneId
     self.plan = plan
+  }
+}
+
+/// `POST flags/:flagId/festivals` 본문
+public struct FlagFestivalsBody: Encodable, Sendable, Equatable {
+  public let festivalIds: [String]
+
+  public init(festivalIds: [String]) {
+    self.festivalIds = festivalIds
   }
 }
 

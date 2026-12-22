@@ -61,6 +61,8 @@ public struct BearerProfileChange: Sendable, Equatable {
   public let homeZoneID: String?
   /// 바꾼 오늘 계획(셋 ID). 고르지 않았으면 nil이라 서버 값을 건드리지 않는다.
   public let plan: [String]?
+  /// 끄면 이름·소개·태그를 보내지 않는다. 여러 페스티벌 깃발은 원래 기수만 고친다.
+  public var includesSharedFields = true
 
   public init(
     name: String,

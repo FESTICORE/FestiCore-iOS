@@ -88,15 +88,42 @@ private extension NotificationInboxView {
     ScrollView {
       LazyVStack(spacing: .zero) {
         ForEach(NotificationInboxPresentation.sections(store.items, now: now)) { section in
-          Text(section.title)
-            .festiCoreFont(.baseCaption1Bold)
-            .festiCoreLineBox(.baseCaption1Bold)
-            .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, FestiCoreSpacing.paddingP16)
-            .padding(.top, FestiCoreSpacing.paddingP20)
-            .padding(.bottom, FestiCoreSpacing.paddingP8)
-            .accessibilityAddTraits(.isHeader)
+          HStack {
+            Text(section.title)
+              .festiCoreFont(.baseFootnoteBold)
+              .festiCoreLineBox(.baseFootnoteBold)
+              .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+              .accessibilityAddTraits(.isHeader)
+            Spacer()
+            // Figma S01-1: 선택 삭제 중에는 첫 구간 줄 오른쪽에 전체 선택을 둔다.
+            if store.isEditing, section.items.first?.id == store.items.first?.id {
+              Button { AnalyticsScreen.notificationInbox.trackAction(.selectAll) { send(.selectAllTapped) } } label: {
+                Text(store.allLoadedSelected ? "전체 해제" : "전체 선택")
+                  .festiCoreFont(.baseFootnoteMedium)
+                  .festiCoreLineBox(.baseFootnoteMedium)
+                  .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+                  .frame(minHeight: 44)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .padding(
+                .vertical,
+                -13
+              )
+            }
+          }
+          .padding(
+            .horizontal,
+            FestiCoreSpacing.paddingP16
+          )
+          .padding(
+            .top,
+            FestiCoreSpacing.paddingP20
+          )
+          .padding(
+            .bottom,
+            FestiCoreSpacing.paddingP8
+          )
           ForEach(section.items, id: \.id) { item in
             let isRead = item.readAt != nil || store.locallyReadIDs.contains(item.id)
             Button {
@@ -181,11 +208,8 @@ private extension NotificationInboxView {
 
   var selectionBar: some View {
     HStack(spacing: FestiCoreSpacing.paddingP8) {
-      FCButton(store.allLoadedSelected ? "선택 해제" : "전체 선택") { AnalyticsScreen.notificationInbox.trackAction(.selectAll) { send(.selectAllTapped) } }
-        .style(.secondary)
-        .isFullWidth(true)
       FCButton("삭제 (\(store.selectedIDs.count))") { AnalyticsScreen.notificationInbox.trackAction(.delete) { send(.deleteTapped) } }
-        .style(.accent)
+        .style(.primary)
         .isFullWidth(true)
         .isEnabled(!store.selectedIDs.isEmpty && !store.isDeleting)
     }

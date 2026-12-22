@@ -622,7 +622,7 @@ extension PackDetailView {
 
 private extension PackDetailView {
   enum Metric {
-    static let addItemSpacing: CGFloat = 10
+    static let addItemSpacing: CGFloat = 12
     static let addItemIconSize: CGFloat = 20
   }
 }

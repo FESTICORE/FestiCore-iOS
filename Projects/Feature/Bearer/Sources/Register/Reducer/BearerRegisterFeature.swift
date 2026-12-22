@@ -20,6 +20,7 @@ public struct BearerRegisterFeature {
 
   /// 처음에 보이는 '앞으로 열리는 페스티벌' 수
   static let upcomingPreviewCount = 3
+  static let additionalFestivalLimit = 9
 
   @ObservableState
   public struct State: Equatable {
@@ -27,6 +28,8 @@ public struct BearerRegisterFeature {
     public let preferredFestivalID: String?
     public var festivals = FestivalList()
     public var selectedFestivalID: String?
+    /// 첫 선택 말고 함께 참여할 페스티벌(최대 9개)
+    public var additionalFestivalIDs: [String] = []
     /// 고른 페스티벌의 받은 팩에서 읽은 존. 팩이 없으면 비어 있어 존 고르기를 숨긴다.
     public var zones: [BearerZone] = []
     public var form = Form()
@@ -54,12 +57,21 @@ public struct BearerRegisterFeature {
 
     public init() {}
 
+    /// Figma S10: 내 팩 3개와 다른 페스티벌 3개까지 먼저 보인다.
+    public var visibleReceived: [BearerFestivalOption] {
+      return showsAllUpcoming ? received : Array(received.prefix(BearerRegisterFeature.upcomingPreviewCount))
+    }
+
     public var visibleUpcoming: [BearerFestivalOption] {
       return showsAllUpcoming ? upcoming : Array(upcoming.prefix(BearerRegisterFeature.upcomingPreviewCount))
     }
 
     public var canShowMore: Bool {
-      return !showsAllUpcoming && upcoming.count > BearerRegisterFeature.upcomingPreviewCount
+      return !showsAllUpcoming
+        && max(
+          received.count,
+          upcoming.count
+        ) > BearerRegisterFeature.upcomingPreviewCount
     }
 
     public var isEmpty: Bool {
@@ -243,6 +255,10 @@ extension BearerRegisterFeature.State {
     return form.name.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
+  public func isSelected(_ festivalID: String) -> Bool {
+    return selectedFestivalID == festivalID || additionalFestivalIDs.contains(festivalID)
+  }
+
   public var selectedFestival: BearerFestivalOption? {
     return festivals.option(selectedFestivalID)
   }
@@ -285,11 +301,29 @@ extension BearerRegisterFeature {
 
     case .festivalTapped(let festivalID):
       // 저장 중에는 등록 요청의 페스티벌이 바뀌지 않게 고르기를 막는다.
-      guard !state.isSaving, state.selectedFestivalID != festivalID else { return .none }
-      return select(
-        festivalID,
-        state: &state
-      )
+      guard !state.isSaving else { return .none }
+      state.saveError = nil
+      if let index = state.additionalFestivalIDs.firstIndex(of: festivalID) {
+        state.additionalFestivalIDs.remove(at: index)
+        return .none
+      }
+      // 첫 선택을 빼면 다음 선택이 존을 보여 주는 첫 선택이 된다. 하나는 남긴다.
+      if state.selectedFestivalID == festivalID {
+        guard !state.additionalFestivalIDs.isEmpty else { return .none }
+        return select(
+          state.additionalFestivalIDs.removeFirst(),
+          state: &state
+        )
+      }
+      guard state.selectedFestivalID != nil else {
+        return select(
+          festivalID,
+          state: &state
+        )
+      }
+      guard state.additionalFestivalIDs.count < Self.additionalFestivalLimit else { return .none }
+      state.additionalFestivalIDs.append(festivalID)
+      return .none
 
     case .showMoreTapped:
       state.festivals.showsAllUpcoming = true
@@ -334,15 +368,17 @@ extension BearerRegisterFeature {
     case .saveTapped:
       guard state.canSave, let festival = state.selectedFestival else { return .none }
       let change = state.change
-      let request: BearerRegisterRequest
-      if let pending = state.pendingRequest, pending.festivalID == festival.id, pending.change == change {
-        // 응답을 받지 못한 같은 등록은 같은 멱등키로 다시 보내 깃발이 두 개 생기지 않게 한다.
+      var request: BearerRegisterRequest
+      // 같은 선택의 재시도는 같은 멱등키를 쓴다.
+      if let pending = state.pendingRequest, pending.festivalID == festival.id, pending.change == change,
+         pending.additionalFestivalIDs == state.additionalFestivalIDs {
         request = pending
       } else {
         request = bearerUseCase.makeRegisterRequest(
           festivalID: festival.id,
           change: change
         )
+        request.additionalFestivalIDs = state.additionalFestivalIDs
       }
       state.pendingRequest = request
       state.isSaving = true
@@ -553,7 +589,16 @@ extension BearerRegisterFeature {
 
     case .registerFailed(let error):
       state.isSaving = false
-      switch error {
+      // 함께 고른 페스티벌 때문이거나 끝남·기능 꺼짐·기수 모드 꺼짐은 이름과 이유를 알린다.
+      let failedID = error.festivalID
+      let isFestivalFailure = [.festivalEnded, .notFound, .bearerModeOff].contains(error.cause)
+        || failedID.map { $0 != state.selectedFestivalID } == true
+      if isFestivalFailure {
+        state.saveError = error.festivalMessage(name: state.festivals.option(failedID)?.name)
+        state.pendingRequest = nil
+        return .none
+      }
+      switch error.cause {
       case .nameTaken:
         state.nameError = "이미 있는 깃발 이름이에요. 다른 이름을 지어 주세요."
         state.destination = .alert(.bearerNameTaken())
@@ -561,10 +606,10 @@ extension BearerRegisterFeature {
         state.destination = .alert(.bearerLimit(festivalName: state.selectedFestival?.name))
       case .offline:
         // 응답을 못 받았을 수 있으니 같은 멱등키를 남겨 다시 누르면 같은 등록으로 보낸다.
-        state.saveError = BearerProfileFeature.saveMessage(for: error)
+        state.saveError = BearerProfileFeature.saveMessage(for: error.cause)
         return .none
       default:
-        state.saveError = BearerProfileFeature.saveMessage(for: error)
+        state.saveError = BearerProfileFeature.saveMessage(for: error.cause)
       }
       state.pendingRequest = nil
       return .none
@@ -620,7 +665,7 @@ extension BearerRegisterFeature {
 // MARK: - 페스티벌 후보
 
 extension BearerRegisterFeature {
-  /// 받은 팩을 먼저, 끝나지 않은 서버 페스티벌을 시작 순으로 그다음에 둔다. 같은 페스티벌은 한 번만 보인다.
+  /// 받은 팩을 먼저, 서버 페스티벌을 시작 순으로 그다음에 둔다. 끝난 페스티벌은 뺀다. 같은 페스티벌은 한 번만 보인다.
   static func options(
     packs: [FestivalReceivedPack],
     catalog: [FestivalCatalogItem],
@@ -630,7 +675,13 @@ extension BearerRegisterFeature {
       catalog.map { ($0.id, $0) },
       uniquingKeysWith: { first, _ in first }
     )
-    let received = packs.map { pack in
+    // 마지막 공연이 자정을 넘길 수 있어 받은 팩은 마지막 날 다음 날까지 남긴다. 그 뒤는 서버가 막는다.
+    let earliestLastDay = previousDay(today)
+    let received = packs.filter { pack in
+      // 날짜를 모르는 팩은 끝났는지 알 수 없어 남긴다.
+      guard let item = catalogByID[pack.id], let last = day(item.lastDate) ?? day(item.firstDate) else { return true }
+      return last >= earliestLastDay
+    }.map { pack in
       return BearerFestivalOption(
         id: pack.id,
         name: pack.name,
@@ -684,6 +735,12 @@ extension BearerRegisterFeature {
       parts.month ?? 0,
       parts.day ?? 0
     )
+  }
+
+  private static func previousDay(_ value: String) -> String {
+    let style = Date.ISO8601FormatStyle().year().month().day()
+    guard let date = try? style.parse(value) else { return value }
+    return date.addingTimeInterval(-86_400).formatted(style)
   }
 
   private static func day(_ value: String?) -> String? {

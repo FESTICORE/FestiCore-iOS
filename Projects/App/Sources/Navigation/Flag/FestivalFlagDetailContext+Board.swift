@@ -15,15 +15,20 @@ extension FestivalFlagDetailContext {
   /// - Parameters:
   ///   - board: 깃발 탭이 따르는 축제 목록·라이브 보드 상태
   ///   - snapshot: 깃발 디렉토리가 받은 라이브 보드(대표 깃발 ID)
+  ///   - flagFestivalID: 깃발의 페스티벌. 없으면 고른 페스티벌로 본다.
   init(
     board: FestivalFeature.State?,
-    snapshot: FestivalLiveBoardSnapshot?
+    snapshot: FestivalLiveBoardSnapshot?,
+    flagFestivalID: String? = nil
   ) {
-    let festivalID = board?.selectedFestivalID
-    let pack = board?.displayDocument.flatMap { $0.id == festivalID ? $0 : nil }
+    let festivalID = flagFestivalID ?? board?.selectedFestivalID
+    let pack = festivalID == board?.selectedFestivalID
+      ? board?.displayDocument.flatMap { $0.id == festivalID ? $0 : nil }
+      : festivalID.flatMap { board?.packDocument(for: $0) }
     let schedule = board?.mySchedule.flatMap { $0.festivalID == festivalID ? $0 : nil }
     let pinnedSnapshot = snapshot.flatMap { $0.festivalID == festivalID ? $0 : nil }
     self.init(
+      festivalID: festivalID,
       zoneNames: Self.zoneNames(pack),
       performances: Self.performances(pack),
       mySetIDs: schedule?.setIDs ?? [],

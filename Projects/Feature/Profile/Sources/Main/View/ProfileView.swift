@@ -7,6 +7,7 @@
 
 import AuthDomainInterface
 import FestiCoreAnalyticsInterface
+import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreDesignKit
 import FestiCoreSharedUI
@@ -50,7 +51,7 @@ extension ProfileView {
           if store.showsRoleSection {
             roleSection()
           }
-          if store.myFlag != nil {
+          if !store.myFlags.isEmpty {
             myFlagSection()
           }
 
@@ -209,7 +210,7 @@ private extension ProfileView {
       HStack {
         sectionTitle("내 깃발")
         Spacer()
-        Text("기수")
+        Text("\(store.myFlags.count)개")
           .festiCoreFont(.baseFootnoteRegular)
           .festiCoreLineBox(.baseFootnoteRegular)
           .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
@@ -219,40 +220,43 @@ private extension ProfileView {
         FestiCoreSpacing.paddingP4
       )
       VStack(spacing: .zero) {
-        if let flag = store.myFlag {
-          FCPackRow(
-            name: flag.profile.name,
-            meta: store.myFlagMeta ?? ""
-          ) {
-            AnalyticsScreen.profile.trackAction(.openFlag) { send(.myFlagTapped) }
-          }
-          .overlay(alignment: .leading) {
-            if let url = flag.profile.thumbnailURL ?? flag.profile.photoURL {
-              FCRemoteImage(url: url)
-                .frame(
-                  width: Metric.packThumbnailSize,
-                  height: Metric.packThumbnailSize
-                )
-                .clipShape(RoundedRectangle(cornerRadius: Metric.packThumbnailRadius))
-                .padding(
-                  .leading,
-                  FestiCoreSpacing.paddingP16
-                )
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-          }
+        ForEach(store.myFlags) { flag in
+          myFlagRow(flag)
+          rowDivider
         }
-        rowDivider
-        FCListRow("기수 보드 열기") { AnalyticsScreen.profile.trackAction(.openBearer) { send(.bearerBoardTapped) } }
-        rowDivider
-        FCListRow("다른 페스티벌 깃발 만들기") { AnalyticsScreen.profile.trackAction(.add) { send(.otherFestivalFlagTapped) } }
+        FCListRow("새 깃발 등록하기") { AnalyticsScreen.profile.trackAction(.add) { send(.otherFestivalFlagTapped) } }
       }
       .background {
         RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
           .fill(FestiCoreSemanticColor.backgroundElevated.color)
       }
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
+    }
+  }
+
+  /// 깃발 기준 한 줄(사진·이름·팔로워·활동). 페스티벌 정보는 상세에서 본다.
+  func myFlagRow(_ flag: BearerOwnedFlag) -> some View {
+    return FCPackRow(
+      name: flag.profile.name,
+      meta: ProfileFeature.myFlagMeta(flag)
+    ) {
+      AnalyticsScreen.profile.trackAction(.openFlag) { send(.myFlagTapped(flag.id)) }
+    }
+    .overlay(alignment: .leading) {
+      if let url = flag.profile.thumbnailURL ?? flag.profile.photoURL {
+        FCRemoteImage(url: url)
+          .frame(
+            width: Metric.packThumbnailSize,
+            height: Metric.packThumbnailSize
+          )
+          .clipShape(RoundedRectangle(cornerRadius: Metric.packThumbnailRadius))
+          .padding(
+            .leading,
+            FestiCoreSpacing.paddingP16
+          )
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
     }
   }
 

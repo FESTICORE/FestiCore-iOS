@@ -118,6 +118,15 @@ public extension FCAlertState where Action == FCAlertAction {
     )
   }
 
+  /// 눌러서 켠 실시간 현황이 시작되지 않았을 때
+  static func liveActivityFailed() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "잠금화면에 띄우지 못했어요",
+      message: "iOS 설정 > FESTICORE에서 실시간 현황이 켜져 있는지 확인해 주세요.",
+      confirmTitle: "iOS 설정 열기"
+    )
+  }
+
   /// 안내 숨김 확인
   static func hideGuide() -> FCAlertState<FCAlertAction> {
     .alert(

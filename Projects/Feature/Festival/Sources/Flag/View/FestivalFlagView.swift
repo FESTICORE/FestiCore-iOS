@@ -30,6 +30,14 @@ public struct FestivalFlagView: View {
           FCOfflineBadge(FestivalFlagDirectory.offlineText(receivedAt: snapshot.receivedAt, now: context.date))
         }
       }
+      // 목록을 내려도 내 깃발 바는 위에 남는다.
+      if let flag = store.myFlag {
+        myFlagBar(flag)
+          .padding(
+            [.horizontal, .top],
+            FestiCoreSpacing.paddingP16
+          )
+      }
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP16) {
           head
@@ -61,6 +69,74 @@ public struct FestivalFlagView: View {
 }
 
 private extension FestivalFlagView {
+  /// Figma S04 A2 My Flag Bar: 어디를 눌러도 기수 보드를 연다.
+  func myFlagBar(_ flag: FestivalLiveBoardSnapshot.Flag) -> some View {
+    return Button { AnalyticsScreen.festivalFlag.trackAction(.openBearer) { send(.myFlagTapped) } } label: {
+      HStack(spacing: FestiCoreSpacing.paddingP12) {
+        Group {
+          if let url = flag.thumbnailURL {
+            FCRemoteImage(url: url)
+              .content(.fill)
+          } else {
+            FestiCoreSemanticColor.lineNormal.color
+          }
+        }
+        .frame(
+          width: Metric.myFlagThumbnail,
+          height: Metric.myFlagThumbnail
+        )
+        .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r12))
+        .accessibilityHidden(true)
+        VStack(
+          alignment: .leading,
+          spacing: FestiCoreSpacing.paddingP4
+        ) {
+          HStack(spacing: FestiCoreSpacing.marginM6) {
+            FCTag("내 깃발")
+              .tone(.lime)
+            Text(flag.name)
+              .festiCoreFont(.baseBodyBold)
+              .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+              .lineLimit(1)
+          }
+          // 경과 시간 문구가 분 단위로 바뀌도록 1분마다 다시 그린다.
+          TimelineView(.periodic(
+            from: .now,
+            by: Metric.offlineRefresh
+          )) { context in
+            Text(store.state.myFlagSummary(now: context.date))
+              .festiCoreFont(.baseFootnoteRegular)
+              .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+              .lineLimit(1)
+          }
+        }
+        .frame(
+          maxWidth: .infinity,
+          alignment: .leading
+        )
+        Text("기수 보드")
+          .festiCoreFont(.baseSubheadlineBold)
+          .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
+          .padding(
+            .horizontal,
+            FestiCoreSpacing.paddingP16
+          )
+          .frame(height: Metric.myFlagButtonHeight)
+          .background(
+            FestiCoreSemanticColor.accentPointLime.color,
+            in: RoundedRectangle(cornerRadius: FestiCoreRadius.r8)
+          )
+      }
+      .padding(FestiCoreSpacing.paddingP12)
+      .background(
+        FestiCoreSemanticColor.backgroundElevated.color,
+        in: RoundedRectangle(cornerRadius: Metric.myFlagRadius)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
   /// Figma S04 Head: 제목 Title 3/Bold·부제 Footnote/Regular, 간격 4
   var head: some View {
     VStack(
@@ -274,6 +350,9 @@ private extension FestivalFlagView {
 
 private extension FestivalFlagView {
   enum Metric {
+    static let myFlagRadius: CGFloat = 14
+    static let myFlagThumbnail: CGFloat = 40
+    static let myFlagButtonHeight: CGFloat = 40
     static let offlineRefresh: TimeInterval = 60
     static let thumbnailSize: CGFloat = 56
     /// Figma Sort Button 높이

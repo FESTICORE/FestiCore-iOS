@@ -27,7 +27,13 @@ public struct BearerActivityPickerView: View {
     ) {
       header
       LazyVGrid(
-        columns: [GridItem(.flexible()), GridItem(.flexible())],
+        columns: Array(
+          repeating: GridItem(
+            .flexible(),
+            spacing: FestiCoreSpacing.marginM12
+          ),
+          count: 2
+        ),
         spacing: FestiCoreSpacing.marginM12
       ) {
         ForEach(

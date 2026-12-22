@@ -28,6 +28,17 @@ struct FestivalLiveBoardScreen: View {
       .hidden,
       for: .navigationBar
     )
+    // Figma S01 A2: 기수에게만 탭 바 위 오른쪽에 "기수 보드" 버튼을 고정한다.
+    // 안전 영역으로 두어 목록 끝이 버튼에 가리지 않게 한다.
+    .safeAreaInset(
+      edge: .bottom,
+      alignment: .trailing,
+      spacing: .zero
+    ) {
+      if store.bearerFlagID != nil {
+        bearerFab
+      }
+    }
     .overlay(alignment: .leading) {
       Color.clear
         .contentShape(Rectangle())
@@ -48,6 +59,38 @@ struct FestivalLiveBoardScreen: View {
 private extension FestivalLiveBoardScreen {
   var model: FestivalLiveBoardScreenModel {
     return FestivalLiveBoardScreenModel(state: store.state)
+  }
+
+  var bearerFab: some View {
+    return Button { AnalyticsScreen.liveBoard.trackAction(.openBearer) { send(.bearerTapped) } } label: {
+      HStack(spacing: FestiCoreSpacing.paddingP8) {
+        Image(asset: .flag)
+          .resizable()
+          .frame(
+            width: 20,
+            height: 20
+          )
+          .accessibilityHidden(true)
+        Text("기수 보드")
+          .festiCoreFont(.baseBodyBold)
+      }
+      .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
+      .padding(
+        .leading,
+        FestiCoreSpacing.paddingP16
+      )
+      .padding(
+        .trailing,
+        FestiCoreSpacing.paddingP20
+      )
+      .frame(height: 54)
+      .background(
+        FestiCoreSemanticColor.accentPointLime.color,
+        in: Capsule()
+      )
+    }
+    .buttonStyle(.plain)
+    .padding(FestiCoreSpacing.paddingP16)
   }
 
   @ViewBuilder
@@ -393,13 +436,28 @@ private extension FestivalLiveBoardScreen {
         artist: card.artist,
         meta: card.meta,
         remain: card.remain,
-        updated: FestivalLiveBoardPresentation.updatedText(
-          receivedAt: model.liveBoardReceivedAt,
-          deviceNow: deviceNow
-        ),
+        // Figma S01 시안 3: 떠 있으면 업데이트 시간 자리에 상태를 보인다.
+        updated: store.state.isLiveActivityShowing
+          ? "● 잠금화면 표시 중"
+          : FestivalLiveBoardPresentation.updatedText(
+            receivedAt: model.liveBoardReceivedAt,
+            deviceNow: deviceNow
+          ),
         progress: card.progress
       )
       .label(card.label)
+      switch store.state.liveActivityBanner {
+      case .turnOn:
+        FCBanner("잠금화면에도 지금 무대를 띄울 수 있어요") { AnalyticsScreen.liveBoard.trackAction(.changePreference) { send(.liveActivityTapped) } }
+          .icon(.circleInfo16)
+          .subtle()
+      case .addSchedule:
+        FCBanner("내 일정을 넣으면 잠금화면에 남은 시간이 떠요") { AnalyticsScreen.liveBoard.trackAction(.select) { send(.timetableBannerTapped) } }
+          .icon(.circleInfo16)
+          .subtle()
+      case nil:
+        EmptyView()
+      }
     } else if model.pack == nil, store.onlineDetailFailed {
       VStack(
         alignment: .leading,

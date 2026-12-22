@@ -26,23 +26,10 @@ public struct LockScreenSettingsView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP24) {
           autoStartGroup
+          nowGroup
           if store.hasSession {
             pinnedFlagGroup
           }
-          activityStatus
-          if !store.activities.isEmpty {
-            activeActivities()
-            FCButton("모두 끄기") { AnalyticsScreen.lockScreenSettings.trackAction(.stop) { send(.stopAllTapped) } }
-              .style(.secondary)
-              .size(.medium)
-              .disabled(store.isStopping)
-          }
-          Text("축제 라이브 보드에서 라이브 활동을 켜면 잠금화면에서 진행 상황을 볼 수 있어요.")
-            .festiCoreFont(.baseBodyRegular)
-            .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-          FCButton("시스템 설정 열기") { AnalyticsScreen.lockScreenSettings.trackAction(.openSystemSettings) { send(.openSystemSettingsTapped) } }
-            .style(.secondary)
-            .size(.medium)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(
@@ -109,7 +96,7 @@ private extension LockScreenSettingsView {
         FestiCoreSemanticColor.backgroundElevated.color,
         in: RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
       )
-      Text("페스티벌 당일 라이브 보드를 처음 열면 잠금화면에 지금 무대와 다음 일정이 떠요. 끄면 보드 오른쪽 위 버튼으로 직접 켤 수 있어요.")
+      Text("페스티벌 당일, 팩을 받은 페스티벌에 내 일정이 있으면 잠금화면에 지금 무대와 다음 일정까지 남은 시간이 자동으로 떠요.")
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
@@ -181,36 +168,98 @@ private extension LockScreenSettingsView {
     )
   }
 
-  @ViewBuilder
-  func activeActivities() -> some View {
-    VStack(
+  /// Figma S13 C 시안 1·2: 지금 실제로 떠 있는 라이브 활동
+  var nowGroup: some View {
+    return VStack(
       alignment: .leading,
-      spacing: FestiCoreSpacing.paddingP12
+      spacing: FestiCoreSpacing.paddingP8
     ) {
-      ForEach(
-        store.activities,
-        id: \.id
-      ) { activity in
-        // 내부 ID 대신 축제 이름을 보인다. 이름이 없는 예전 활동은 일반 문구로 둔다.
-        Text(activity.festivalName.isEmpty ? "축제 라이브 활동" : activity.festivalName)
-          .festiCoreFont(.baseBodyRegular)
-          .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
+      Text("지금 잠금화면")
+        .festiCoreFont(.baseFootnoteBold)
+        .festiCoreLineBox(.baseFootnoteBold)
+        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+        .padding(
+          .horizontal,
+          FestiCoreSpacing.paddingP4
+        )
+      VStack(spacing: .zero) {
+        if store.isLoading {
+          FCSkeletonView(.round())
+            .frame(height: 56)
+            .accessibilityLabel("라이브 활동을 불러오는 중")
+        } else if store.activities.isEmpty {
+          statusRow(
+            "표시 중인 페스티벌",
+            value: "없음"
+          )
+        } else {
+          ForEach(
+            store.activities,
+            id: \.id
+          ) { activity in
+            statusRow(
+              activity.festivalName.isEmpty ? "페스티벌" : activity.festivalName,
+              value: "표시 중"
+            )
+          }
+          Button { AnalyticsScreen.lockScreenSettings.trackAction(.stop) { send(.stopAllTapped) } } label: {
+            Text("잠금화면에서 끄기")
+              .festiCoreFont(.baseBodyRegular)
+              .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
+              .frame(
+                maxWidth: .infinity,
+                minHeight: 56,
+                alignment: .leading
+              )
+              .padding(
+                .horizontal,
+                FestiCoreSpacing.paddingP16
+              )
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .disabled(store.isStopping)
+        }
+        FCListRow("iOS 설정 열기") { AnalyticsScreen.lockScreenSettings.trackAction(.openSystemSettings) { send(.openSystemSettingsTapped) } }
       }
+      .background(FestiCoreSemanticColor.backgroundElevated.color)
+      .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
+      Text(store.activities.isEmpty
+        ? "당일인데도 뜨지 않으면 iOS 설정 > FESTICORE에서 실시간 현황이 켜져 있는지 확인해 주세요."
+        : "끄면 오늘은 다시 뜨지 않아요. 라이브 보드에서 다시 켤 수 있어요.")
+        .festiCoreFont(.baseFootnoteRegular)
+        .festiCoreLineBox(.baseFootnoteRegular)
+        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+        .fixedSize(
+          horizontal: false,
+          vertical: true
+        )
+        .padding(
+          .horizontal,
+          FestiCoreSpacing.paddingP4
+        )
     }
   }
 
-  @ViewBuilder
-  var activityStatus: some View {
-    if store.isLoading {
-      FCSkeletonView(.round())
-        .frame(width: 180, height: 24)
-        .accessibilityLabel("라이브 활동을 불러오는 중")
-    } else {
-      Text(store.activityCount == 0
-        ? "잠금화면에 표시 중인 라이브 활동이 없어요"
-        : "잠금화면에 표시 중인 라이브 활동 \(store.activityCount)개")
-        .festiCoreFont(.baseTitle3Bold)
+  func statusRow(
+    _ title: String,
+    value: String
+  ) -> some View {
+    return HStack {
+      Text(title)
+        .festiCoreFont(.baseBodyRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
+        .lineLimit(1)
+      Spacer()
+      Text(value)
+        .festiCoreFont(.baseBodyRegular)
+        .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
     }
+    .padding(
+      .horizontal,
+      FestiCoreSpacing.paddingP16
+    )
+    .frame(minHeight: 56)
+    .accessibilityElement(children: .combine)
   }
 }

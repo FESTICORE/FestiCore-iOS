@@ -68,25 +68,47 @@ public struct ProfileFeature {
       return flags.contains { $0.isOwner }
     }
 
-    /// More D 카드에 보일 깃발. 서버가 최근 등록순으로 주므로 첫 깃발이다.
+    /// Figma More D "내 깃발" 목록. 서버가 최근 등록순으로 준다.
     /// 기수 모드를 끈 관객(More A)에게는 '내 깃발' 그룹을 두지 않는다.
-    public var myFlag: BearerOwnedFlag? {
+    public var myFlags: [BearerOwnedFlag] {
       guard hasSession || profile != nil,
             profile?.bearerMode != false,
-            case let .loaded(flags) = bearerFlags else { return nil }
-      return flags.first
+            case let .loaded(flags) = bearerFlags else { return [] }
+      // 페스티벌마다 행이 있어도 깃발 하나는 한 줄이다.
+      var groups: Set<String> = []
+      let grouped = Dictionary(
+        grouping: flags,
+        by: \.groupID
+      )
+      return flags
+        .filter { groups.insert($0.groupID).inserted }
+        .map { Self.representative(grouped[$0.groupID] ?? [$0]) ?? $0 }
     }
 
-    /// 예) `원더리벳 2026 · 팔로워 128 · 예정`. 받은 팩에 없는 페스티벌은 이름을 뺀다.
-    public var myFlagMeta: String? {
-      guard let flag = myFlag else { return nil }
-      let festivalName = packs.first { $0.id == flag.festivalID }?.name
-      let parts = [
-        festivalName,
-        "팔로워 \(flag.profile.followerCount)",
-        flag.lifecycle.map(ProfileFeature.lifecycleTitle),
-      ]
-      return parts.compactMap { $0 }.joined(separator: " · ")
+    /// 묶음의 대표 행. 운영 중·쉬는 중인 행이 먼저고, 없으면 끝나지 않은 것 중 시작일이 가장 가까운 행이다.
+    private static func representative(_ rows: [BearerOwnedFlag]) -> BearerOwnedFlag? {
+      guard rows.count > 1 else { return rows.first }
+      if let running = rows.first(where: { $0.lifecycle == .active || $0.lifecycle == .resting }) {
+        return running
+      }
+      @Dependency(\.date.now) var now
+      let formatter = DateFormatter()
+      formatter.locale = Locale(identifier: "en_US_POSIX")
+      formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+      formatter.dateFormat = "yyyy-MM-dd"
+      let today = formatter.string(from: now)
+      return rows
+        .compactMap { row -> (row: BearerOwnedFlag, startDate: String)? in
+          let festival = row.festivals.first { $0.festivalID == row.festivalID }
+          if let endDate = festival?.endDate, endDate < today { return nil }
+          guard let startDate = festival?.startDate else { return nil }
+          return (
+            row,
+            startDate
+          )
+        }
+        .min { $0.startDate < $1.startDate }?
+        .row
     }
 
     public init() {}
@@ -143,11 +165,12 @@ public struct ProfileFeature {
     case openPackDirections(festivalID: String, title: String)
     case settingsTapped
     case blockedListRequested
+    /// 타임테이블의 잠금화면 안내에서 연 S13 C
+    case lockScreenSettingsRequested
     /// 받은 팩이 없을 때 빈 카드의 '페스티벌 둘러보기'
     case browseFestivalsTapped
     /// More D 내 깃발 줄
-    case myFlagTapped
-    case bearerBoardTapped
+    case myFlagTapped(String)
     case otherFestivalFlagTapped
     /// 기수 등록·수정을 마친 뒤 앱이 내 깃발을 다시 읽게 한다.
     case bearerFlagsRefreshRequested
@@ -285,19 +308,11 @@ extension ProfileFeature {
     case .bearerFlagsRefreshRequested:
       return refreshBearerFlags(state: &state)
 
-    case .myFlagTapped:
-      guard let flag = state.myFlag else { return .none }
-      return .send(.delegate(.bearerProfileRequested(
-        festivalID: flag.festivalID,
-        flagID: flag.id,
-        isOwner: flag.isOwner
-      )))
-
-    case .bearerBoardTapped:
-      guard let flag = state.myFlag else { return .none }
-      return .send(.delegate(.bearerBoardRequested(
-        festivalID: flag.festivalID,
-        flagID: flag.id
+    case let .myFlagTapped(flagID):
+      guard let flag = state.myFlags.first(where: { $0.id == flagID }) else { return .none }
+      return .send(.delegate(.flagDetailRequested(
+        flagID: flagID,
+        festivalID: flag.festivalID
       )))
 
     case .otherFestivalFlagTapped:
@@ -357,6 +372,12 @@ extension ProfileFeature {
       ))
       state.destination = .settings(settingsState(state))
       return .none
+
+    case .lockScreenSettingsRequested:
+      if state.destination?.settings == nil {
+        state.destination = .settings(settingsState(state))
+      }
+      return .send(.destination(.presented(.settings(.view(.lockScreenTapped)))))
 
     case .blockedListRequested:
       guard state.hasSession || state.profile != nil else { return .none }
@@ -668,6 +689,18 @@ extension ProfileFeature {
   }
 
   static let bearerModeFailureMessage = "기수 모드를 바꾸지 못했어요. 다시 시도해 주세요."
+
+  /// 예) `팔로워 1,284 · 오늘 활동 중 · 참여 페스티벌 2`
+  static func myFlagMeta(_ flag: BearerOwnedFlag) -> String {
+    let lifecycle = flag.lifecycle.map { $0 == .active ? "오늘 활동 중" : lifecycleTitle($0) }
+    return [
+      "팔로워 \(flag.groupFollowerCount.formatted())",
+      lifecycle,
+      flag.festivals.isEmpty ? nil : "참여 페스티벌 \(flag.festivals.count)",
+    ]
+    .compactMap { $0 }
+    .joined(separator: " · ")
+  }
 
   static func lifecycleTitle(_ lifecycle: BearerFlagLifecycle) -> String {
     switch lifecycle {

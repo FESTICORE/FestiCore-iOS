@@ -22,6 +22,17 @@ public protocol BearerRepositoryInterface: Sendable {
   func fetchBoard(flagID: String) async throws -> BearerBoard
   /// 원래 기수가 깃발을 다른 발행 축제로 옮긴다. 공동 기수가 있으면 `BearerError.hasCoBearers`다.
   func transferFestival(_ request: BearerFestivalTransferRequest) async throws -> BearerFestivalTransfer
+  /// 원래 기수가 참여 페스티벌을 더한다. 전부 성공하거나 전부 실패하고, 묶음 전체 페스티벌을 돌려준다.
+  func addFestivals(
+    flagID: String,
+    festivalIDs: [String],
+    idempotencyKey: String
+  ) async throws -> [BearerFlagFestival]
+  /// 원래 기수가 참여 페스티벌 하나를 뺀다.
+  func removeFestival(
+    flagID: String,
+    festivalID: String
+  ) async throws
   func updateProfile(flagID: String, change: BearerProfileChange) async throws -> BearerFlagProfile
   /// 업로드 규격(JPEG·5MB 이하)을 맞춘 데이터를 multipart로 올리며 보낸 비율을 알린다.
   func uploadPhoto(
@@ -45,5 +56,23 @@ public extension DependencyValues {
   var bearerRepository: any BearerRepositoryInterface {
     get { self[BearerRepositoryDependency.self] }
     set { self[BearerRepositoryDependency.self] = newValue }
+  }
+}
+
+public extension BearerRepositoryInterface {
+  /// 페스티벌 추가·제거를 쓰지 않는 대역의 기본값
+  func addFestivals(
+    flagID _: String,
+    festivalIDs _: [String],
+    idempotencyKey _: String
+  ) async throws -> [BearerFlagFestival] {
+    throw BearerError.unavailable
+  }
+
+  func removeFestival(
+    flagID _: String,
+    festivalID _: String
+  ) async throws {
+    throw BearerError.unavailable
   }
 }

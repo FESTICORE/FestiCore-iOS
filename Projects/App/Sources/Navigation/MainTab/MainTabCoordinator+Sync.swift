@@ -63,10 +63,14 @@ extension MainTabCoordinator {
     return state.festivalState.routes.last { $0.screen.festivalBoard != nil }?.screen.festivalBoard
   }
 
-  func flagDetailContext(_ state: State) -> FestivalFlagDetailContext {
+  func flagDetailContext(
+    _ state: State,
+    festivalID: String? = nil
+  ) -> FestivalFlagDetailContext {
     return FestivalFlagDetailContext(
       board: flagBoard(state),
-      snapshot: state.flagState.snapshot
+      snapshot: state.flagState.snapshot,
+      flagFestivalID: festivalID
     )
   }
 

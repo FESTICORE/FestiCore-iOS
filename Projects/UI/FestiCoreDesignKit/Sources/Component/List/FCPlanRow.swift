@@ -50,7 +50,10 @@ public struct FCPlanRow: View {
           .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
           .monospacedDigit()
           .frame(width: Metric.timeWidth, alignment: .leading)
-        VStack(alignment: .leading, spacing: FestiCoreSpacing.marginM2) {
+        VStack(
+          alignment: .leading,
+          spacing: FestiCoreSpacing.marginM4
+        ) {
           Text(artist)
             .festiCoreFont(.baseCalloutMedium)
             .festiCoreLineBox(.baseCalloutMedium)
@@ -104,7 +107,7 @@ private extension FCPlanRow {
   enum Metric {
     static let indicatorSize: CGFloat = 16
     static let timeWidth: CGFloat = 48
-    static let verticalPadding: CGFloat = 14
+    static let verticalPadding: CGFloat = 16
     static let pastOpacity: Double = 0.5
   }
 }

@@ -66,6 +66,15 @@ public struct FestivalLiveBoardRouteView: View {
       action: \.festivalSwitcher
     )) { switcherStore in
       FestivalSwitcherView(store: switcherStore)
+    } accessory: { switcherStore in
+      // Figma S01-A4-2: 제외 안내는 시트 위 16에 띄운다.
+      if switcherStore.showsRemovedToast {
+        FCToast(FCToast.Item(
+          icon: .bookmark16,
+          message: "내가 예매한 페스티벌에서 제외했어요"
+        ))
+        .transition(.opacity)
+      }
     }
     .fcModal($store.scope(
       state: \.crewGather,

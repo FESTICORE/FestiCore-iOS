@@ -87,7 +87,7 @@ private extension BearerRoleChoiceView {
     return Button {
       AnalyticsScreen.bearerRoleChoice.trackAction(.select) { send(.roleTapped(role)) }
     } label: {
-      HStack(spacing: FestiCoreSpacing.marginM12) {
+      HStack(spacing: FestiCoreSpacing.paddingP16) {
         Image(asset: icon(role))
           .resizable()
           .frame(

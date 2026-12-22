@@ -5,6 +5,7 @@
 //  Created by FestiCore on 11/7/26.
 //
 
+import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
@@ -51,6 +52,9 @@ public struct FestivalFlagDetailView: View {
         }
       }
       .background(FestiCoreSemanticColor.backgroundNormal.color)
+      .overlay(alignment: .topTrailing) {
+        overflowMenu
+      }
       .overlay(alignment: .bottom) {
         toast()
       }
@@ -98,6 +102,10 @@ private extension FestivalFlagDetailView {
     static let planListVerticalPadding = FestiCoreSpacing.paddingP4
     /// 지금 카드와 잠금화면 표시 카드 사이(시안 B 실측)
     static let nowSectionSpacing = FestiCoreSpacing.paddingP20
+    static let overflowWidth: CGFloat = 220
+    static let overflowRowHeight: CGFloat = 46
+    static let overflowIcon: CGFloat = 20
+    static let overflowBorder: CGFloat = 1
   }
 
   /// 뒤로 가기·깃발 이름·공유. 상세를 받기 전에는 공유를 감춘다.
@@ -110,7 +118,13 @@ private extension FestivalFlagDetailView {
     )
     .onBack { AnalyticsScreen.flagDetail.trackAction(.back) { send(.backTapped) } }
 
-    if let detail = store.detail {
+    if store.isMine {
+      // Figma S05 J: 공유는 ⋯ 메뉴 안으로 옮긴다.
+      bar.trailingAction(
+        icon: .ellipsis,
+        accessibilityLabel: "내 깃발 메뉴"
+      ) { send(.overflowTapped) }
+    } else if let detail = store.detail {
       bar.shareLink(
         store.shareURL,
         title: detail.name
@@ -143,7 +157,8 @@ private extension FestivalFlagDetailView {
 
   /// 사진 히어로 아래에 지금 카드와 오늘 계획을 쌓는다.
   func loadedContent(_ detail: FestivalFlagDetail) -> some View {
-    let ad = store.isOffline ? nil : nativeAds[.flagDetail]
+    // 내 깃발에는 광고를 노출하지 않는다.
+    let ad = store.isOffline || store.isMine ? nil : nativeAds[.flagDetail]
     return ScrollView {
       VStack(
         alignment: .leading,
@@ -161,17 +176,23 @@ private extension FestivalFlagDetailView {
           alignment: .leading,
           spacing: FestiCoreSpacing.paddingP20
         ) {
-          if store.showsBearerBoardButton {
-            bearerBoardButton
-          }
+          if store.isMine, let card = store.mineCard {
+            mineNowCard(card)
+          } else {
+            VStack(spacing: Metric.nowSectionSpacing) {
+              nowCard()
 
-          VStack(spacing: Metric.nowSectionSpacing) {
-            nowCard()
-
-            lockScreenRow()
+              if !store.isMine {
+                lockScreenRow()
+              }
+            }
           }
 
           planSection(detail)
+
+          if store.isMine, !store.festivals.isEmpty {
+            festivalSection
+          }
 
           if let ad {
             ad
@@ -185,16 +206,15 @@ private extension FestivalFlagDetailView {
             if store.showsInviteMenu {
               inviteButton
             }
-            if store.showsDeleteMenu {
-              deleteButton
-            }
-            HStack(spacing: FestiCoreSpacing.paddingP16) {
-              reportButton
-              if store.showsBlockMenu {
-                blockButton
+            if !store.isMine {
+              HStack(spacing: FestiCoreSpacing.paddingP16) {
+                reportButton
+                if store.showsBlockMenu {
+                  blockButton
+                }
               }
+              .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
           }
           .padding(
             .top,
@@ -295,11 +315,18 @@ private extension FestivalFlagDetailView {
       status: chipStatus(detail.status),
       intro: detail.bio.map { "“\($0)”" } ?? "",
       isFollowing: store.isFollowing,
-      onFollow: { send(.followTapped) }
+      onFollow: {
+        if store.isMine {
+          AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.bearerBoardTapped) }
+        } else {
+          send(.followTapped)
+        }
+      }
     ) {
       heroBackground(detail)
     }
-    // 오프라인이거나 요청 중이면 팔로우 버튼만 끈다.
+    .mine(store.isMine)
+    // 오프라인이거나 요청 중이면 버튼만 끈다.
     .followEnabled(!store.isOffline && !store.isFollowPending)
   }
 
@@ -320,12 +347,191 @@ private extension FestivalFlagDetailView {
     }
   }
 
-  /// 내 깃발(원래 기수·공동 기수)에만 보이는 기수 보드 진입. 시안이 없어 기본 버튼을 쓴다.
-  var bearerBoardButton: some View {
-    return FCButton("기수 보드 열기") { AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.bearerBoardTapped) } }
-      .style(.primary)
-      .size(.large)
-      .isFullWidth(true)
+  /// Figma S05 J 지금 카드: 여기에서 바로 위치를 올린다.
+  func mineNowCard(_ card: FestivalFlagDetailFeature.State.MineCard) -> some View {
+    return VStack(
+      alignment: .leading,
+      spacing: FestiCoreSpacing.paddingP12
+    ) {
+      VStack(
+        alignment: .leading,
+        spacing: FestiCoreSpacing.paddingP4
+      ) {
+        Text(card.label)
+          .festiCoreFont(.baseFootnoteMedium)
+          .festiCoreLineBox(.baseFootnoteMedium)
+          .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+        Text(card.title)
+          .festiCoreFont(.baseTitle2Bold)
+          .festiCoreLineBox(.baseTitle2Bold)
+          .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+        Text(card.detail)
+          .festiCoreFont(.baseFootnoteRegular)
+          .festiCoreLineBox(.baseFootnoteRegular)
+          .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+      }
+      if store.showsBearerBoardButton {
+        FCButton(card.buttonTitle) { AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.postPositionTapped) } }
+          .style(.primary)
+          .size(.large)
+          .isFullWidth(true)
+      }
+    }
+    .padding(FestiCoreSpacing.paddingP20)
+    .frame(
+      maxWidth: .infinity,
+      alignment: .leading
+    )
+    .background(
+      FestiCoreSemanticColor.backgroundElevated.color,
+      in: RoundedRectangle(cornerRadius: FestiCoreRadius.r20)
+    )
+  }
+
+  /// Figma S05 J "참여 페스티벌"
+  var festivalSection: some View {
+    return VStack(
+      alignment: .leading,
+      spacing: FestiCoreSpacing.paddingP12
+    ) {
+      FCSectionHeader("참여 페스티벌")
+      VStack(spacing: .zero) {
+        ForEach(store.festivals) { festival in
+          let isCurrent = festival.flagID == store.flagID
+          let row = FCListRow(festivalRowTitle(festival)) {
+            AnalyticsScreen.flagDetail.trackAction(.selectFestival) { send(.festivalRowTapped(festival.festivalID)) }
+          }
+          // 지금 보는 페스티벌은 선택 표시만 하고 누를 수 없다.
+          if isCurrent {
+            row
+              .isSelected(true)
+              .allowsHitTesting(false)
+          } else {
+            row
+          }
+        }
+      }
+      .background(FestiCoreSemanticColor.backgroundElevated.color)
+      .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
+    }
+  }
+
+  func festivalRowTitle(_ festival: BearerFlagFestival) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+    formatter.dateFormat = "yyyy-MM-dd"
+    let today = formatter.string(from: store.now)
+    let suffix: String
+    if let endDate = festival.endDate, endDate < today {
+      suffix = " · 지난 페스티벌"
+    } else if let startDate = festival.startDate, startDate <= today {
+      suffix = " · 오늘"
+    } else {
+      suffix = ""
+    }
+    return festival.title + suffix
+  }
+
+  /// Figma S05 J-1 ⋯ 메뉴. 바깥을 누르면 닫힌다. 수정·삭제는 원래 기수에게만 보인다.
+  @ViewBuilder
+  var overflowMenu: some View {
+    // 공유 시트가 ShareLink에 붙어 뜨므로 닫아도 화면에서 걷지 않고 감춘다.
+    if store.isMine, let detail = store.detail {
+      ZStack(alignment: .topTrailing) {
+        Color.clear
+          .contentShape(Rectangle())
+          .onTapGesture { send(.overflowDismissed) }
+          .accessibilityLabel("메뉴 닫기")
+          .accessibilityAddTraits(.isButton)
+        VStack(spacing: .zero) {
+          ShareLink(
+            item: store.shareURL,
+            subject: Text(detail.name)
+          ) {
+            overflowRow(
+              "공유하기",
+              icon: .shareNodes
+            )
+          }
+          .simultaneousGesture(TapGesture().onEnded { send(.overflowDismissed) })
+          if store.showsBearerBoardButton {
+            Button { send(.editProfileTapped) } label: {
+              overflowRow(
+                "깃발 프로필 수정",
+                icon: .gear24
+              )
+            }
+          }
+          if store.showsDeleteMenu {
+            FestiCoreSemanticColor.lineNormal.color
+              .frame(height: Metric.overflowBorder)
+            Button { AnalyticsScreen.flagDetail.trackAction(.delete) { send(.deleteTapped) } } label: {
+              overflowRow(
+                "깃발 삭제",
+                icon: .trashCan20
+              )
+              .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
+            }
+            .disabled(store.isDeletePending)
+            .accessibilityIdentifier(FestivalAccessibilityID.flagDetailDelete)
+          }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
+        .padding(
+          .vertical,
+          FestiCoreSpacing.paddingP4
+        )
+        .frame(width: Metric.overflowWidth)
+        .background(
+          FestiCoreSemanticColor.backgroundElevated.color,
+          in: RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+        )
+        .overlay {
+          RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+            .stroke(
+              FestiCoreSemanticColor.lineNormal.color,
+              lineWidth: Metric.overflowBorder
+            )
+        }
+        .padding(
+          .top,
+          topBarHeight
+        )
+        .padding(
+          .trailing,
+          FestiCoreSpacing.paddingP12
+        )
+      }
+      .opacity(store.isOverflowPresented ? 1 : 0)
+      .allowsHitTesting(store.isOverflowPresented)
+      .accessibilityHidden(!store.isOverflowPresented)
+    }
+  }
+
+  func overflowRow(
+    _ title: String,
+    icon: ImageAsset
+  ) -> some View {
+    return HStack(spacing: FestiCoreSpacing.paddingP12) {
+      Image(asset: icon)
+        .resizable()
+        .frame(
+          width: Metric.overflowIcon,
+          height: Metric.overflowIcon
+        )
+        .accessibilityHidden(true)
+      Text(title)
+        .festiCoreFont(.baseSubheadlineMedium)
+      Spacer(minLength: .zero)
+    }
+    .padding(
+      .horizontal,
+      FestiCoreSpacing.paddingP16
+    )
+    .frame(height: Metric.overflowRowHeight)
+    .contentShape(Rectangle())
   }
 
   /// 내 깃발(원래 기수·공동 기수 없음)에만 보이는 '다른 페스티벌로 옮기기'. 신고 줄과 같은 스타일이다.
@@ -355,21 +561,6 @@ private extension FestivalFlagDetailView {
     .buttonStyle(.plain)
     .disabled(store.isInvitePending)
     .accessibilityIdentifier(FestivalAccessibilityID.flagDetailInvite)
-  }
-
-  /// 원래 기수에게만 보이는 '깃발 삭제'. 누르면 되돌릴 수 없다는 확인 팝업을 띄운다.
-  var deleteButton: some View {
-    return Button { AnalyticsScreen.flagDetail.trackAction(.delete) { send(.deleteTapped) } } label: {
-      Text("깃발 삭제")
-        .festiCoreFont(.baseFootnoteMedium)
-        .festiCoreLineBox(.baseFootnoteMedium)
-        .foregroundStyle(FestiCoreSemanticColor.statusNegative.color)
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .disabled(store.isDeletePending)
-    .accessibilityIdentifier(FestivalAccessibilityID.flagDetailDelete)
   }
 
   /// 계획 아래 가운데 신고 버튼. 누르면 사유 선택 시트를 띄운다.

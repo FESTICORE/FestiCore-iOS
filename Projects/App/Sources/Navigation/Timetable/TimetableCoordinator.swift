@@ -40,6 +40,7 @@ struct TimetableCoordinator {
   @CasePathable
   enum Delegate {
     case retry
+    case lockScreenSettingsRequested
     case scheduleSaved(
       festivalID: String,
       setIDs: Set<String>
@@ -112,6 +113,9 @@ struct TimetableCoordinator {
 
       case .timetable(.delegate(.retry)):
         return .send(.delegate(.retry))
+
+      case .timetable(.delegate(.lockScreenSettingsRequested)):
+        return .send(.delegate(.lockScreenSettingsRequested))
 
       case .timetable(.delegate(.requestNotification)):
         return .send(.timetable(.view(.enablePackNotifications)))
