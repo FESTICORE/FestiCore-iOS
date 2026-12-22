@@ -19,6 +19,10 @@ let project = Project.makeModule(
       .interface
     ),
     .core(.utility),
+    .core(
+      .storage,
+      .interface
+    ),
     .service(
       .analytics,
       .interface

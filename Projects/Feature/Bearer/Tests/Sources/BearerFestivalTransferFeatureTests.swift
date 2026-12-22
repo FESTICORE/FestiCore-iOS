@@ -64,7 +64,7 @@ struct BearerFestivalTransferFeatureTests {
       $0.festivals.upcoming = [BearerFestivalOption(
         id: "fst_busan",
         name: "부산국제록페스티벌 2026",
-        dateText: "11/30-12/1",
+        dateText: "11/30–12/1",
         hasPack: false
       )]
     }

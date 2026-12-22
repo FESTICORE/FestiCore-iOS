@@ -58,7 +58,7 @@ struct BearerRegisterFeatureTests {
   private static let wonder = BearerFestivalOption(
     id: "fst_wonder",
     name: "원더리벳 2026",
-    dateText: "11/20-22",
+    dateText: "11/20–22",
     hasPack: false
   )
 
@@ -85,11 +85,11 @@ struct BearerRegisterFeatureTests {
     #expect(options.received == [BearerFestivalOption(
       id: "fst_busan",
       name: "부산국제록페스티벌 2026",
-      dateText: "11/30-12/1",
+      dateText: "11/30–12/1",
       hasPack: true
     )])
     #expect(options.upcoming.map(\.id) == ["fst_wonder", "fst_seoul", "fst_late"])
-    #expect(options.upcoming.first?.title == "원더리벳 2026 · 11/20-22")
+    #expect(options.upcoming.first?.title == "원더리벳 2026 · 11/20–22")
     #expect(options.upcoming.last?.dateText == "1/10")
   }
 
@@ -353,6 +353,268 @@ struct BearerRegisterFeatureTests {
     await store.send(.view(.roleTapped(.audience))) { $0.role = .audience }
     await store.send(.view(.nextTapped))
     await store.receive(\.delegate.audienceChosen)
+  }
+
+  @Test("오늘 계획은 받은 팩이 있어야 고를 수 있고 등록 본문에 담는다")
+  func planIsPickedForReceivedPack() async {
+    var state = loadedState()
+    let store = TestStore(initialState: state) { BearerRegisterFeature() }
+
+    await store.send(.view(.planTapped)) {
+      $0.destination = .alert(.bearerPlanNeedsPack())
+    }
+
+    state.festivals.upcoming = [BearerFestivalOption(
+      id: "fst_wonder",
+      name: "원더리벳 2026",
+      dateText: "11/20–22",
+      hasPack: true
+    )]
+    state.sets = [BearerSet(
+      id: "set_1",
+      artist: "밴드",
+      stageName: "메인",
+      startsAt: Self.now,
+      endsAt: Self.now
+    )]
+    let packed = TestStore(initialState: state) { BearerRegisterFeature() }
+    await packed.send(.view(.planTapped))
+    await packed.receive(\.delegate.planRequested)
+    await packed.send(.view(.planChanged(["set_1"]))) {
+      $0.form.plan = ["set_1"]
+    }
+    #expect(packed.state.change.plan == ["set_1"])
+  }
+
+  @Test("초대를 눌러 두면 등록 뒤 초대 코드를 한 번 만든다")
+  func inviteRunsAfterRegister() async {
+    let claim = BearerClaim(
+      flagID: "flg_9",
+      profile: BearerFlagProfile(
+        id: "flg_9",
+        name: "호락호락"
+      ),
+      isNew: true,
+      coBearerIDs: []
+    )
+    let invited = LockIsolated<[String]>([])
+    let store = TestStore(initialState: loadedState()) {
+      BearerRegisterFeature()
+    } withDependencies: {
+      $0.bearerUseCase = BearerUseCaseStub(inviteCoBearer: { flagID in
+        invited.withValue { $0.append(flagID) }
+        return BearerInvite(
+          code: "ABC123",
+          expiresAt: Self.now
+        )
+      })
+    }
+    store.exhaustivity = .off
+
+    await store.send(.view(.inviteTapped))
+    #expect(store.state.destination == .alert(.coBearerInviteAfterRegister()))
+    await store.send(.destination(.presented(.alert(.confirmTapped))))
+    await store.send(.inner(.registered(claim)))
+    await store.receive(\.inner.invited)
+    #expect(store.state.destination == .alert(.coBearerInvite(code: "ABC123")))
+    #expect(!store.state.wantsInvite)
+    #expect(invited.value == ["flg_9"])
+  }
+
+  @Test(
+    "사진이 있으면 올리는 동안 등록 화면에 머물고, 성공·실패·취소 뒤 저장 완료를 보인다",
+    arguments: [
+      BearerRegisterFeature.Action.inner(.photoUploaded(BearerFlagPhoto(
+        photoURL: nil,
+        thumbnailURL: nil
+      ))),
+      .inner(.photoFailed),
+      .view(.photoCancelTapped),
+    ]
+  )
+  func completionWaitsForPhoto(finish: BearerRegisterFeature.Action) async {
+    let claim = BearerClaim(
+      flagID: "flg_9",
+      profile: BearerFlagProfile(
+        id: "flg_9",
+        name: "호락호락"
+      ),
+      isNew: true,
+      coBearerIDs: []
+    )
+    var state = loadedState()
+    state.form.name = "호락호락"
+    state.photoData = Data([1])
+    let store = TestStore(initialState: state) {
+      BearerRegisterFeature()
+    } withDependencies: {
+      $0.bearerUseCase = BearerUseCaseStub(uploadPhoto: { _, _ in
+        return AsyncThrowingStream { $0.yield(.progress(0.5)) }
+      })
+    }
+    store.exhaustivity = .off
+
+    await store.send(.inner(.registered(claim)))
+    await store.receive(\.inner.photoProgress)
+    #expect(store.state.completion == nil)
+    #expect(store.state.uploadProgress == 0.5)
+    #expect(!store.state.canSave)
+
+    await store.send(finish)
+    #expect(store.state.completion != nil)
+    #expect(!store.state.isUploadingPhoto)
+    await store.skipInFlightEffects(strict: false)
+  }
+
+  @Test("B2·B3 고르지 않은 계획은 보내지 않고, 페스티벌 선택을 바꾸면 비운다")
+  func planFollowsSelectedFestival() async {
+    var state = loadedState()
+    state.festivals.upcoming = [
+      Self.wonder,
+      BearerFestivalOption(
+        id: "fst_other",
+        name: "다른 페스티벌",
+        dateText: nil,
+        hasPack: false
+      ),
+    ]
+    #expect(state.change.plan == nil)
+    state.form.plan = ["set_1"]
+    let store = TestStore(initialState: state) { BearerRegisterFeature() }
+
+    // 첫 선택을 빼면 다음 선택이 첫 선택이 된다.
+    await store.send(.view(.festivalTapped("fst_other"))) {
+      $0.additionalFestivalIDs = ["fst_other"]
+    }
+    await store.send(.view(.festivalTapped("fst_wonder"))) {
+      $0.additionalFestivalIDs = []
+      $0.selectedFestivalID = "fst_other"
+      $0.form.plan = []
+    }
+  }
+
+  @Test(
+    "B5 초대를 누르지 않았거나 등록이 실패하면 초대 코드를 만들지 않는다",
+    arguments: [true, false]
+  )
+  func inviteIsNotIssued(registers: Bool) async {
+    var state = loadedState()
+    state.wantsInvite = !registers
+    let store = TestStore(initialState: state) { BearerRegisterFeature() }
+    store.exhaustivity = .off
+
+    // 기본 스텁의 초대 호출은 실패로 기록되므로, 호출되면 이 테스트가 실패한다.
+    if registers {
+      await store.send(.inner(.registered(BearerClaim(
+        flagID: "flg_9",
+        profile: BearerFlagProfile(
+          id: "flg_9",
+          name: "호락호락"
+        ),
+        isNew: true,
+        coBearerIDs: []
+      ))))
+      #expect(store.state.completion?.isInviting == false)
+    } else {
+      await store.send(.inner(.registerFailed(.unavailable)))
+      #expect(store.state.completion == nil)
+    }
+    await store.finish()
+  }
+
+  @Test("B7 사진을 올리는 동안 다시 눌러도 등록하지 않는다")
+  func savingAgainDuringUploadIsIgnored() async {
+    var state = loadedState()
+    state.form.name = "호락호락"
+    state.uploadingCompletion = BearerRegisterFeature.Completion(
+      claim: BearerClaim(
+        flagID: "flg_9",
+        profile: BearerFlagProfile(
+          id: "flg_9",
+          name: "호락호락"
+        ),
+        isNew: true,
+        coBearerIDs: []
+      ),
+      festival: Self.wonder
+    )
+    let store = TestStore(initialState: state) { BearerRegisterFeature() }
+
+    await store.send(.view(.saveTapped))
+    await store.send(.view(.laterTapped))
+  }
+
+  @Test("팩을 읽는 중·실패·공연 없음을 나눠 알리고, 실패면 다시 읽는다")
+  func planAlertsDependOnPackLoad() async {
+    var state = loadedState()
+    state.festivals.upcoming = [BearerFestivalOption(
+      id: "fst_wonder",
+      name: "원더리벳 2026",
+      dateText: nil,
+      hasPack: true
+    )]
+    state.setsLoad = .loading
+    let store = TestStore(initialState: state) {
+      BearerRegisterFeature()
+    } withDependencies: {
+      $0.bearerUseCase = BearerUseCaseStub(fetchFestival: { festivalID in
+        return BearerFestival(
+          id: festivalID,
+          name: nil,
+          zones: []
+        )
+      })
+    }
+    store.exhaustivity = .off
+
+    await store.send(.view(.planTapped))
+    #expect(store.state.destination == .alert(.bearerPlanLoading()))
+    await store.send(.destination(.presented(.alert(.confirmTapped))))
+    await store.send(.inner(.zonesLoaded(
+      festivalID: "fst_wonder",
+      zones: [],
+      sets: nil
+    )))
+    await store.send(.view(.planTapped))
+    #expect(store.state.destination == .alert(.bearerPlanUnavailable()))
+    await store.receive(\.inner.zonesLoaded)
+    await store.send(.destination(.presented(.alert(.confirmTapped))))
+    await store.send(.view(.planTapped))
+    #expect(store.state.destination == .alert(.bearerPlanEmpty()))
+  }
+
+  @Test("사진 올리기를 취소하면 업로드 effect도 끊고, 올리는 동안 초대 코드 입력은 열지 않는다")
+  func cancellingPhotoStopsUpload() async {
+    let isTerminated = LockIsolated(false)
+    var state = loadedState()
+    state.form.name = "호락호락"
+    state.photoData = Data([1])
+    let store = TestStore(initialState: state) {
+      BearerRegisterFeature()
+    } withDependencies: {
+      $0.bearerUseCase = BearerUseCaseStub(uploadPhoto: { _, _ in
+        return AsyncThrowingStream { continuation in
+          continuation.onTermination = { _ in isTerminated.setValue(true) }
+          continuation.yield(.progress(0.5))
+        }
+      })
+    }
+    store.exhaustivity = .off
+
+    await store.send(.inner(.registered(BearerClaim(
+      flagID: "flg_9",
+      profile: BearerFlagProfile(
+        id: "flg_9",
+        name: "호락호락"
+      ),
+      isNew: true,
+      coBearerIDs: []
+    ))))
+    await store.receive(\.inner.photoProgress)
+    await store.send(.view(.claimTapped))
+    await store.send(.view(.photoCancelTapped))
+    await store.finish()
+    #expect(isTerminated.value)
   }
 
   @Test("저장 중에는 페스티벌을 바꿀 수 없고, 완료는 보낸 요청의 페스티벌로 만든다")

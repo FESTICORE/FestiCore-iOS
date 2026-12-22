@@ -8,7 +8,7 @@
 import Foundation
 
 /// 현장 활동. 서버 `slam·sing·train·calm`과 같다.
-public enum BearerActivity: String, Sendable, Equatable, CaseIterable {
+public enum BearerActivity: String, Sendable, Codable, Equatable, CaseIterable {
   case slam
   case sing
   case train
@@ -16,7 +16,7 @@ public enum BearerActivity: String, Sendable, Equatable, CaseIterable {
 }
 
 /// 깃발 성향 태그. 서버 `slam·sing·train·calm·newbie`와 같다.
-public enum BearerFlagTag: String, Sendable, Equatable, CaseIterable {
+public enum BearerFlagTag: String, Sendable, Codable, Equatable, CaseIterable {
   case slam
   case sing
   case train
@@ -25,14 +25,14 @@ public enum BearerFlagTag: String, Sendable, Equatable, CaseIterable {
 }
 
 /// 깃발의 하루 상태
-public enum BearerFlagLifecycle: String, Sendable, Equatable {
+public enum BearerFlagLifecycle: String, Sendable, Codable, Equatable {
   case scheduled
   case active
   case resting
   case ended
 }
 
-public struct BearerFlagStatus: Sendable, Equatable {
+public struct BearerFlagStatus: Sendable, Codable, Equatable {
   public let flagID: String
   public let lifecycle: BearerFlagLifecycle
   public let zoneID: String?
@@ -63,7 +63,7 @@ public struct BearerFlagStatus: Sendable, Equatable {
   }
 }
 
-public struct BearerFlagProfile: Sendable, Equatable {
+public struct BearerFlagProfile: Sendable, Codable, Equatable {
   public let id: String
   public let name: String
   public let photoURL: URL?
@@ -100,7 +100,7 @@ public struct BearerFlagProfile: Sendable, Equatable {
   }
 }
 
-public struct BearerCoBearer: Sendable, Equatable, Identifiable {
+public struct BearerCoBearer: Sendable, Codable, Equatable, Identifiable {
   public let userID: String
   public let nickname: String
 
@@ -113,16 +113,18 @@ public struct BearerCoBearer: Sendable, Equatable, Identifiable {
 }
 
 /// `GET flags/:flagId/bearer` 응답. 기수 보드가 그리는 값이다.
-public struct BearerBoard: Sendable, Equatable {
+public struct BearerBoard: Sendable, Codable, Equatable {
   public let profile: BearerFlagProfile
-  public let status: BearerFlagStatus
+  public var status: BearerFlagStatus
   public let followerCount: Int
   public let coBearers: [BearerCoBearer]
   public let hidden: Bool
-  public let restartUsedToday: Bool
+  public var restartUsedToday: Bool
   /// 이 깃발이 참여하는 페스티벌. 비면 지금 페스티벌 하나다.
   public let festivals: [BearerFlagFestival]
   public let groupFollowerCount: Int
+  /// 종료한 깃발의 마지막 위치. 서버가 종료 상태일 때만 보낸다.
+  public var lastPlace: BearerZoneSpot?
 
   public init(
     profile: BearerFlagProfile,
@@ -132,7 +134,8 @@ public struct BearerBoard: Sendable, Equatable {
     hidden: Bool = false,
     restartUsedToday: Bool = false,
     festivals: [BearerFlagFestival] = [],
-    groupFollowerCount: Int? = nil
+    groupFollowerCount: Int? = nil,
+    lastPlace: BearerZoneSpot? = nil
   ) {
     self.profile = profile
     self.status = status
@@ -142,5 +145,6 @@ public struct BearerBoard: Sendable, Equatable {
     self.restartUsedToday = restartUsedToday
     self.festivals = festivals
     self.groupFollowerCount = groupFollowerCount ?? followerCount
+    self.lastPlace = lastPlace
   }
 }

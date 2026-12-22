@@ -32,6 +32,15 @@ public struct BearerRegisterFeature {
     public var additionalFestivalIDs: [String] = []
     /// 고른 페스티벌의 받은 팩에서 읽은 존. 팩이 없으면 비어 있어 존 고르기를 숨긴다.
     public var zones: [BearerZone] = []
+    /// 고른 페스티벌의 받은 팩에서 읽은 공연. 오늘 계획을 고를 때 쓴다.
+    public var sets: [BearerSet] = []
+    /// 팩의 공연을 읽는 중인지·실패했는지. '공연 없음'과 구분한다.
+    public var setsLoad = Load.loaded
+    /// 등록이 성공하면 공동 기수 초대 코드를 한 번 만든다.
+    public var wantsInvite = false
+    /// 사진을 올리는 동안 미뤄 둔 저장 완료. nil이 아니면 업로드 중이다.
+    public var uploadingCompletion: Completion?
+    public var uploadProgress: Double = 0
     public var form = Form()
     /// 등록한 뒤 올릴 사진
     public var photoData: Data?
@@ -97,6 +106,8 @@ public struct BearerRegisterFeature {
     public var tags: [BearerFlagTag] = []
     public var homeZoneID: String?
     public var planVisible = true
+    /// 오늘 계획으로 고른 공연 ID. 등록 본문에 함께 보낸다.
+    public var plan: [String] = []
 
     public init() {}
   }
@@ -110,7 +121,6 @@ public struct BearerRegisterFeature {
 
     public enum PhotoStatus: Equatable, Sendable {
       case none
-      case uploading
       case uploaded(BearerFlagPhoto)
       case failed
     }
@@ -138,7 +148,11 @@ public struct BearerRegisterFeature {
     case tagTapped(BearerFlagTag)
     case zoneTapped(String)
     case planVisibleChanged(Bool)
+    case planTapped
+    case planChanged([String])
+    case inviteTapped
     case photoPicked(Data)
+    case photoCancelTapped
     case saveTapped
     case claimTapped
     case laterTapped
@@ -174,10 +188,12 @@ public struct BearerRegisterFeature {
     case festivalsFailed(offline: Bool)
     case zonesLoaded(
       festivalID: String,
-      zones: [BearerZone]
+      zones: [BearerZone],
+      sets: [BearerSet]?
     )
     case registered(BearerClaim)
     case registerFailed(BearerError)
+    case photoProgress(Double)
     case photoUploaded(BearerFlagPhoto)
     case photoFailed
     case invited(BearerInvite)
@@ -270,6 +286,11 @@ extension BearerRegisterFeature.State {
       && form.tags.count <= BearerProfileFeature.tagLimit
       && nameError == nil
       && !isSaving
+      && !isUploadingPhoto
+  }
+
+  public var isUploadingPhoto: Bool {
+    return uploadingCompletion != nil
   }
 
   /// 태그를 고르지 않으면 서버 기본값과 같은 '초보 환영'으로 보낸다.
@@ -279,7 +300,8 @@ extension BearerRegisterFeature.State {
       bio: form.bio,
       tags: form.tags.isEmpty ? [.newbie] : form.tags,
       planVisible: form.planVisible,
-      homeZoneID: form.homeZoneID
+      homeZoneID: form.homeZoneID,
+      plan: form.plan.isEmpty ? nil : form.plan
     )
   }
 }
@@ -301,7 +323,7 @@ extension BearerRegisterFeature {
 
     case .festivalTapped(let festivalID):
       // 저장 중에는 등록 요청의 페스티벌이 바뀌지 않게 고르기를 막는다.
-      guard !state.isSaving else { return .none }
+      guard !state.isSaving, !state.isUploadingPhoto else { return .none }
       state.saveError = nil
       if let index = state.additionalFestivalIDs.firstIndex(of: festivalID) {
         state.additionalFestivalIDs.remove(at: index)
@@ -361,9 +383,55 @@ extension BearerRegisterFeature {
       state.form.planVisible = isVisible
       return .none
 
+    case .planTapped:
+      guard !state.isSaving, !state.isUploadingPhoto else { return .none }
+      guard state.selectedFestival?.hasPack == true else {
+        state.destination = .alert(.bearerPlanNeedsPack())
+        return .none
+      }
+      switch state.setsLoad {
+      case .loading:
+        state.destination = .alert(.bearerPlanLoading())
+        return .none
+
+      case .failed:
+        guard let festivalID = state.selectedFestivalID else { return .none }
+        state.destination = .alert(.bearerPlanUnavailable())
+        state.setsLoad = .loading
+        return .send(.async(.loadZones(festivalID)))
+
+      case .loaded:
+        guard !state.sets.isEmpty else {
+          state.destination = .alert(.bearerPlanEmpty())
+          return .none
+        }
+        return .send(.delegate(.planRequested))
+      }
+
+    case .planChanged(let setIDs):
+      state.form.plan = setIDs
+      return .none
+
+    case .inviteTapped:
+      guard !state.isSaving, !state.isUploadingPhoto else { return .none }
+      state.wantsInvite = true
+      state.destination = .alert(.coBearerInviteAfterRegister())
+      return .none
+
     case .photoPicked(let data):
+      guard !state.isSaving, !state.isUploadingPhoto else { return .none }
       state.photoData = data
       return .none
+
+    case .photoCancelTapped:
+      guard state.isUploadingPhoto else { return .none }
+      return .merge(
+        .cancel(id: CancelID.upload),
+        finishRegistration(
+          state: &state,
+          photo: .failed
+        )
+      )
 
     case .saveTapped:
       guard state.canSave, let festival = state.selectedFestival else { return .none }
@@ -386,16 +454,23 @@ extension BearerRegisterFeature {
       return .send(.async(.register(request)))
 
     case .claimTapped:
+      guard !state.isSaving, !state.isUploadingPhoto else { return .none }
       guard let festivalID = state.selectedFestivalID else { return .none }
       return .send(.delegate(.claimRequested(festivalID: festivalID)))
 
     case .laterTapped:
+      // 사진을 올리는 동안은 이미 등록한 뒤라 닫지 않는다.
+      guard !state.isUploadingPhoto else { return .none }
       return .merge(
         .cancel(id: CancelID.register),
         .send(.delegate(.closeRequested))
       )
 
     case .backTapped:
+      // 이미 등록한 깃발이라 뒤로는 업로드를 취소하고 저장 완료를 보인다.
+      if state.isUploadingPhoto {
+        return .send(.view(.photoCancelTapped))
+      }
       return .merge(
         .cancel(id: CancelID.register),
         .send(.delegate(.backRequested))
@@ -464,7 +539,8 @@ extension BearerRegisterFeature {
         let festival = try? await bearerUseCase.fetchFestival(festivalID: festivalID)
         await send(.inner(.zonesLoaded(
           festivalID: festivalID,
-          zones: festival?.zones ?? []
+          zones: festival?.zones ?? [],
+          sets: festival?.sets
         )))
       }
       .cancellable(
@@ -496,7 +572,10 @@ extension BearerRegisterFeature {
             flagID: flagID,
             imageData: data
           ) {
-            if case .completed(let photo) = event {
+            switch event {
+            case .progress(let fraction):
+              await send(.inner(.photoProgress(fraction)))
+            case .completed(let photo):
               await send(.inner(.photoUploaded(photo)))
             }
           }
@@ -553,9 +632,11 @@ extension BearerRegisterFeature {
       state.festivals.load = .failed(offline: offline)
       return .none
 
-    case let .zonesLoaded(festivalID, zones):
+    case let .zonesLoaded(festivalID, zones, sets):
       guard state.selectedFestivalID == festivalID else { return .none }
       state.zones = zones
+      state.sets = sets ?? []
+      state.setsLoad = sets == nil ? .failed(offline: false) : .loaded
       if let zoneID = state.form.homeZoneID, !zones.contains(where: { $0.id == zoneID }) {
         state.form.homeZoneID = nil
       }
@@ -567,25 +648,33 @@ extension BearerRegisterFeature {
       state.isSaving = false
       state.pendingRequest = nil
       guard let festival = state.festivals.option(requestedFestivalID) else { return .none }
-      var completion = Completion(
+      let completion = Completion(
         claim: claim,
         festival: festival
       )
-      var effects: [Effect<Action>] = [
-        .send(.delegate(.registered(
-          flagID: claim.flagID,
-          festivalID: festival.id
-        )))
-      ]
-      if let data = state.photoData {
-        completion.photo = .uploading
-        effects.append(.send(.async(.uploadPhoto(
+      let registered: Effect<Action> = .send(.delegate(.registered(
+        flagID: claim.flagID,
+        festivalID: festival.id
+      )))
+      state.uploadingCompletion = completion
+      // 사진이 있으면 올리고 나서 저장 완료를 보인다.
+      guard let data = state.photoData else {
+        return .merge(
+          registered,
+          finishRegistration(
+            state: &state,
+            photo: .none
+          )
+        )
+      }
+      state.uploadProgress = 0
+      return .merge(
+        registered,
+        .send(.async(.uploadPhoto(
           flagID: claim.flagID,
           data: data
-        ))))
-      }
-      state.completion = completion
-      return .merge(effects)
+        )))
+      )
 
     case .registerFailed(let error):
       state.isSaving = false
@@ -614,13 +703,21 @@ extension BearerRegisterFeature {
       state.pendingRequest = nil
       return .none
 
-    case .photoUploaded(let photo):
-      state.completion?.photo = .uploaded(photo)
+    case .photoProgress(let fraction):
+      state.uploadProgress = fraction
       return .none
 
+    case .photoUploaded(let photo):
+      return finishRegistration(
+        state: &state,
+        photo: .uploaded(photo)
+      )
+
     case .photoFailed:
-      state.completion?.photo = .failed
-      return .none
+      return finishRegistration(
+        state: &state,
+        photo: .failed
+      )
 
     case .invited(let invite):
       state.completion?.isInviting = false
@@ -648,13 +745,31 @@ extension BearerRegisterFeature {
     }
   }
 
+  /// 미뤄 둔 저장 완료를 보이고, 초대를 눌러 뒀으면 코드를 한 번 만든다.
+  private func finishRegistration(
+    state: inout State,
+    photo: Completion.PhotoStatus
+  ) -> Effect<Action> {
+    guard var completion = state.uploadingCompletion else { return .none }
+    state.uploadingCompletion = nil
+    completion.photo = photo
+    completion.isInviting = state.wantsInvite
+    state.completion = completion
+    guard state.wantsInvite else { return .none }
+    state.wantsInvite = false
+    return .send(.async(.invite(completion.claim.flagID)))
+  }
+
   private func select(
     _ festivalID: String,
     state: inout State
   ) -> Effect<Action> {
     state.selectedFestivalID = festivalID
     state.zones = []
+    state.sets = []
     state.form.homeZoneID = nil
+    state.form.plan = []
+    state.setsLoad = state.selectedFestival?.hasPack == true ? .loading : .loaded
     guard state.selectedFestival?.hasPack == true else {
       return .cancel(id: CancelID.zones)
     }
@@ -711,14 +826,14 @@ extension BearerRegisterFeature {
     )
   }
 
-  /// `2026-11-20`·`2026-11-22` → `11/20-22`, 달이 다르면 `11/30-12/1`
+  /// `2026-11-20`·`2026-11-22` → `11/20–22`, 달이 다르면 `11/30–12/1`
   static func dateText(_ item: FestivalCatalogItem) -> String? {
     guard let first = monthDay(item.firstDate) else { return nil }
     guard let last = monthDay(item.lastDate), last != first else { return "\(first.month)/\(first.day)" }
     if last.month == first.month {
-      return "\(first.month)/\(first.day)-\(last.day)"
+      return "\(first.month)/\(first.day)–\(last.day)"
     }
-    return "\(first.month)/\(first.day)-\(last.month)/\(last.day)"
+    return "\(first.month)/\(first.day)–\(last.month)/\(last.day)"
   }
 
   static func dayString(

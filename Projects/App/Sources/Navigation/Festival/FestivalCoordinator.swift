@@ -85,6 +85,7 @@ struct FestivalCoordinator {
     case loginRequested
     case flagTabRequested
     case timetableRequested
+    case lockScreenSettingsRequested
     case crewLoginRequested
     /// 초대 링크 참여 중 로그인 요청(Figma S08 E). 시트 문구에 크루 이름을 넣는다.
     case crewJoinLoginRequested(crewName: String?)
@@ -130,6 +131,12 @@ struct FestivalCoordinator {
       guard !state.routes.contains(where: { $0.screen.is(\.notificationInbox) }) else { return .none }
       state.routes.push(.notificationInbox(.init()))
       return .none
+
+    case .router(.routeAction(
+      id: _,
+      action: .liveBoard(.delegate(.lockScreenSettingsRequested))
+    )):
+      return .send(.delegate(.lockScreenSettingsRequested))
 
     case .router(.routeAction(
       id: _,

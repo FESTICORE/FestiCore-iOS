@@ -17,6 +17,8 @@ extension BearerEntryStep {
         )
     case let .register(registerStore):
       BearerRegisterView(store: registerStore)
+        // 등록한 뒤(업로드·저장 완료)에는 밀어서 앞 화면으로 돌아가지 못한다.
+        .swipeBackButtonHidden(registerStore.completion != nil || registerStore.uploadingCompletion != nil)
         .toolbar(
           .hidden,
           for: .navigationBar

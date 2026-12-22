@@ -83,7 +83,8 @@ extension BearerBoardDataDTO {
       hidden: hidden ?? false,
       restartUsedToday: restartUsedToday ?? false,
       festivals: (festivals ?? []).map { $0.toDomain() },
-      groupFollowerCount: groupFollowerCount
+      groupFollowerCount: groupFollowerCount,
+      lastPlace: lastPlace?.zoneLabel.map(BearerZoneSpot.label) ?? lastPlace?.zoneId.map(BearerZoneSpot.zone)
     )
   }
 }

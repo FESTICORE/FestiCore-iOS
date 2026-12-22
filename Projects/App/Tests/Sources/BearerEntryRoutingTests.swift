@@ -285,6 +285,45 @@ struct BearerEntryRoutingTests {
     }
   }
 
+  @Test("등록 화면의 오늘 계획은 고르기를 열고, 고르면 닫고 등록 폼에 넣는다")
+  func planPickFillsRegisterForm() async {
+    let set = BearerSet(
+      id: "set_1",
+      artist: "새소년",
+      stageName: "원더 스테이지",
+      startsAt: Date(timeIntervalSince1970: 1_786_089_600),
+      endsAt: Date(timeIntervalSince1970: 1_786_093_200)
+    )
+    var state = BearerEntryCoordinator.State(
+      registerPreferredFestivalID: "fst",
+      viewerUserID: "usr_me",
+      asksRole: false
+    )
+    state.routes[0].screen.modify(\.register) { $0.sets = [set] }
+    let store = TestStore(initialState: state) { BearerEntryCoordinator() }
+    store.exhaustivity = .off
+
+    await store.send(.router(.routeAction(
+      id: 0,
+      action: .register(.delegate(.planRequested))
+    )))
+    #expect(store.state.routes.last?.screen.planPick != nil)
+
+    await store.send(.router(.routeAction(
+      id: 1,
+      action: .planPick(.delegate(.picked(["set_1"])))
+    )))
+    await store.receive({ action in
+      guard case .router(.routeAction(
+        id: 0,
+        action: .register(.view(.planChanged))
+      )) = action else { return false }
+      return true
+    })
+    #expect(store.state.routes.count == 1)
+    #expect(store.state.routes.first?.screen.register?.form.plan == ["set_1"])
+  }
+
   @Test("마이에서 연 인증의 뒤로는 기수 화면을 걷어 내고 마이로 돌아간다")
   func closeRequestsDismissFlow() async {
     var state = loggedInState()

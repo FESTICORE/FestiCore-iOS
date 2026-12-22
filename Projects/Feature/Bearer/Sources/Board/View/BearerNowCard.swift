@@ -156,8 +156,8 @@ private extension BearerNowCard {
         )
         .accessibilityHidden(true)
         Text("위치 올리기")
-          .festiCoreFont(.baseBodyBold)
-          .festiCoreLineBox(.baseBodyBold)
+          .festiCoreFont(.baseSubheadlineBold)
+          .festiCoreLineBox(.baseSubheadlineBold)
           .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
       }
       .contentShape(Rectangle())

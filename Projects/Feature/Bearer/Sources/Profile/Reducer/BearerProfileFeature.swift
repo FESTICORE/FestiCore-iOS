@@ -40,10 +40,7 @@ public struct BearerProfileFeature {
       return BearerFestivalOption(
         id: festivalID,
         name: festivalName,
-        dateText: isEditMode ? festivalDateText?.replacingOccurrences(
-          of: "-",
-          with: "–"
-        ) : nil,
+        dateText: isEditMode ? festivalDateText : nil,
         hasPack: true
       ).title
     }

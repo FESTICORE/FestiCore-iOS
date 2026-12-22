@@ -39,11 +39,11 @@ struct TimetableScheduleTests {
     #expect(service.fetchCount.value == 0)
   }
 
-  @Test("처음 내 일정에 넣으면 상세 시트를 내리고 잠금화면 안내를 한 번 띄운다")
-  func firstScheduleShowsLockScreenGuide() async {
+  @Test("내 일정이 이미 있어도 처음 넣는 공연이면 상세 시트를 내리고 잠금화면 안내를 띄운다")
+  func firstAddOfSetShowsLockScreenGuide() async {
     var state = opening(
       "lime",
-      in: readyState()
+      in: readyState(mine: ["saved"])
     )
     state.scheduleSync = .localOnly
     let clock = TestClock()
@@ -51,19 +51,144 @@ struct TimetableScheduleTests {
       state,
       service: ScheduleServiceSpy(),
       clock: clock,
-      showsLockScreenGuide: true
+      seenGuideSets: []
     )
     store.exhaustivity = .off
 
     await store.send(scheduleToggled)
     #expect(store.state.setDetail == nil)
     #expect(store.state.lockScreenGuide?.isToastVisible == true)
-    #expect(store.state.isLockScreenGuideShown)
+    #expect(store.state.lockScreenGuideSeenSets == ["fst/lime"])
     await clock.advance(by: .seconds(2))
     await store.receive(\.inner.lockScreenToastExpired)
     await store.send(.view(.lockScreenSettingsTapped))
     await store.receive(\.delegate.lockScreenSettingsRequested)
     #expect(store.state.lockScreenGuide == nil)
+  }
+
+  @Test("같은 공연을 뺐다가 다시 넣으면 상세 시트를 둔 채 토스트만 보인다")
+  func addingSeenSetAgainShowsOnlyToast() async {
+    let clock = TestClock()
+    let store = makeStore(
+      localOnlyState(selected: "lime"),
+      service: ScheduleServiceSpy(),
+      clock: clock,
+      seenGuideSets: []
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    await clock.advance(by: .seconds(2))
+    await store.receive(\.inner.lockScreenToastExpired)
+    await store.send(.view(.lockScreenGuideDismissed))
+    await store.send(.view(.setTapped("lime")))
+    await store.send(scheduleToggled)
+    #expect(store.state.mySetIDs.isEmpty)
+    await store.send(scheduleToggled)
+    await store.receive(\.scope.setDetail.presented.async.showScheduleToast)
+    #expect(store.state.setDetail?.isScheduleToastVisible == true)
+    #expect(store.state.lockScreenGuide == nil)
+    await clock.advance(by: .seconds(2))
+    await store.receive(\.scope.setDetail.presented.inner.scheduleToastExpired)
+  }
+
+  @Test("다른 공연을 처음 넣으면 안내를 다시 띄우고 토스트를 처음부터 2초 센다")
+  func firstAddOfAnotherSetShowsGuideAgain() async {
+    let clock = TestClock()
+    let store = makeStore(
+      localOnlyState(selected: "lime"),
+      service: ScheduleServiceSpy(),
+      clock: clock,
+      seenGuideSets: []
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    await clock.advance(by: .seconds(1))
+    await store.send(.view(.lockScreenGuideDismissed))
+    await store.send(.view(.setTapped("noise")))
+    await store.send(scheduleToggled)
+    #expect(store.state.lockScreenGuide?.isToastVisible == true)
+    #expect(store.state.lockScreenGuideSeenSets == ["fst/lime", "fst/noise"])
+
+    // 이전 타이머가 남아 있으면 여기서 새 토스트가 지워진다.
+    await clock.advance(by: .milliseconds(1999))
+    #expect(store.state.lockScreenGuide?.isToastVisible == true)
+    await clock.advance(by: .milliseconds(1))
+    await store.receive(\.inner.lockScreenToastExpired)
+    #expect(store.state.lockScreenGuide?.isToastVisible == false)
+  }
+
+  @Test("A1 내 일정이 비었을 때 첫 공연을 넣으면 상세 시트가 닫히고 안내가 뜬다")
+  func firstEverAddShowsGuide() async {
+    let store = makeStore(
+      localOnlyState(selected: "lime"),
+      service: ScheduleServiceSpy(),
+      seenGuideSets: []
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    #expect(store.state.setDetail == nil)
+    #expect(store.state.lockScreenGuide != nil)
+    await store.send(.view(.lockScreenGuideDismissed))
+    #expect(store.state.lockScreenGuide == nil)
+    await store.skipInFlightEffects()
+  }
+
+  @Test("A5·A6 본 기록은 새로 만든 화면 상태에도 남고, 옛 Bool 기록은 읽지 않는다")
+  func seenRecordSurvivesAndLegacyFlagIsIgnored() async {
+    @Shared(.inMemory("FestiCore.lockScreen.guideShown")) var legacyShown = false
+    $legacyShown.withLock { $0 = true }
+    let store = makeStore(
+      localOnlyState(selected: "lime"),
+      service: ScheduleServiceSpy(),
+      seenGuideSets: []
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    #expect(store.state.lockScreenGuide != nil)
+    #expect(TimetableFeature.State.sample().lockScreenGuideSeenSets == ["fst/lime"])
+    await store.skipInFlightEffects()
+  }
+
+  @Test("A7 다른 페스티벌에서 본 같은 공연 ID는 따로 센다")
+  func sameSetIDInAnotherFestivalShowsGuide() async {
+    let store = makeStore(
+      localOnlyState(selected: "lime"),
+      service: ScheduleServiceSpy(),
+      seenGuideSets: ["other/lime"]
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    #expect(store.state.lockScreenGuide != nil)
+    #expect(store.state.lockScreenGuideSeenSets == ["other/lime", "fst/lime"])
+    await store.skipInFlightEffects()
+  }
+
+  @Test(
+    "A8 60개 한도·일정 읽는 중이면 안내도 본 기록도 남기지 않는다",
+    arguments: [true, false]
+  )
+  func rejectedAddLeavesNoGuideRecord(isLimit: Bool) async {
+    let full = Set((0 ..< TimetableFeature.scheduleLimit).map { "set-\($0)" })
+    var state = readyState(mine: isLimit ? full : [])
+    if !isLimit { state.scheduleSync = .loading }
+    let store = makeStore(
+      opening(
+        "lime",
+        in: state
+      ),
+      service: ScheduleServiceSpy(),
+      seenGuideSets: []
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    #expect(store.state.lockScreenGuide == nil)
+    #expect(store.state.lockScreenGuideSeenSets.isEmpty)
   }
 
   @Test func togglingWhileLoadingIsIgnored() async {
@@ -263,6 +388,7 @@ struct TimetableScheduleTests {
     }
 
     await store.send(scheduleToggled)
+    #expect(store.state.lockScreenGuide == nil)
   }
 
   @Test func lateResultFromPreviousFestivalIsIgnored() async {
@@ -696,10 +822,12 @@ private extension TimetableScheduleTests {
     service: some FestivalScheduleService,
     clock: TestClock<Duration> = TestClock(),
     analytics: LockIsolated<[AnalyticsEvent]> = LockIsolated([]),
-    showsLockScreenGuide: Bool = false
+    seenGuideSets: Set<String>? = nil
   ) -> TestStoreOf<TimetableFeature> {
-    // 잠금화면 안내를 이미 본 사용자가 기본이다.
-    state.$isLockScreenGuideShown.withLock { $0 = !showsLockScreenGuide }
+    // 모든 공연의 잠금화면 안내를 이미 본 상태가 기본이다.
+    state.$lockScreenGuideSeenSets.withLock { seen in
+      seen = seenGuideSets ?? Set(state.allSetIDs.map { "fst/\($0)" })
+    }
     return TestStore(initialState: state) {
       TimetableFeature()
     } withDependencies: {

@@ -95,7 +95,8 @@ private extension FestivalFlagView {
             FCTag("내 깃발")
               .tone(.lime)
             Text(flag.name)
-              .festiCoreFont(.baseBodyBold)
+              .festiCoreFont(.baseCalloutBold)
+              .festiCoreLineBox(.baseCalloutBold)
               .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
               .lineLimit(1)
           }

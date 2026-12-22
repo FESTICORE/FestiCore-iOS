@@ -27,7 +27,7 @@ public struct BearerRegisterRequest: Sendable, Equatable {
 }
 
 /// 깃발 하나가 참여하는 페스티벌 한 곳. 페스티벌마다 깃발 행(`flagID`)이 따로 있다.
-public struct BearerFlagFestival: Sendable, Equatable, Identifiable {
+public struct BearerFlagFestival: Sendable, Codable, Equatable, Identifiable {
   public var id: String { return festivalID }
   public let festivalID: String
   public let flagID: String
@@ -154,7 +154,7 @@ public struct BearerFollowedFlag: Sendable, Equatable, Identifiable {
 public struct BearerFestivalOption: Sendable, Equatable, Identifiable {
   public let id: String
   public let name: String
-  /// 예) `11/20-22`. 날짜를 모르면 nil이다.
+  /// 예) `11/20–22`. 날짜를 모르면 nil이다.
   public let dateText: String?
   public let hasPack: Bool
 
@@ -170,7 +170,7 @@ public struct BearerFestivalOption: Sendable, Equatable, Identifiable {
     self.hasPack = hasPack
   }
 
-  /// 목록 한 줄 문구. 예) `원더리벳 2026 · 11/20-22`
+  /// 목록 한 줄 문구. 예) `원더리벳 2026 · 11/20–22`
   public var title: String {
     guard let dateText else { return name }
     return "\(name) · \(dateText)"

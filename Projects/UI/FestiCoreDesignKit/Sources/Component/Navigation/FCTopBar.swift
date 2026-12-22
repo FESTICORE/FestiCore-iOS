@@ -43,6 +43,7 @@ public struct FCTopBar: View {
   private(set) var trailing: TrailingAction?
   private(set) var share: ShareItem?
   private(set) var showsBadge = false
+  private(set) var isTrailingPressed = false
   private(set) var badgeCount: Int?
   private(set) var bearerTitle = "기수"
   private(set) var bearerAction: (() -> Void)?
@@ -205,6 +206,16 @@ extension FCTopBar {
         color: iconColor,
         action: trailing.action
       )
+        .background {
+          if isTrailingPressed {
+            Circle()
+              .fill(FestiCoreSemanticColor.fillNormal.color)
+              .frame(
+                width: Metric.pressedSize,
+                height: Metric.pressedSize
+              )
+          }
+        }
         .overlay(alignment: .topTrailing) {
           if let badgeCount, badgeCount > 0 {
             Text(badgeCount > 99 ? "99+" : "\(badgeCount)")
@@ -416,6 +427,13 @@ public extension FCTopBar {
     return copy
   }
 
+  /// trailing 버튼이 연 메뉴가 떠 있는 동안 아이콘 뒤에 눌림 원을 그린 사본을 돌려준다.
+  func trailingPressed(_ isPressed: Bool) -> Self {
+    var copy = self
+    copy.isTrailingPressed = isPressed
+    return copy
+  }
+
   /// trailing 자리에 공유 버튼을 둔 사본을 돌려준다. `trailingAction`보다 우선한다.
   func shareLink(
     _ url: URL,
@@ -477,6 +495,7 @@ private extension FCTopBar {
     static let height: CGFloat = 52
     static let largeHeight: CGFloat = 60
     static let touchSize: CGFloat = 44
+    static let pressedSize: CGFloat = 36
     static let iconSize: CGFloat = 24
     static let backIconSize: CGFloat = 20
     static let smallIconSize: CGFloat = 16

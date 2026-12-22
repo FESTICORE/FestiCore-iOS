@@ -103,6 +103,8 @@ private extension FestivalFlagDetailView {
     /// 지금 카드와 잠금화면 표시 카드 사이(시안 B 실측)
     static let nowSectionSpacing = FestiCoreSpacing.paddingP20
     static let overflowWidth: CGFloat = 220
+    static let overflowRadius: CGFloat = 14
+    static let overflowPadding: CGFloat = 6
     static let overflowRowHeight: CGFloat = 46
     static let overflowIcon: CGFloat = 20
     static let overflowBorder: CGFloat = 1
@@ -124,6 +126,7 @@ private extension FestivalFlagDetailView {
         icon: .ellipsis,
         accessibilityLabel: "내 깃발 메뉴"
       ) { send(.overflowTapped) }
+      .trailingPressed(store.isOverflowPresented)
     } else if let detail = store.detail {
       bar.shareLink(
         store.shareURL,
@@ -401,10 +404,10 @@ private extension FestivalFlagDetailView {
           let row = FCListRow(festivalRowTitle(festival)) {
             AnalyticsScreen.flagDetail.trackAction(.selectFestival) { send(.festivalRowTapped(festival.festivalID)) }
           }
-          // 지금 보는 페스티벌은 선택 표시만 하고 누를 수 없다.
+          // 지금 보는 페스티벌도 시안대로 화살표를 두고 누를 수 없게만 한다.
           if isCurrent {
             row
-              .isSelected(true)
+              .accessibilityAddTraits(.isSelected)
               .allowsHitTesting(false)
           } else {
             row
@@ -481,15 +484,15 @@ private extension FestivalFlagDetailView {
         .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)
         .padding(
           .vertical,
-          FestiCoreSpacing.paddingP4
+          Metric.overflowPadding
         )
         .frame(width: Metric.overflowWidth)
         .background(
           FestiCoreSemanticColor.backgroundElevated.color,
-          in: RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+          in: RoundedRectangle(cornerRadius: Metric.overflowRadius)
         )
         .overlay {
-          RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+          RoundedRectangle(cornerRadius: Metric.overflowRadius)
             .stroke(
               FestiCoreSemanticColor.lineNormal.color,
               lineWidth: Metric.overflowBorder
