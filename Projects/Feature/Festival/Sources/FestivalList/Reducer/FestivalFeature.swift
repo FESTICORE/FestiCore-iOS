@@ -139,6 +139,7 @@ public struct FestivalFeature {
     var pendingUserLiveActivityAction: AnalyticsLiveActivityAction?
     /// 마이 > 잠금화면의 '당일 자동 시작'(Figma S13-C). 끄면 라이브 활동을 자동으로 시작하지 않는다.
     @SharedReader(.liveActivityAutoStart) var isLiveActivityAutoStartOn
+    @SharedReader(.liveActivityDismissedDay) var liveActivityDismissedDay
 
     public var cacheReadFailed: Bool {
       catalogCacheReadFailed || packCacheReadFailed
@@ -181,6 +182,25 @@ public struct FestivalFeature {
     public var bearerFlagID: String? {
       guard hasSession, let liveBoard, liveBoard.festivalID == selectedFestivalID else { return nil }
       return liveBoard.bearerFlagIDs.first
+    }
+
+    /// 고른 페스티벌의 라이브 활동이 실제로 떠 있다(저장한 설정이 아니다).
+    var isLiveActivityShowing: Bool {
+      guard let id = selectedFestivalID, let activity = liveActivity.activities[id] else { return false }
+      return activity.phase != .finished
+    }
+
+    /// Figma S01 시안 4·5: 카드 아래 배너
+    var liveActivityBanner: LiveActivityBanner? {
+      guard !isLiveActivityShowing, let id = selectedFestivalID,
+            let mySchedule, mySchedule.festivalID == id else { return nil }
+      if mySchedule.setIDs.isEmpty { return .addSchedule }
+      return liveActivityState.isEnabled ? .turnOn : nil
+    }
+
+    enum LiveActivityBanner: Equatable {
+      case turnOn
+      case addSchedule
     }
 
     var liveActivityState: LiveActivityControlState {
@@ -434,6 +454,8 @@ public struct FestivalFeature {
     case retryMySchedule
     case retryLiveBoard
     case liveActivityTapped
+    /// 라이브 보드의 "내 일정을 넣으면" 배너
+    case timetableBannerTapped
     case loginTapped
     case festivalSwitchTapped
     case crewLoginTapped
@@ -983,6 +1005,9 @@ extension FestivalFeature {
         ),
         .send(.async(.startLiveBoard))
       )
+
+    case .timetableBannerTapped:
+      return .send(.delegate(.timetableRequested))
 
     case .liveActivityTapped:
       guard state.liveActivity.isReady,
@@ -1983,6 +2008,7 @@ extension FestivalFeature {
       performanceStart
     ):
       guard state.isForeground, state.liveActivity.isReady, state.hasSession,
+            state.liveActivityDismissedDay != date.now.liveActivityDay,
             state.selectedFestivalID == festivalID,
             state.mySchedule?.festivalID == festivalID,
             state.liveActivity.activities[festivalID] == nil,

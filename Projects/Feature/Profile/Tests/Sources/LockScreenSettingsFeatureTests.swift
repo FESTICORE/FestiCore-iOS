@@ -134,6 +134,7 @@ struct LockScreenSettingsFeatureTests {
         activities: { ended.value.isEmpty ? activities : [] },
         end: { id in ended.withValue { $0.append(id) } }
       )
+      $0.date = .constant(now)
     }
 
     await store.send(.view(.onAppear))
@@ -143,7 +144,10 @@ struct LockScreenSettingsFeatureTests {
       $0.hasLoaded = true
       $0.activities = activities
     }
-    await store.send(.view(.stopAllTapped)) { $0.isStopping = true }
+    await store.send(.view(.stopAllTapped)) {
+      $0.isStopping = true
+      $0.$dismissedDay.withLock { $0 = now.liveActivityDay }
+    }
     await store.receive(\.async.stopActivities)
     await store.receive(\.inner.activitiesStopped)
     await store.receive(\.async.loadActivities)

@@ -93,6 +93,9 @@ extension MainTabCoordinator {
         ))))
       )
 
+    case .delegate(.timetableRequested):
+      return .send(.selectTab(.timetable))
+
     case .delegate(.flagTabRequested):
       return .send(.selectTab(.flag))
 
