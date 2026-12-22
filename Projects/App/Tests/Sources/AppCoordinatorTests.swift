@@ -12,6 +12,7 @@ import UIKit
 
 import ComposableArchitecture
 import AuthDomainInterface
+import BearerDomainInterface
 import FeatureAssembly
 import FestiCoreAnalyticsInterface
 import FestivalDomainInterface
@@ -986,6 +987,28 @@ struct AppCoordinatorTests {
     home.festivalState.routes = [.root(.festivalList(board), embedInNavigationView: true)]
     home.festivalState.routes.push(.liveBoard(board))
     let bookedStore = FestivalBookedStore(load: { _ in [] }, save: { _, _ in })
+    @Shared(.bearerBoardSnapshots) var boardSnapshots
+    $boardSnapshots.withLock {
+      $0["flg_1"] = BearerBoardSnapshot(
+        ownerUserID: "user-a",
+        board: BearerBoard(
+          profile: BearerFlagProfile(
+            id: "flg_1",
+            name: "이전 계정 깃발"
+          ),
+          status: BearerFlagStatus(
+            flagID: "flg_1",
+            lifecycle: .active,
+            zoneID: "A",
+            activity: nil,
+            updatedAt: Date(timeIntervalSince1970: 0)
+          ),
+          followerCount: 0
+        ),
+        festival: nil,
+        savedAt: Date(timeIntervalSince1970: 0)
+      )
+    }
 
     // 실제 Store는 `Effect.send`를 같은 send 호출 안에서 처리하므로, 부모 액션 직후 이전 계정 깃발이 남지 않는다.
     let liveStore = Store(initialState: AppCoordinator.State.home(home)) {
@@ -1027,6 +1050,7 @@ struct AppCoordinatorTests {
     await store.receive(\.scope.home.timetableCoordinator.timetable)
     guard case let .home(scheduleCleared) = store.state else { return }
     #expect(scheduleCleared.timetableState.mySetIDs.isEmpty)
+    #expect(boardSnapshots.isEmpty)
     for route in cleared.festivalState.routes {
       let screen: FestivalFeature.State
       switch route.screen {

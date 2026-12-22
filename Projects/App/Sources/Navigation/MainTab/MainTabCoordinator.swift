@@ -574,6 +574,7 @@ extension MainTabCoordinator {
           await send(.flagDirectory(.view(.accountChanged)))
         }
         if accountChanged || (oldSession.hasSession && !session.hasSession) {
+          BearerBoardSnapshot.removeAll()
           await send(.timetable(.view(.accountChanged)))
         }
         await send(.festival(.sessionChanged(

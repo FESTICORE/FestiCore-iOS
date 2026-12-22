@@ -130,7 +130,7 @@ private extension BearerRegisterView {
       ) {
         actionBar {
           FCPrimaryButton(
-            store.isSaving ? "만드는 중이에요" : "등록하고 기수 시작하기",
+            saveTitle,
             isEnabled: store.canSave
           ) {
             AnalyticsScreen.bearerRegister.trackAction(.save) { send(.saveTapped) }
@@ -141,6 +141,11 @@ private extension BearerRegisterView {
         }
       }
     }
+  }
+
+  var saveTitle: String {
+    if store.isUploadingPhoto { return "사진 올리는 중이에요" }
+    return store.isSaving ? "만드는 중이에요" : "등록하고 기수 시작하기"
   }
 
   @ViewBuilder
@@ -172,11 +177,11 @@ private extension BearerRegisterView {
         spacing: FestiCoreSpacing.paddingP4
       ) {
         Text("이 깃발로 어느 페스티벌에 참여 예정인가요?")
-          .festiCoreFont(.baseBodyBold)
-          .festiCoreLineBox(.baseBodyBold)
+          .festiCoreFont(.baseHeadlineBold)
+          .festiCoreLineBox(.baseHeadlineBold)
           .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
           .accessibilityAddTraits(.isHeader)
-        helper("여러 개 선택할 수 있어요")
+        subtitle("여러 개 선택할 수 있어요")
       }
       switch store.festivals.load {
       case .loading:
@@ -240,7 +245,7 @@ private extension BearerRegisterView {
       spacing: Metric.groupSpacing
     ) {
       if let title {
-        helper(title)
+        subtitle(title)
       }
       ForEach(options) { option in
         festivalButton(option)
@@ -260,7 +265,11 @@ private extension BearerRegisterView {
 
   var photoSection: some View {
     FCPhotoPicker(photoState) {
-      isPhotoPickerPresented = true
+      if store.isUploadingPhoto {
+        AnalyticsScreen.bearerRegister.trackAction(.cancelPhoto) { send(.photoCancelTapped) }
+      } else {
+        isPhotoPickerPresented = true
+      }
     }
   }
 
@@ -335,15 +344,26 @@ private extension BearerRegisterView {
         "오늘 계획 · 함께하는 기수",
         count: nil
       )
-      FCListRow(
-        "팔로워에게 오늘 계획 보여주기",
-        isOn: Binding(
-          get: { store.form.planVisible },
-          set: { visible in
-            AnalyticsScreen.bearerRegister.trackAction(.changePreference) { send(.planVisibleChanged(visible)) }
-          }
+      VStack(spacing: .zero) {
+        FCListRow("오늘 계획") {
+          AnalyticsScreen.bearerRegister.trackAction(.openPlan) { send(.planTapped) }
+        }
+        .value(store.form.plan.isEmpty ? "고르기" : "\(store.form.plan.count)개 선택")
+        FCListRow(
+          "팔로워에게 오늘 계획 보여주기",
+          isOn: Binding(
+            get: { store.form.planVisible },
+            set: { visible in
+              AnalyticsScreen.bearerRegister.trackAction(.changePreference) { send(.planVisibleChanged(visible)) }
+            }
+          )
         )
-      )
+        FCListRow("공동 기수 초대") {
+          AnalyticsScreen.bearerRegister.trackAction(.invite) { send(.inviteTapped) }
+        }
+        .value("0 / \(Metric.coBearerLimit)명")
+      }
+      // Figma S10 Card: 모서리 16 안에 행을 자르고 1pt 테두리를 두른다.
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
       .overlay {
         RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
@@ -352,7 +372,7 @@ private extension BearerRegisterView {
             lineWidth: 1
           )
       }
-      helper("오늘 계획과 공동 기수 초대는 깃발을 만든 뒤 깃발 프로필에서 고를 수 있어요.")
+      helper("오늘 계획은 내 일정에서 고른 셋이 그대로 보여요.")
     }
   }
 
@@ -496,16 +516,31 @@ private extension BearerRegisterView {
     }
   }
 
-  func helper(_ text: String) -> some View {
+  func helper(
+    _ text: String,
+    color: FestiCoreSemanticColor = .labelAssistive
+  ) -> some View {
     return Text(text)
       .festiCoreFont(.baseFootnoteRegular)
       .festiCoreLineBox(.baseFootnoteRegular)
-      .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+      .foregroundStyle(color.color)
+  }
+
+  /// Figma S10 페스티벌 묶음의 보조 문구(#5C5C66)
+  func subtitle(_ text: String) -> some View {
+    return helper(
+      text,
+      color: .labelNeutral
+    )
   }
 
   var photoState: FCPhotoPicker.State {
     guard let image = image(from: store.photoData) else { return .empty }
-    return .filled(image)
+    guard store.isUploadingPhoto else { return .filled(image) }
+    return .uploading(
+      image: image,
+      progress: store.uploadProgress
+    )
   }
 
   func image(from data: Data?) -> Image? {
@@ -514,6 +549,7 @@ private extension BearerRegisterView {
   }
 
   enum Metric {
+    static let coBearerLimit = 3
     /// Figma S14 D Contents 섹션 사이(S10과 같다)
     static let sectionDividerHeight: CGFloat = 8
     static let sectionSpacing: CGFloat = 24

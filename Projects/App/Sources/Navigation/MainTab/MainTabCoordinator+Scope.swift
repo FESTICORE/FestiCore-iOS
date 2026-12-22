@@ -96,6 +96,12 @@ extension MainTabCoordinator {
     case .delegate(.timetableRequested):
       return .send(.selectTab(.timetable))
 
+    case .delegate(.lockScreenSettingsRequested):
+      return .concatenate(
+        .send(.selectTab(.my)),
+        .send(.profileCoordinator(.profile(.view(.lockScreenSettingsRequested))))
+      )
+
     case .delegate(.flagTabRequested):
       return .send(.selectTab(.flag))
 

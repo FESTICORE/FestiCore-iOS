@@ -11,6 +11,7 @@ import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestiCoreMetricsInterface
 import FestiCoreSharedUI
+import FestiCoreUtility
 import Foundation
 
 /// Figma S09 A~J 기수 보드. 누르면 바로 화면에 반영하고, 보내지 못한 변경은 순서대로 다시 보낸다.
@@ -19,6 +20,7 @@ public struct BearerBoardFeature {
   public init() {}
 
   static let checkDuration: Duration = .seconds(1)
+  static let reloadDelay: Duration = .seconds(5)
   /// 올려 본 적도 성향 태그도 없을 때 시작에 쓰는 활동
   static let defaultActivity = BearerActivity.slam
 
@@ -39,6 +41,10 @@ public struct BearerBoardFeature {
     public var lastActivity: BearerActivity?
     /// 종료한 카드에 "마지막 위치"로 보여 줄 위치
     public var lastSpot: BearerZoneSpot?
+    /// 저장본으로 열었고 아직 서버에서 다시 읽지 못했다.
+    public var isRestored = false
+    /// 이 값이 저장본 삭제 횟수와 같을 때만 저장한다.
+    var snapshotGeneration = BearerBoardSnapshot.generation
 
     /// 시작·다시 시작에 보내는 활동. 마지막 활동, 성향 태그 중 첫 활동, 기본값 순이다.
     var startActivity: BearerActivity {
@@ -171,6 +177,7 @@ public struct BearerBoardFeature {
     case load
     case outbox
     case check
+    case reload
   }
 
   @Dependency(\.analyticsUseCase) private var analyticsUseCase
@@ -285,6 +292,11 @@ extension BearerBoardFeature.State {
     return "\(Int(seconds / 3600))시간 전"
   }
 
+  /// 화면에 "마지막 위치"로 보이는 위치. 존 목록에 없는 존은 보이지 않으므로 올리지도 않는다.
+  var visibleLastSpot: BearerZoneSpot? {
+    return lastSpot.flatMap { zones.isEmpty || name(of: $0) != nil ? $0 : nil }
+  }
+
   private func name(of spot: BearerZoneSpot) -> String? {
     switch spot {
     case .zone(let id): return zoneName(for: id)
@@ -317,7 +329,8 @@ extension BearerBoardFeature {
       return .merge(
         .cancel(id: CancelID.outbox),
         .cancel(id: CancelID.load),
-        .cancel(id: CancelID.check)
+        .cancel(id: CancelID.check),
+        .cancel(id: CancelID.reload)
       )
 
     case .retrySendTapped:
@@ -386,7 +399,7 @@ extension BearerBoardFeature {
       return enqueue(
         &state,
         .restart(
-          spot: state.lastSpot ?? state.board?.profile.homeZoneID.map(BearerZoneSpot.zone),
+          spot: state.visibleLastSpot ?? state.board?.profile.homeZoneID.map(BearerZoneSpot.zone),
           activity: state.startActivity
         )
       )
@@ -401,6 +414,7 @@ extension BearerBoardFeature {
     case .load:
       state.isLoading = true
       state.loadFailed = false
+      state.snapshotGeneration = BearerBoardSnapshot.generation
       let flagID = state.flagID
       let festivalID = state.festivalID
       return .run { send in
@@ -471,25 +485,42 @@ extension BearerBoardFeature {
       // 보내지 못한 변경이 있으면 서버 상태 위에 그 변경을 다시 얹어 보인다.
       adopt(board.status, into: &state)
       applyPending(&state)
-      guard state.opensZonePicker else { return .none }
-      state.opensZonePicker = false
-      // 시작 전 깃발은 올리기 흐름으로 잇는다.
-      return .send(.view(state.current?.lifecycle == .scheduled ? .raiseTapped : .zoneTapped))
+      state.isRestored = false
+      saveSnapshot(
+        state,
+        savedAt: date.now
+      )
+      return .merge(
+        .cancel(id: CancelID.reload),
+        openZonePickerIfRequested(&state)
+      )
 
     case .loadFailed(let error):
       state.isLoading = false
+      if error == .notFound || error == .notBearer {
+        BearerBoardSnapshot.remove(flagID: state.flagID)
+      }
       if state.board == nil {
+        if error == .offline, restoreSnapshot(into: &state) {
+          return .merge(
+            openZonePickerIfRequested(&state),
+            reloadLater()
+          )
+        }
         state.loadFailed = true
         state.errorMessage = Self.loadMessage(for: error)
       } else {
-        state.isOffline = error == .offline
+        // 저장본으로 연 화면은 서버 일시 오류에도 옛 정보임을 알리고, 보낼 것이 없어도 다시 읽는다.
+        let shouldRetry = state.isRestored && (error == .offline || error == .unavailable)
+        state.isOffline = error == .offline || shouldRetry
+        if shouldRetry { return reloadLater() }
       }
       return .none
 
     case .pendingLoaded(let pending):
       state.pending = pending
       applyPending(&state)
-      return state.board == nil ? .send(.async(.load)) : .none
+      return state.board == nil || state.isRestored ? .send(.async(.load)) : .none
 
     case .outbox(let event):
       return handleOutboxEvent(state: &state, event: event)
@@ -514,7 +545,21 @@ extension BearerBoardFeature {
       state.isSendPaused = false
       state.errorMessage = nil
       state.lastSyncedAt = date.now
-      if state.pending.isEmpty { adopt(status, into: &state) }
+      if state.pending.isEmpty {
+        // 처음 읽은 보드의 옛 마지막 위치가 새 상태를 덮지 않게 함께 바꾼다.
+        let lastPlace = status.lifecycle == .ended ? state.lastSpot : nil
+        state.board?.status = status
+        state.board?.lastPlace = lastPlace
+        adopt(
+          status,
+          into: &state
+        )
+        // 다시 오프라인으로 열 때 보낸 상태가 보이게 저장본에도 반영한다.
+        saveSnapshot(
+          state,
+          savedAt: date.now
+        )
+      }
       return .none
 
     case .offline:
@@ -650,6 +695,8 @@ extension BearerBoardFeature {
     let request = bearerUseCase.makeStatusRequest(change)
     state.pending.append(request)
     state.errorMessage = nil
+    // 전송이 끝나 대기열에서 빠져도 오늘 다시 시작을 또 보내지 않는다.
+    if case .restart = change { state.board?.restartUsedToday = true }
     if var current = state.current {
       state.lastSpot = current.spot ?? state.lastSpot
       apply(change, to: &current, at: request.clientAt)
@@ -659,6 +706,11 @@ extension BearerBoardFeature {
     if case .activity(let activity) = change { state.lastActivity = activity }
     if case .start(_, let activity) = change { state.lastActivity = activity }
     if case .restart(_, let activity) = change { state.lastActivity = activity }
+    // 화면을 닫은 뒤에 전송돼도 저장본이 옛 상태로 남지 않게 지금 반영한다.
+    saveSnapshot(
+      state,
+      savedAt: request.clientAt
+    )
     state.checkSequence += 1
     state.check = Check(
       id: state.checkSequence,
@@ -697,7 +749,15 @@ extension BearerBoardFeature {
   private func applyPending(_ state: inout State) {
     guard var current = state.current else { return }
     for request in state.pending {
-      apply(request.change, to: &current, at: request.clientAt)
+      // 마지막 위치도 눌렀을 때처럼 따라가야 종료 뒤에 옛 존으로 돌아가지 않는다.
+      state.lastSpot = current.spot ?? state.lastSpot
+      apply(
+        request.change,
+        to: &current,
+        at: request.clientAt
+      )
+      state.lastSpot = current.spot ?? state.lastSpot
+      if case .restart = request.change { state.board?.restartUsedToday = true }
     }
     state.current = current
   }
@@ -706,6 +766,84 @@ extension BearerBoardFeature {
     state.current = Current(status)
     if let activity = status.activity { state.lastActivity = activity }
     state.lastSpot = state.current?.spot ?? state.lastSpot
+    if status.lifecycle == .ended, let lastPlace = state.board?.lastPlace {
+      state.lastSpot = lastPlace
+    }
+  }
+
+  private func openZonePickerIfRequested(_ state: inout State) -> Effect<Action> {
+    guard state.opensZonePicker else { return .none }
+    state.opensZonePicker = false
+    // 시작 전 깃발은 올리기 흐름으로 잇는다.
+    return .send(.view(state.current?.lifecycle == .scheduled ? .raiseTapped : .zoneTapped))
+  }
+
+  private func saveSnapshot(
+    _ state: State,
+    savedAt: Date
+  ) {
+    guard let ownerUserID = state.viewerUserID, var board = state.board,
+          state.snapshotGeneration == BearerBoardSnapshot.generation else { return }
+    if let current = state.current {
+      board.status = BearerFlagStatus(
+        flagID: board.status.flagID,
+        lifecycle: current.lifecycle,
+        zoneID: current.zoneID,
+        zoneLabel: current.zoneLabel,
+        activity: current.activity,
+        updatedAt: current.updatedAt,
+        updatedBy: current.updatedBy
+      )
+      board.lastPlace = current.lifecycle == .ended ? state.lastSpot : nil
+      board.restartUsedToday = state.restartUsedToday
+    }
+    @Shared(.bearerBoardSnapshots) var snapshots
+    let flagID = state.flagID
+    // 존 정보를 못 읽은 때에는 전에 저장한 것을 남긴다.
+    let festivalID = state.festivalID
+    let festival = state.festival ?? snapshots[flagID]?.festival.flatMap { $0.id == festivalID ? $0 : nil }
+    let snapshot = BearerBoardSnapshot(
+      ownerUserID: ownerUserID,
+      board: board,
+      festival: festival,
+      savedAt: savedAt,
+      syncedAt: state.lastSyncedAt
+    )
+    $snapshots.withLock { $0[flagID] = snapshot }
+  }
+
+  private func reloadLater() -> Effect<Action> {
+    return .run { send in
+      try await clock.sleep(for: Self.reloadDelay)
+      await send(.async(.load))
+    }
+    .cancellable(
+      id: CancelID.reload,
+      cancelInFlight: true
+    )
+  }
+
+  /// 이 계정이 오늘(서울 날짜) 저장한 보드가 있으면 오프라인 상태로 연다. 날이 바뀐 상태는 지금 상태로 보이지 않는다.
+  private func restoreSnapshot(into state: inout State) -> Bool {
+    @Shared(.bearerBoardSnapshots) var snapshots
+    guard let snapshot = snapshots[state.flagID],
+          snapshot.ownerUserID == state.viewerUserID,
+          AppDateFormat.calendar.isDate(
+            snapshot.savedAt,
+            inSameDayAs: date.now
+          ) else { return false }
+    let board = snapshot.board
+    state.board = board
+    state.festival = snapshot.festival
+    state.lastSyncedAt = snapshot.syncedAt
+    state.isOffline = true
+    state.isRestored = true
+    adopt(
+      board.status,
+      into: &state
+    )
+    applyPending(&state)
+    return true
   }
 
   private func checkTitle(for change: BearerStatusChange, state: State) -> String {

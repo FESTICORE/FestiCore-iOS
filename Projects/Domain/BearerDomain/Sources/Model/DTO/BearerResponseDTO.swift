@@ -122,6 +122,13 @@ struct BearerBoardDataDTO: Decodable, Sendable, Equatable {
   let restartUsedToday: Bool?
   var groupFollowerCount: Int? = nil
   var festivals: [BearerFlagFestivalDTO]? = nil
+  /// 종료한 깃발의 마지막 위치. 옛 서버는 보내지 않는다.
+  var lastPlace: BearerLastPlaceDTO? = nil
+}
+
+struct BearerLastPlaceDTO: Decodable, Sendable, Equatable {
+  let zoneId: String?
+  let zoneLabel: String?
 }
 
 struct BearerClaimDataDTO: Decodable, Sendable, Equatable {

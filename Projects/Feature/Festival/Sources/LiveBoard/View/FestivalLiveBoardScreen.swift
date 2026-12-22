@@ -72,7 +72,7 @@ private extension FestivalLiveBoardScreen {
           )
           .accessibilityHidden(true)
         Text("기수 보드")
-          .festiCoreFont(.baseBodyBold)
+          .festiCoreFont(.baseSubheadlineBold)
       }
       .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
       .padding(
@@ -90,7 +90,19 @@ private extension FestivalLiveBoardScreen {
       )
     }
     .buttonStyle(.plain)
-    .padding(FestiCoreSpacing.paddingP16)
+    // Figma S01 A2: 오른쪽 18, 탭 바 위 12
+    .padding(
+      .top,
+      FestiCoreSpacing.paddingP16
+    )
+    .padding(
+      .trailing,
+      18
+    )
+    .padding(
+      .bottom,
+      FestiCoreSpacing.paddingP12
+    )
   }
 
   @ViewBuilder

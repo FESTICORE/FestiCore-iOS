@@ -42,6 +42,35 @@ struct BearerDomainTests {
     #expect(board.restartUsedToday)
   }
 
+  @Test("C1·C2·C3 마지막 위치는 있으면 읽고, null이거나 필드가 없는 옛 응답이어도 읽는다")
+  func lastPlace() async throws {
+    let fields: [(String, BearerZoneSpot?)] = [
+      ("", nil),
+      (#""lastPlace":null,"#, nil),
+      (#""lastPlace":{"zoneId":"zone_b","zoneLabel":null},"#, .zone("zone_b")),
+      (#""lastPlace":{"zoneId":null,"zoneLabel":"정문 앞"},"#, .label("정문 앞")),
+    ]
+    for (
+      field,
+      expected
+    ) in fields {
+      let json = Self.boardJSON.replacingOccurrences(
+        of: #""followerCount""#,
+        with: field + #""followerCount""#,
+        options: [],
+        range: Self.boardJSON.range(
+          of: #""followerCount""#,
+          options: .backwards
+        )
+      )
+      let repository = makeRepository(client: RecordingClient(json: json))
+
+      let board = try await repository.fetchBoard(flagID: "flg_1")
+
+      #expect(board.lastPlace == expected)
+    }
+  }
+
   @Test("상태 변경 유형마다 서버 전이 규칙의 본문을 만든다")
   func statusBodies() throws {
     let clientAt = Date(timeIntervalSince1970: 1_792_540_800)

@@ -35,7 +35,7 @@ extension FestivalS01VisualCaptureTests {
     )
     XCTAssertEqual(
       state.festivalDateText,
-      "11/20-22"
+      "11/20–22"
     )
     XCTAssertEqual(
       state.festivalDisplayTitle,

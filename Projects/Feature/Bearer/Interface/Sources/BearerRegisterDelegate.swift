@@ -19,6 +19,8 @@ public enum BearerRegisterDelegate: Equatable, Sendable {
   case packRequested(festivalID: String)
   /// 저장 완료의 '완료'·'나중에 받을게요'
   case finished(festivalID: String)
+  /// '오늘 계획'. 부모가 고르기 화면을 열고 고른 공연을 `planChanged`로 돌려준다.
+  case planRequested
   /// '초대 코드가 있어요'. 공동 기수는 원래 기수가 준 코드로 기존 코드 인증(S13 F~I)에서 등록한다.
   case claimRequested(festivalID: String)
   /// 뒤로. 부모가 한 단계 앞 화면(가입 직후면 기수 여부)으로 돌아간다.

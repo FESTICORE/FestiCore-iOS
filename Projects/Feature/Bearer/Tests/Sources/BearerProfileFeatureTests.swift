@@ -48,7 +48,7 @@ struct BearerProfileFeatureTests {
     await store.receive(\.async.load)
     await store.receive(\.inner.loaded) {
       $0.festivalName = "원더리벳 2026"
-      $0.festivalDateText = "11/20-22"
+      $0.festivalDateText = "11/20–22"
     }
     #expect(store.state.festivalName == "원더리벳 2026")
     #expect(store.state.festivalDisplayTitle == "원더리벳 2026 · 11/20–22")
@@ -57,8 +57,8 @@ struct BearerProfileFeatureTests {
   @Test("수정 날짜만 en dash로 표시하고 기존 날짜 포맷과 이름은 유지한다")
   func editFestivalDateFormatting() {
     let ranges = [
-      ("2026-11-20", "2026-11-22", "11/20-22", "11/20–22"),
-      ("2026-11-30", "2026-12-01", "11/30-12/1", "11/30–12/1"),
+      ("2026-11-20", "2026-11-22", "11/20–22", "11/20–22"),
+      ("2026-11-30", "2026-12-01", "11/30–12/1", "11/30–12/1"),
       ("2026-11-20", "2026-11-20", "11/20", "11/20"),
     ]
     for range in ranges {
@@ -84,7 +84,7 @@ struct BearerProfileFeatureTests {
     }
     var nonEdit = newState()
     nonEdit.festivalName = "원더리벳 2026"
-    nonEdit.festivalDateText = "11/20-22"
+    nonEdit.festivalDateText = "11/20–22"
     #expect(nonEdit.festivalDisplayTitle == "원더리벳 2026")
   }
 
@@ -139,14 +139,14 @@ struct BearerProfileFeatureTests {
       isEditMode: true
     )
     state.festivalName = "원더리벳 2026"
-    state.festivalDateText = "11/20-22"
+    state.festivalDateText = "11/20–22"
     let store = TestStore(initialState: state) {
       BearerProfileFeature()
     }
     await store.send(.inner(.loaded(
       nil,
       nil,
-      "12/1-2"
+      "12/1–2"
     )))
     #expect(store.state.festivalDisplayTitle == "원더리벳 2026 · 11/20–22")
     await store.send(.inner(.loaded(

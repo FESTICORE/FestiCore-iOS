@@ -32,13 +32,21 @@ public struct BearerFestivalAddView: View {
         .accessibilityAddTraits(.isHeader)
       if store.isLoading {
         FCSkeletonView(.round()).frame(height: 56)
+      } else if store.options.isEmpty {
+        Text("추가할 페스티벌이 없어요.")
+          .festiCoreFont(.baseBodyRegular)
+          .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+          .frame(minHeight: 56)
       } else {
-        ForEach(store.options) { option in
-          row(option)
+        VStack(spacing: .zero) {
+          ForEach(store.options) { option in
+            row(option)
+          }
         }
       }
       Text("예매함에 담은 페스티벌만 보여요. 추가하면 그 페스티벌 깃발 목록에 이 깃발이 떠요.")
-        .festiCoreFont(.baseFootnoteRegular)
+        .festiCoreFont(.baseCaption1Regular)
+        .festiCoreLineBox(.baseCaption1Regular)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
       if let message = store.errorMessage {
         Text(message)

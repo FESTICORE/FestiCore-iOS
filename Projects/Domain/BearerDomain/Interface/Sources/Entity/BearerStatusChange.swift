@@ -8,7 +8,7 @@
 import Foundation
 
 /// 깃발을 올릴 위치. 존 목록에서 고른 존이거나 기수가 직접 쓴 글자다.
-public enum BearerZoneSpot: Sendable, Equatable {
+public enum BearerZoneSpot: Sendable, Codable, Equatable {
   case zone(String)
   case label(String)
 }

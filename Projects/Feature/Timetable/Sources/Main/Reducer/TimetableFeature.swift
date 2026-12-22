@@ -57,6 +57,7 @@ public struct TimetableFeature {
     case clock
     case load
     case save
+    case lockScreenToast
   }
 
   @ObservableState
@@ -80,9 +81,9 @@ public struct TimetableFeature {
     public var offlineMessage: String?
     public var source: String
     public var festivalID: String?
-    /// 첫 내 일정 추가 때 한 번만 띄우는 잠금화면 안내(Figma S03 B-1)
+    /// 공연마다 처음 내 일정에 넣을 때 띄우는 잠금화면 안내(Figma S03 B-1)
     public var lockScreenGuide: LockScreenGuide?
-    @Shared(.lockScreenGuideShown) var isLockScreenGuideShown
+    @Shared(.lockScreenGuideSeenSets) var lockScreenGuideSeenSets
     /// 상세 시트로 연 공연
     @Presents public var setDetail: TimetableSetDetailFeature.State?
     /// 타임테이블 위에 띄운 화면(내 일정 고르기)
