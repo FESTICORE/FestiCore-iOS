@@ -48,6 +48,8 @@ public struct FestivalFeature {
     /// 목록에서 연 상세 화면의 선택 정보. 디스크 캐시나 첫 페이지에 없어도 유지한다.
     var selectedCatalogItem: FestivalCatalogItem?
     public var bookedFestivalIDs: Set<String> = []
+    /// 전환 시트에서 뺀 페스티벌
+    @Shared(.hiddenSwitcherFestivalIDs) public var hiddenSwitcherFestivalIDs
     public var bookedUserID: String?
     public var recentSearches: [String] = []
     var listInteraction = FestivalListInteractionState()
@@ -600,10 +602,15 @@ public struct FestivalFeature {
         return .none
 
       case let .festivalSwitcher(.presented(.delegate(delegate))):
+        if case let .festivalRemoved(id) = delegate {
+          state.$hiddenSwitcherFestivalIDs.withLock { $0.append(id) }
+          return .none
+        }
         state.festivalSwitcher = nil
         switch delegate {
         case let .festivalSelected(id): return .send(.view(.selectFestival(id)))
         case .seeAllFestivals: return .send(.view(.backToFestivalList))
+        case .festivalRemoved: return .none
         }
 
       case .liveBoard(.delegate(.retryRequested)):
@@ -805,6 +812,8 @@ extension FestivalFeature {
     case let .selectFestival(id):
       guard state.festivals.contains(where: { $0.id == id }) else { return .none }
       analyticsUseCase.track(.festivalJourney(AnalyticsJourneyEvent(action: .selected)))
+      // 다시 연 페스티벌은 전환 목록에 돌려놓는다.
+      state.$hiddenSwitcherFestivalIDs.withLock { $0.removeAll { $0 == id } }
       state.selectedFestivalID = id
       if state.selectedCatalogItem != nil, let item = state.catalog[id: id] {
         state.selectedCatalogItem = item
@@ -1010,7 +1019,16 @@ extension FestivalFeature {
     case .festivalSwitchTapped:
       // 전환 목록은 이 기기에 받은 팩 기준이다. 북마크만 하고 팩이 없는 축제는 라이브 보드를 열 수 없다.
       let downloaded = FestivalListPresentation.sorted(
-        state.festivals.filter(\.isCached),
+        // Figma S01-A4: 끝난 페스티벌과 밀어서 뺀 페스티벌은 빠진다. 지금 보는 페스티벌은 남긴다.
+        state.festivals.filter { festival in
+          guard festival.isCached else { return false }
+          if festival.id == state.selectedFestivalID { return true }
+          return !state.hiddenSwitcherFestivalIDs.contains(festival.id)
+            && FestivalListPresentation.timing(
+              for: festival,
+              now: date.now
+            ) != .ended
+        },
         now: date.now
       )
       state.festivalSwitcher = FestivalSwitcherFeature.State(
