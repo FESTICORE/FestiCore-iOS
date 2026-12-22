@@ -164,14 +164,20 @@ private extension BearerRegisterView {
   var festivalSection: some View {
     VStack(
       alignment: .leading,
-      spacing: Metric.groupSpacing
+      // Figma Group · 페스티벌: 묶음 사이 24, 제목 4, 묶음 안 12
+      spacing: FestiCoreSpacing.marginM24
     ) {
-      Text("이 깃발로 어느 페스티벌에 참여 예정인가요?")
-        .festiCoreFont(.baseBodyBold)
-        .festiCoreLineBox(.baseBodyBold)
-        .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
-        .accessibilityAddTraits(.isHeader)
-      helper("여러 개 선택할 수 있어요")
+      VStack(
+        alignment: .leading,
+        spacing: FestiCoreSpacing.paddingP4
+      ) {
+        Text("이 깃발로 어느 페스티벌에 참여 예정인가요?")
+          .festiCoreFont(.baseBodyBold)
+          .festiCoreLineBox(.baseBodyBold)
+          .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+          .accessibilityAddTraits(.isHeader)
+        helper("여러 개 선택할 수 있어요")
+      }
       switch store.festivals.load {
       case .loading:
         ForEach(0 ..< BearerRegisterFeature.upcomingPreviewCount, id: \.self) { _ in
@@ -200,16 +206,21 @@ private extension BearerRegisterView {
   @ViewBuilder
   var festivalRows: some View {
     if !store.festivals.received.isEmpty {
-      helper("내가 받은 팩")
-      ForEach(store.festivals.visibleReceived) { option in
-        festivalButton(option)
-      }
+      festivalBlock(
+        "내가 받은 팩",
+        store.festivals.visibleReceived
+      )
       if !store.festivals.visibleUpcoming.isEmpty {
-        helper("다른 페스티벌")
+        festivalBlock(
+          "다른 페스티벌",
+          store.festivals.visibleUpcoming
+        )
       }
-    }
-    ForEach(store.festivals.visibleUpcoming) { option in
-      festivalButton(option)
+    } else {
+      festivalBlock(
+        nil,
+        store.festivals.visibleUpcoming
+      )
     }
     if store.festivals.canShowMore {
       FCButton("페스티벌 더 보기") { AnalyticsScreen.bearerRegister.trackAction(.showMore) { send(.showMoreTapped) } }
@@ -220,7 +231,24 @@ private extension BearerRegisterView {
     helper("내 팩 최신 3개, 다른 페스티벌 최신 3개까지 보여요. 나중에 프로필 수정에서 더 추가할 수 있어요.")
   }
 
-  func festivalButton(_ option: BearerFestivalOption) -> some View {
+  func festivalBlock(
+    _ title: String?,
+    _ options: [BearerFestivalOption]
+  ) -> some View {
+    return VStack(
+      alignment: .leading,
+      spacing: Metric.groupSpacing
+    ) {
+      if let title {
+        helper(title)
+      }
+      ForEach(options) { option in
+        festivalButton(option)
+      }
+    }
+  }
+
+func festivalButton(_ option: BearerFestivalOption) -> some View {
     return BearerZoneButton(
       name: option.title,
       isSelected: store.state.isSelected(option.id)

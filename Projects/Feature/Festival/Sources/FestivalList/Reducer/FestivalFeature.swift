@@ -140,7 +140,7 @@ public struct FestivalFeature {
     var pendingUserLiveActivityAction: AnalyticsLiveActivityAction?
     /// 마이 > 잠금화면의 '당일 자동 시작'(Figma S13-C). 끄면 라이브 활동을 자동으로 시작하지 않는다.
     @SharedReader(.liveActivityAutoStart) var isLiveActivityAutoStartOn
-    @SharedReader(.liveActivityDismissedDay) var liveActivityDismissedDay
+    @Shared(.liveActivityDismissedDay) var liveActivityDismissedDay
 
     public var cacheReadFailed: Bool {
       catalogCacheReadFailed || packCacheReadFailed
@@ -1040,6 +1040,8 @@ extension FestivalFeature {
         )))
       }
       guard state.liveActivityState.isEnabled else { return .none }
+      // 직접 다시 켜면 '오늘 끔'을 풀어 원격 시작 토큰도 다시 등록한다.
+      state.$liveActivityDismissedDay.withLock { $0 = "" }
       state.liveActivity.busyFestivalID = festival.id
       state.pendingUserLiveActivityAction = .started
       state.liveActivity.revision += 1

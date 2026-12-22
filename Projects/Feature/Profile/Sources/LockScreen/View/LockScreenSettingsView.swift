@@ -226,7 +226,7 @@ private extension LockScreenSettingsView {
       .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
       Text(store.activities.isEmpty
         ? "당일인데도 뜨지 않으면 iOS 설정 > FESTICORE에서 실시간 현황이 켜져 있는지 확인해 주세요."
-        : "끄면 오늘은 앱이 다시 띄우지 않아요. 원격 알림으로는 다시 뜰 수 있어요.")
+        : "끄면 오늘은 다시 뜨지 않아요. 라이브 보드에서 다시 켤 수 있어요.")
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)

@@ -207,32 +207,43 @@ extension BearerProfileView {
   private func festivalSection() -> some View {
     VStack(
       alignment: .leading,
-      spacing: Metric.groupSpacing
+      // Figma Group · 페스티벌: 묶음 사이 24, 제목 4, 칩 12
+      spacing: FestiCoreSpacing.marginM24
     ) {
-      Text("이 깃발로 참여하는 페스티벌")
-        .festiCoreFont(.baseBodyBold)
-        .festiCoreLineBox(.baseBodyBold)
-        .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
-        .accessibilityAddTraits(.isHeader)
-      helper("여러 개 추가할 수 있어요")
-      if store.festivals.isEmpty {
-        BearerZoneButton(
-          name: store.festivalDisplayTitle,
-          isSelected: true
-        ) {}
-        .festivalStyle()
-        .allowsHitTesting(false)
-      } else {
-        ForEach(store.festivals) { festival in
+      VStack(
+        alignment: .leading,
+        spacing: FestiCoreSpacing.paddingP4
+      ) {
+        Text("이 깃발로 참여하는 페스티벌")
+          .festiCoreFont(.baseBodyBold)
+          .festiCoreLineBox(.baseBodyBold)
+          .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+          .accessibilityAddTraits(.isHeader)
+        helper("여러 개 추가할 수 있어요")
+      }
+      VStack(
+        alignment: .leading,
+        spacing: Metric.groupSpacing
+      ) {
+        if store.festivals.isEmpty {
           BearerZoneButton(
-            name: festival.title,
+            name: store.festivalDisplayTitle,
             isSelected: true
-          ) {
-            AnalyticsScreen.bearerProfile.trackAction(.delete) { send(.festivalChipTapped(festival.festivalID)) }
-          }
+          ) {}
           .festivalStyle()
-          .allowsHitTesting(store.canManageFestivals && store.festivals.count > 1)
-          .accessibilityHint(store.canManageFestivals && store.festivals.count > 1 ? "누르면 이 페스티벌에서 빼요" : "")
+          .allowsHitTesting(false)
+        } else {
+          ForEach(store.festivals) { festival in
+            BearerZoneButton(
+              name: festival.title,
+              isSelected: true
+            ) {
+              AnalyticsScreen.bearerProfile.trackAction(.delete) { send(.festivalChipTapped(festival.festivalID)) }
+            }
+            .festivalStyle()
+            .allowsHitTesting(store.canManageFestivals && store.festivals.count > 1)
+            .accessibilityHint(store.canManageFestivals && store.festivals.count > 1 ? "누르면 이 페스티벌에서 빼요" : "")
+          }
         }
       }
       if store.canManageFestivals {
