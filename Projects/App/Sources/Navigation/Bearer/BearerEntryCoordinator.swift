@@ -145,11 +145,29 @@ struct BearerEntryCoordinator {
       )))
       return .none
 
+    case .router(.routeAction(
+      id: _,
+      action: .register(.delegate(.planRequested))
+    )):
+      guard !state.routes.contains(where: { $0.screen.is(\.planPick) }),
+            let register = state.routes.last(where: { $0.screen.is(\.register) })?.screen.register else { return .none }
+      state.routes.push(.planPick(BearerPlanPickFeature.State(
+        sets: register.sets,
+        plan: register.form.plan
+      )))
+      return .none
+
     case let .router(.routeAction(
       id: _,
       action: .planPick(.delegate(.picked(plan)))
     )):
       state.routes.removeAll { $0.screen.is(\.planPick) }
+      if let registerIndex = state.routes.indices.last, state.routes[registerIndex].screen.is(\.register) {
+        return .send(.router(.routeAction(
+          id: registerIndex,
+          action: .register(.view(.planChanged(plan)))
+        )))
+      }
       guard let profileIndex = state.routes.lastIndex(where: { $0.screen.is(\.profile) }) else { return .none }
       return .send(.router(.routeAction(
         id: profileIndex,
@@ -250,8 +268,9 @@ struct BearerEntryCoordinator {
 
     case .router(.routeAction(
       id: _,
-      action: .profile(.delegate(.deleted))
+      action: .profile(.delegate(.deleted(let flagID)))
     )):
+      BearerBoardSnapshot.remove(flagID: flagID)
       return .send(.delegate(.flagDeleted))
 
     case .delegate, .router:

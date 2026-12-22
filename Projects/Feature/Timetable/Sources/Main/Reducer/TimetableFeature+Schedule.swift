@@ -67,18 +67,24 @@ extension TimetableFeature {
         return .none
       }
       state.mySetIDs.insert(id)
-      // 이미 내 일정이 있던 사용자에게는 띄우지 않는다.
-      if state.isLockScreenGuideShown || state.mySetIDs.count > 1 {
+      // 공연 ID는 페스티벌 사이에서 겹칠 수 있어 페스티벌 ID를 함께 기록한다.
+      let guideKey = "\(state.festivalID ?? "")/\(id)"
+      if state.lockScreenGuideSeenSets.contains(guideKey) {
         toast = .send(.scope(.setDetail(.presented(.async(.showScheduleToast)))))
       } else {
-        // Figma S03 B-1: 처음 한 번은 상세 시트를 내리고 잠금화면 안내를 띄운다.
-        state.$isLockScreenGuideShown.withLock { $0 = true }
+        // Figma S03 B-1: 그 공연을 처음 넣으면 상세 시트를 내리고 잠금화면 안내를 띄운다.
+        state.$lockScreenGuideSeenSets.withLock { _ = $0.insert(guideKey) }
         state.setDetail = nil
         state.lockScreenGuide = LockScreenGuide()
+        // 안내를 닫고 2초 안에 다른 공연을 넣어도 이전 타이머가 새 토스트를 먼저 지우지 않는다.
         toast = .run { [clock] send in
           try await clock.sleep(for: .seconds(2))
           await send(.inner(.lockScreenToastExpired))
         }
+        .cancellable(
+          id: CancelID.lockScreenToast,
+          cancelInFlight: true
+        )
       }
     }
     if let festivalID = state.festivalID {

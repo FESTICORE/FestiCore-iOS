@@ -8,7 +8,7 @@
 import Foundation
 
 /// 기기에 받아 둔 축제 팩에서 읽은 이름과 존·공연 목록
-public struct BearerFestival: Sendable, Equatable {
+public struct BearerFestival: Sendable, Codable, Equatable {
   public let id: String
   public let name: String?
   public let zones: [BearerZone]
@@ -33,7 +33,7 @@ public struct BearerFestival: Sendable, Equatable {
   }
 }
 
-public struct BearerZone: Sendable, Equatable, Identifiable {
+public struct BearerZone: Sendable, Codable, Equatable, Identifiable {
   public let id: String
   public let name: String
 
@@ -44,7 +44,7 @@ public struct BearerZone: Sendable, Equatable, Identifiable {
 }
 
 /// 팩의 공연 하나. 오늘 계획은 이 ID 목록으로 저장한다.
-public struct BearerSet: Sendable, Equatable, Identifiable {
+public struct BearerSet: Sendable, Codable, Equatable, Identifiable {
   public let id: String
   public let artist: String
   public let stageName: String?

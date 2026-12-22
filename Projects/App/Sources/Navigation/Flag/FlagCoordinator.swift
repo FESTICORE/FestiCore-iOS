@@ -227,6 +227,7 @@ extension FlagCoordinator {
     ):
       state.routes.goBack()
       state.directory.snapshot = state.directory.snapshot?.excludingFlags([flagID])
+      BearerBoardSnapshot.remove(flagID: flagID)
       return .send(.delegate(.flagDeleted))
 
     case let .routeAction(

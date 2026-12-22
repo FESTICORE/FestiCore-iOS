@@ -19,6 +19,56 @@ extension FCAlertState where Action == FCAlertAction {
     )
   }
 
+  /// 등록 화면의 '공동 기수 초대'. 코드는 깃발이 있어야 만들 수 있다.
+  static func coBearerInviteAfterRegister() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "공동 기수 초대",
+      message: "깃발을 등록하면 초대 코드를 바로 만들어 드려요",
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
+  /// 받은 팩이 없어 오늘 계획을 고를 수 없다.
+  static func bearerPlanNeedsPack() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "오늘 계획을 고를 수 없어요",
+      message: "팩을 받은 페스티벌에서 고를 수 있어요.",
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
+  /// 받은 팩에서 공연 정보를 읽지 못했다.
+  static func bearerPlanUnavailable() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "오늘 계획을 고를 수 없어요",
+      message: "시간표를 불러오지 못했어요. 다시 눌러 주세요.",
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
+  /// 팩의 공연을 아직 읽는 중이다.
+  static func bearerPlanLoading() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "오늘 계획을 고를 수 없어요",
+      message: "시간표를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.",
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
+  /// 팩에 공연이 없다.
+  static func bearerPlanEmpty() -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "오늘 계획을 고를 수 없어요",
+      message: "아직 등록된 공연이 없어요.",
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
   /// 공동 기수 초대 실패
   static func coBearerInviteFailed(message: String) -> FCAlertState<FCAlertAction> {
     .alert(title: "초대하지 못했어요", message: message, confirmTitle: "확인", cancelTitle: "닫기")

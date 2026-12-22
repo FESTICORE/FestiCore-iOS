@@ -127,7 +127,7 @@ private extension BearerRoleChoiceView {
       .overlay {
         RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
           .strokeBorder(
-            isSelected ? FestiCoreSemanticColor.primaryNormal.color : FestiCoreSemanticColor.lineNormal.color,
+            isSelected ? FestiCoreSemanticColor.secondaryNormal.color : FestiCoreSemanticColor.lineNormal.color,
             lineWidth: isSelected ? 2 : 1
           )
       }

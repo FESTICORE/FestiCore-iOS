@@ -423,9 +423,9 @@ struct HomeLiveActivityTests {
     )
     state.liveActivity.isReady = true
 
-    state.liveActivity.now = start.addingTimeInterval(-7_201)
+    state.liveActivity.now = start.addingTimeInterval(-14_401)
     #expect(!state.liveActivityState.isEnabled)
-    state.liveActivity.now = start.addingTimeInterval(-7_200)
+    state.liveActivity.now = start.addingTimeInterval(-14_400)
     #expect(state.liveActivityState.isEnabled)
     // 공연 중에도 켤 수 있고, 저장 공연이 끝나면(11:00) 끈다.
     state.liveActivity.now = start
@@ -433,7 +433,7 @@ struct HomeLiveActivityTests {
     state.liveActivity.now = start.addingTimeInterval(3_600)
     #expect(!state.liveActivityState.isEnabled)
 
-    state.liveActivity.now = start.addingTimeInterval(-7_200)
+    state.liveActivity.now = start.addingTimeInterval(-14_400)
     state.mySchedule = .init(
       festivalID: "festival",
       setIDs: []
@@ -445,6 +445,85 @@ struct HomeLiveActivityTests {
     )
     state.hasSession = false
     #expect(!state.liveActivityState.isEnabled)
+  }
+
+  @Test("D1·D4 켜기 배너는 시간과 관계없이 뜨고, 로그아웃·끝난 공연만 있으면 없다")
+  func turnOnBannerIgnoresTime() {
+    let start = ISO8601DateFormatter().date(from: "2026-10-29T10:00:00Z")!
+    var state = FestivalFeature.State()
+    state.catalog = [festival(id: "festival")]
+    state.selectedFestivalID = "festival"
+    state.selectedPack = savedPerformancePack()
+    state.hasSession = true
+    state.mySchedule = .init(
+      festivalID: "festival",
+      setIDs: ["saved-set"]
+    )
+    state.liveActivity.isReady = true
+
+    state.liveActivity.now = start.addingTimeInterval(-86_400)
+    #expect(state.liveActivityBanner == .turnOn)
+    // 저장 공연(11:00 종료)이 끝난 뒤
+    state.liveActivity.now = start.addingTimeInterval(3_600)
+    #expect(state.liveActivityBanner == nil)
+    state.liveActivity.now = start.addingTimeInterval(-86_400)
+    state.hasSession = false
+    #expect(state.liveActivityBanner == nil)
+  }
+
+  @Test(
+    "D2 공연 4시간 전보다 이르면 앱의 잠금화면 설정을 열고, 4시간 안이면 바로 켠다",
+    arguments: [
+      (TimeInterval(-14_401), false),
+      (TimeInterval(-14_400), true),
+    ]
+  )
+  @MainActor
+  func bannerTapWindow(
+    offset: TimeInterval,
+    starts: Bool
+  ) async {
+    let now = ISO8601DateFormatter().date(from: "2026-10-29T10:00:00Z")!.addingTimeInterval(offset)
+    var state = FestivalFeature.State()
+    state.catalog = [festival(id: "festival")]
+    state.selectedFestivalID = "festival"
+    state.selectedPack = savedPerformancePack()
+    state.hasSession = true
+    state.mySchedule = .init(
+      festivalID: "festival",
+      setIDs: ["saved-set"]
+    )
+    state.liveActivity.isReady = true
+    state.hasStarted = true
+    state.liveActivity.now = now
+    let started = LockIsolated(0)
+    let store = TestStore(initialState: state) { FestivalFeature() } withDependencies: {
+      $0.useServiceBackedFestivalUseCases()
+      $0.analyticsUseCase.track = { _ in }
+      $0.date.now = now
+      $0.continuousClock = TestClock()
+      $0.festivalLiveActivityClient = .init(
+        activities: { [] },
+        changes: { AsyncStream { $0.finish() } },
+        start: { _, _, _, _, _ in
+          started.withValue { $0 += 1 }
+          return "activity"
+        },
+        update: { _, _, _, _, _, _ in },
+        finish: { _, _ in },
+        end: { _ in }
+      )
+    }
+    store.exhaustivity = .off
+
+    await store.send(.view(.liveActivityTapped))
+    if starts {
+      await store.receive(\.inner.liveActivityStarted)
+    } else {
+      await store.receive(\.delegate.lockScreenSettingsRequested)
+    }
+    #expect(started.value == (starts ? 1 : 0))
+    await store.skipInFlightEffects(strict: false)
   }
 
   @Test @MainActor func nonSelectedFestivalReceivesScheduleUpdate() async {

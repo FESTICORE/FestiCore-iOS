@@ -71,7 +71,7 @@ private extension BearerZonePickerView {
       Text("고른 뒤 '이 위치로 올리기'를 누르면 팔로워에게 알림이 가요")
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
-        .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
     }
   }
 

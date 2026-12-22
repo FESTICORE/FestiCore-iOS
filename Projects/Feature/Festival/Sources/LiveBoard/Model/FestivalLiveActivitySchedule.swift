@@ -4,6 +4,9 @@ import FestivalDomainInterface
 struct FestivalLiveActivitySchedule: Equatable, Sendable {
   typealias Phase = FestivalLiveActivityPhase
 
+  /// 직접 켤 수 있는 가장 이른 시점. Live Activity는 8시간 뒤 꺼지므로 더 일찍 켜면 공연 무렵에 사라진다. 자동 시작은 2시간 전이다.
+  static let manualStartLead: TimeInterval = 4 * 60 * 60
+
   let startDate: Date
   let endDate: Date
   let phase: Phase

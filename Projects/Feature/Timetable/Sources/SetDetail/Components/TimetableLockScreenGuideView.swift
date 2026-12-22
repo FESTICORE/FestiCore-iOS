@@ -137,7 +137,7 @@ private extension TimetableLockScreenGuideView {
               family: .Medium,
               size: 10
             ))
-            .foregroundStyle(FestiCoreSemanticColor.staticalphaWhite80.color)
+            .foregroundStyle(FestiCoreSemanticColor.staticalphaWhite60.color)
           Text("NIGHT CORE · 리벳 21:22")
             .festiCoreFont(.baseFootnoteBold)
             .foregroundStyle(FestiCoreSemanticColor.staticWhite.color)

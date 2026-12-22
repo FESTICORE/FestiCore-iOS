@@ -196,7 +196,25 @@ public struct FestivalFeature {
       guard !isLiveActivityShowing, let id = selectedFestivalID,
             let mySchedule, mySchedule.festivalID == id else { return nil }
       if mySchedule.setIDs.isEmpty { return .addSchedule }
-      return liveActivityState.isEnabled ? .turnOn : nil
+      return turnOnBannerStart != nil ? .turnOn : nil
+    }
+
+    /// Figma S01 A5: 켜기 배너가 가리키는 저장 공연 시작 시각. 시간과 관계없이 끝나지 않은 저장 공연이 있으면 둔다.
+    var turnOnBannerStart: Date? {
+      guard hasSession, liveActivity.isReady, liveActivity.busyFestivalID == nil,
+            let festival = selectedFestival,
+            let mySchedule, mySchedule.festivalID == festival.id,
+            let pack = pack(for: festival.id),
+            FestivalLiveActivitySchedule.resolve(
+              festival: festival,
+              pack: pack,
+              now: liveActivity.now
+            ).map({ $0.phase != .finished }) == true else { return nil }
+      return FestivalLiveActivitySchedule.nextSavedPerformanceStart(
+        pack: pack,
+        setIDs: mySchedule.setIDs,
+        now: liveActivity.now
+      )
     }
 
     enum LiveActivityBanner: Equatable {
@@ -285,10 +303,10 @@ public struct FestivalFeature {
       }
       return .init(
         title: "Live Activity 켜기",
-        isEnabled: schedule.phase != .finished && liveActivity.now >= performanceStart.addingTimeInterval(-7_200),
+        isEnabled: schedule.phase != .finished && liveActivity.now >= performanceStart.addingTimeInterval(-FestivalLiveActivitySchedule.manualStartLead),
         message: liveActivity.error ?? (schedule.phase == .finished
           ? "종료된 축제입니다."
-          : liveActivity.now >= performanceStart.addingTimeInterval(-7_200)
+          : liveActivity.now >= performanceStart.addingTimeInterval(-FestivalLiveActivitySchedule.manualStartLead)
             ? "자동 시작을 기다리는 동안 직접 켤 수 있습니다."
             : "저장한 공연 시작 2시간 전에 자동으로 켜집니다.")
       )
@@ -1040,7 +1058,11 @@ extension FestivalFeature {
           activityID: existing.id
         )))
       }
-      guard state.liveActivityState.isEnabled else { return .none }
+      guard let bannerStart = state.turnOnBannerStart else { return .none }
+      // 직접 켤 수 있는 시점보다 이르면 켜지 않고 앱의 잠금화면 설정(S13 C)을 연다.
+      guard state.liveActivity.now >= bannerStart.addingTimeInterval(-FestivalLiveActivitySchedule.manualStartLead) else {
+        return .send(.delegate(.lockScreenSettingsRequested))
+      }
       // 직접 다시 켜면 '오늘 끔'을 풀어 원격 시작 토큰도 다시 등록한다.
       state.$liveActivityDismissedDay.withLock { $0 = "" }
       state.liveActivity.busyFestivalID = festival.id
@@ -1488,7 +1510,7 @@ extension FestivalFeature {
               setIDs: setIDs,
               now: date.now
             ),
-            date.now >= performanceStart.addingTimeInterval(-7_200),
+            date.now >= performanceStart.addingTimeInterval(-FestivalLiveActivitySchedule.manualStartLead),
             let schedule = FestivalLiveActivitySchedule.resolve(
               festival: festival,
               pack: state.pack(for: festivalID),
