@@ -280,13 +280,19 @@ extension MainTabCoordinator {
     case .profile(.delegate(.bearerRequested)):
       return handleBearerRequested(state: &state)
 
-    case let .profile(.delegate(.flagDetailRequested(flagID))):
+    case let .profile(.delegate(.flagDetailRequested(
+      flagID,
+      festivalID
+    ))):
       // Figma 마이 D: 깃발 줄은 상세(S05 J)를 연다. 상세는 깃발 탭 경로에 있다.
       return .concatenate(
         .send(.selectTab(.flag)),
         .send(.flagCoordinator(.navigation(.showDetail(
           flagID: flagID,
-          context: flagDetailContext(state)
+          context: flagDetailContext(
+            state,
+            festivalID: festivalID
+          )
         ))))
       )
 
@@ -369,7 +375,13 @@ extension MainTabCoordinator {
 
     case .flagDeleted:
       // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 흐름을 닫고 다시 읽는다.
+      // 상세의 ⋯ 메뉴에서 연 수정이면 지운 깃발의 상세도 걷고 마이에 머문다(S05 J-2).
+      let deletedFlagID = state.profileCoordinatorState.bearer?.routes.first?.screen.profile?.flagID
+      let removeDetail: Effect<Action> = deletedFlagID.map {
+        Effect<Action>.send(.flagCoordinator(.navigation(.removeDeletedFlag($0))))
+      } ?? .none
       return .merge(
+        removeDetail,
         closeBearerFlow(
           state: &state,
           host: host

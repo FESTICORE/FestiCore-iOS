@@ -352,6 +352,7 @@ struct FlagRoutingTests {
 
 private extension FlagRoutingTests {
   static let expectedContext = FestivalFlagDetailContext(
+    festivalID: "festival-a",
     zoneNames: ["zone_a": "리벳 스테이지 앞 왼쪽"],
     performances: [
       "set_a": .init(

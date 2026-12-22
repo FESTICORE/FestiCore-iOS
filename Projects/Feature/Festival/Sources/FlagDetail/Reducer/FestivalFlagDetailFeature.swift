@@ -142,6 +142,8 @@ public struct FestivalFlagDetailFeature {
     case editProfileTapped
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
+    /// 부모가 기수 보드를 닫았음을 알린다.
+    case bearerBoardClosed
     /// 부모가 축제 팩·내 일정·계정이 바뀌었을 때 보내는 새 표시 입력.
     case contextChanged(FestivalFlagDetailContext)
   }
@@ -464,6 +466,10 @@ extension FestivalFlagDetailFeature {
       guard state.showsInviteMenu, !state.isInvitePending else { return .none }
       state.isInvitePending = true
       return .send(.async(.invite))
+
+    case .bearerBoardClosed:
+      state.loadGeneration += 1
+      return .send(.async(.load(generation: state.loadGeneration)))
 
     case .festivalTransferred:
       // 옮긴 페스티벌 기준 메뉴 노출은 다시 받은 값으로 정한다.
@@ -1003,20 +1009,51 @@ extension FestivalFlagDetailFeature.State {
     return detail != nil && boardFestivalID != nil
   }
 
-  /// 내 깃발 지금 카드의 보조 줄
-  public var mineSummary: String {
-    guard let detail else { return "" }
+  /// 내 깃발 지금 카드의 상태별 문구(Figma S05 J)
+  public var mineCard: MineCard? {
+    guard let detail, detail.status != .ended else { return nil }
+    let followers = followerCount.formatted()
     let minutes = Int(max(
       0,
       now.timeIntervalSince(detail.statusUpdatedAt)
     ) / 60)
-    let time: String
+    let ago: String
     switch minutes {
-    case 0: time = "방금"
-    case 1..<60: time = "\(minutes)분 전에"
-    default: time = "\(minutes / 60)시간 전에"
+    case 0: ago = "방금"
+    case 1..<60: ago = "\(minutes)분 전"
+    default: ago = "\(minutes / 60)시간 전"
     }
-    return "\(time) 올렸어요 · 팔로워 \(followerCount.formatted())명에게 보여요"
+    switch detail.status {
+    case .scheduled:
+      return MineCard(
+        label: "시작 전",
+        title: "오늘 깃발을 올려볼까요?",
+        detail: "아직 올리지 않았어요 · 팔로워 \(followers)명이 기다려요",
+        buttonTitle: "깃발 올리기"
+      )
+    case .resting:
+      return MineCard(
+        label: "지금 위치",
+        title: mineZoneText ?? "",
+        detail: "쉬는 중 · \(ago) · 팔로워에게 쉬는 중으로 보여요",
+        buttonTitle: "지금 위치 올리기"
+      )
+    case .active, .ended:
+      let time = minutes == 0 ? ago : "\(ago)에"
+      return MineCard(
+        label: "지금 위치",
+        title: mineZoneText ?? "",
+        detail: "\(time) 올렸어요 · 팔로워 \(followers)명에게 보여요",
+        buttonTitle: "지금 위치 올리기"
+      )
+    }
+  }
+
+  public struct MineCard: Equatable {
+    public let label: String
+    public let title: String
+    public let detail: String
+    public let buttonTitle: String
   }
 
   /// '기수 보드'는 내가 원래 기수·공동 기수인 깃발을 연결된 상태에서 볼 때만 보인다.

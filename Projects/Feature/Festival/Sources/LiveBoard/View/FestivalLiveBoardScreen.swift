@@ -29,7 +29,12 @@ struct FestivalLiveBoardScreen: View {
       for: .navigationBar
     )
     // Figma S01 A2: 기수에게만 탭 바 위 오른쪽에 "기수 보드" 버튼을 고정한다.
-    .overlay(alignment: .bottomTrailing) {
+    // 안전 영역으로 두어 목록 끝이 버튼에 가리지 않게 한다.
+    .safeAreaInset(
+      edge: .bottom,
+      alignment: .trailing,
+      spacing: .zero
+    ) {
       if store.bearerFlagID != nil {
         bearerFab
       }

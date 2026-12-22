@@ -73,6 +73,7 @@ public struct FCFlagHero<Background: View>: View {
           follow: isMine ? "기수 보드" : "팔로우",
           following: "팔로잉"
         )
+        .accent(isMine)
         .disabled(!isFollowEnabled)
         .opacity(isFollowEnabled ? 1 : Metric.disabledOpacity)
       }

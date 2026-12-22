@@ -13,7 +13,10 @@ import AuthDomainInterface
 public enum ProfileDelegate: Equatable, Sendable {
   case bearerRequested
   /// More D 내 깃발 줄. 그 깃발의 상세(S05 J)를 연다.
-  case flagDetailRequested(flagID: String)
+  case flagDetailRequested(
+    flagID: String,
+    festivalID: String
+  )
   case searchRequested
   case blocksChanged(unblockedCrewMemberID: String?)
   /// 받은 팩이 없을 때 '페스티벌 둘러보기'. 라이브 탭의 페스티벌 목록(S00)을 연다.

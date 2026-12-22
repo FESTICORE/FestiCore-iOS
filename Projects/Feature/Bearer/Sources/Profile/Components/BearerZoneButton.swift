@@ -27,7 +27,7 @@ struct BearerZoneButton: View {
     self.action = action
   }
 
-  /// Figma S10 페스티벌 칸: 고르면 깃발 아이콘, 라이트는 라임·다크는 흰 칩
+  /// Figma S10 페스티벌 칸: 깃발 아이콘, 고르면 라이트는 라임·다크는 흰 칩
   func festivalStyle() -> Self {
     var copy = self
     copy.isFestival = true
@@ -38,7 +38,7 @@ struct BearerZoneButton: View {
     Button(action: action) {
       // Figma S10 Choice Tile(zone): 아이콘 16, 간격 6
       HStack(spacing: FestiCoreSpacing.marginM6) {
-        Image(asset: isFestival && isSelected ? .flag : .locationDot16)
+        Image(asset: isFestival ? .flag : .locationDot16)
           .resizable()
           .frame(
             width: 16,

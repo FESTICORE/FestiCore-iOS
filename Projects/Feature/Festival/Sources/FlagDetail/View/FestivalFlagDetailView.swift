@@ -174,8 +174,8 @@ private extension FestivalFlagDetailView {
           alignment: .leading,
           spacing: FestiCoreSpacing.paddingP20
         ) {
-          if store.isMine, detail.status != .ended {
-            mineNowCard
+          if store.isMine, let card = store.mineCard {
+            mineNowCard(card)
           } else {
             VStack(spacing: Metric.nowSectionSpacing) {
               nowCard()
@@ -309,7 +309,13 @@ private extension FestivalFlagDetailView {
       status: chipStatus(detail.status),
       intro: detail.bio.map { "“\($0)”" } ?? "",
       isFollowing: store.isFollowing,
-      onFollow: { send(store.isMine ? .bearerBoardTapped : .followTapped) }
+      onFollow: {
+        if store.isMine {
+          AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.bearerBoardTapped) }
+        } else {
+          send(.followTapped)
+        }
+      }
     ) {
       heroBackground(detail)
     }
@@ -336,7 +342,7 @@ private extension FestivalFlagDetailView {
   }
 
   /// Figma S05 J 지금 카드: 여기에서 바로 위치를 올린다.
-  var mineNowCard: some View {
+  func mineNowCard(_ card: FestivalFlagDetailFeature.State.MineCard) -> some View {
     return VStack(
       alignment: .leading,
       spacing: FestiCoreSpacing.paddingP12
@@ -345,21 +351,21 @@ private extension FestivalFlagDetailView {
         alignment: .leading,
         spacing: FestiCoreSpacing.paddingP4
       ) {
-        Text("지금 위치")
+        Text(card.label)
           .festiCoreFont(.baseFootnoteMedium)
           .festiCoreLineBox(.baseFootnoteMedium)
           .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
-        Text(store.mineZoneText ?? "")
+        Text(card.title)
           .festiCoreFont(.baseTitle2Bold)
           .festiCoreLineBox(.baseTitle2Bold)
           .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
-        Text(store.mineSummary)
+        Text(card.detail)
           .festiCoreFont(.baseFootnoteRegular)
           .festiCoreLineBox(.baseFootnoteRegular)
           .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
       }
       if store.showsBearerBoardButton {
-        FCButton("지금 위치 올리기") { AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.postPositionTapped) } }
+        FCButton(card.buttonTitle) { AnalyticsScreen.flagDetail.trackAction(.openBearer) { send(.postPositionTapped) } }
           .style(.primary)
           .size(.large)
           .isFullWidth(true)
@@ -379,7 +385,8 @@ private extension FestivalFlagDetailView {
   /// Figma S05 J-1 ⋯ 메뉴. 바깥을 누르면 닫힌다. 수정·삭제는 원래 기수에게만 보인다.
   @ViewBuilder
   var overflowMenu: some View {
-    if store.isOverflowPresented, let detail = store.detail {
+    // 공유 시트가 ShareLink에 붙어 뜨므로 닫아도 화면에서 걷지 않고 감춘다.
+    if store.isMine, let detail = store.detail {
       ZStack(alignment: .topTrailing) {
         Color.clear
           .contentShape(Rectangle())
@@ -396,6 +403,7 @@ private extension FestivalFlagDetailView {
               icon: .shareNodes
             )
           }
+          .simultaneousGesture(TapGesture().onEnded { send(.overflowDismissed) })
           if store.showsBearerBoardButton {
             Button { send(.editProfileTapped) } label: {
               overflowRow(
@@ -445,6 +453,9 @@ private extension FestivalFlagDetailView {
           FestiCoreSpacing.paddingP12
         )
       }
+      .opacity(store.isOverflowPresented ? 1 : 0)
+      .allowsHitTesting(store.isOverflowPresented)
+      .accessibilityHidden(!store.isOverflowPresented)
     }
   }
 

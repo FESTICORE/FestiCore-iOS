@@ -67,7 +67,8 @@ extension TimetableFeature {
         return .none
       }
       state.mySetIDs.insert(id)
-      if state.isLockScreenGuideShown {
+      // 이미 내 일정이 있던 사용자에게는 띄우지 않는다.
+      if state.isLockScreenGuideShown || state.mySetIDs.count > 1 {
         toast = .send(.scope(.setDetail(.presented(.async(.showScheduleToast)))))
       } else {
         // Figma S03 B-1: 처음 한 번은 상세 시트를 내리고 잠금화면 안내를 띄운다.

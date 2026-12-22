@@ -275,8 +275,11 @@ extension ProfileFeature {
       return refreshBearerFlags(state: &state)
 
     case let .myFlagTapped(flagID):
-      guard state.myFlags.contains(where: { $0.id == flagID }) else { return .none }
-      return .send(.delegate(.flagDetailRequested(flagID: flagID)))
+      guard let flag = state.myFlags.first(where: { $0.id == flagID }) else { return .none }
+      return .send(.delegate(.flagDetailRequested(
+        flagID: flagID,
+        festivalID: flag.festivalID
+      )))
 
     case .otherFestivalFlagTapped:
       return .send(.delegate(.bearerRequested))

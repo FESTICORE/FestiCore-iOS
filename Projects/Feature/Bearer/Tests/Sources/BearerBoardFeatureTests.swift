@@ -250,7 +250,7 @@ struct BearerBoardFeatureTests {
     await empty.receive(.delegate(.closeRequested))
   }
 
-  @Test("시작 전에는 위치를 고르지 않고 활동만 골라 바로 깃발을 올린다")
+  @Test("시작 전에는 존 시트에서 위치를 올려야 깃발이 시작된다")
   func raise() async {
     let store = TestStore(initialState: loaded(board(.scheduled))) {
       BearerBoardFeature()
@@ -262,27 +262,50 @@ struct BearerBoardFeatureTests {
     store.exhaustivity = .off(showSkippedAssertions: false)
 
     await store.send(.view(.raiseTapped)) {
-      $0.sheet = .startActivity(spot: .zone("zone_a"))
-      $0.destination = .activityPicker(.init(selected: nil))
+      $0.sheet = .start
+      $0.destination = .zonePicker(.init(
+        zones: zones,
+        selectedZoneID: "zone_a"
+      ))
     }
-    await store.send(.destination(.presented(.activityPicker(.delegate(.picked(.sing)))))) {
+    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.zone("zone_a"))))))) {
       $0.destination = nil
       $0.sheet = nil
       $0.current?.lifecycle = .active
       $0.current?.zoneID = "zone_a"
-      $0.current?.activity = .sing
-      $0.lastActivity = .sing
+      $0.current?.activity = .slam
+      $0.lastActivity = .slam
       $0.pending = [
         BearerStatusRequest(
           change: .start(
             spot: .zone("zone_a"),
-            activity: .sing
+            activity: .slam
           ),
           idempotencyKey: "key-1",
           clientAt: now
         )
       ]
     }
+    await store.skipInFlightEffects()
+  }
+
+  @Test("오늘 종료한 뒤 다시 시작하면 시트 없이 바로 활동 중이 된다")
+  func restartImmediately() async {
+    let store = TestStore(initialState: loaded(board(.ended))) {
+      BearerBoardFeature()
+    } withDependencies: {
+      $0.date = .constant(now)
+      $0.continuousClock = TestClock()
+      $0.bearerUseCase = BearerUseCaseStub(
+        makeStatusRequest: requests(),
+        enqueueStatus: { _, _, _ in }
+      )
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.restartTapped))
+    #expect(store.state.current?.lifecycle == .active)
+    #expect(store.state.destination == nil)
     await store.skipInFlightEffects()
   }
 

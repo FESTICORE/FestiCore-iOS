@@ -177,7 +177,7 @@ private extension BearerNowCard {
         )
       core(
         icon: isReady ? lime : FestiCoreSemanticColor.labelAssistive.color,
-        background: FestiCoreSemanticColor.fillNormal.color
+        background: isReady ? .clear : FestiCoreSemanticColor.fillNormal.color
       )
     }
     .frame(

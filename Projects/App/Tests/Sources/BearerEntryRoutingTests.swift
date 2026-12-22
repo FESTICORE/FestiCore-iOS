@@ -340,10 +340,16 @@ struct BearerEntryRoutingTests {
     let store = TestStore(initialState: loggedInState()) { MainTabCoordinator() }
     store.exhaustivity = .off
 
-    await store.send(.profileCoordinator(.profile(.delegate(.flagDetailRequested(flagID: "flg_1")))))
+    await store.send(.profileCoordinator(.profile(.delegate(.flagDetailRequested(
+      flagID: "flg_1",
+      festivalID: "fst_other"
+    )))))
     await store.skipReceivedActions()
     #expect(store.state.selectedTab == .flag)
     #expect(store.state.flagCoordinatorState.isDetailOpen)
+    // 고른 페스티벌이 아니라 깃발의 페스티벌로 그린다.
+    let detail = store.state.flagCoordinatorState.routes.compactMap(\.screen.detail).last
+    #expect(detail?.context.festivalID == "fst_other")
   }
 
   @Test("가입 직후 기수 여부에서 기수를 고르면 등록 화면, 관객이면 흐름을 닫는다")

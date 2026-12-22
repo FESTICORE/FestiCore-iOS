@@ -19,6 +19,8 @@ public struct BearerBoardFeature {
   public init() {}
 
   static let checkDuration: Duration = .seconds(1)
+  /// 올려 본 적이 없을 때 시작에 쓰는 활동
+  static let defaultActivity = BearerActivity.slam
 
   @ObservableState
   public struct State: Equatable {
@@ -85,8 +87,8 @@ public struct BearerBoardFeature {
   public enum Sheet: Equatable, Sendable {
     case move
     case changeActivity
-    case startActivity(spot: BearerZoneSpot?)
-    case restartActivity(spot: BearerZoneSpot?)
+    /// 시작 전 "깃발 올리기"의 존 시트
+    case start
   }
 
   /// Figma S09 D 누른 직후 1초 확인
@@ -364,16 +366,23 @@ extension BearerBoardFeature {
 
     case .raiseTapped:
       guard state.current?.lifecycle == .scheduled else { return .none }
-      // 위치를 고르지 않고 활동만 고르면 바로 활동 중으로 올린다. 위치는 올린 뒤 '존' 버튼으로 정한다.
-      state.sheet = .startActivity(spot: state.board?.profile.homeZoneID.map(BearerZoneSpot.zone))
-      state.destination = .activityPicker(.init(selected: state.lastActivity))
-      return .none
+      // Figma S09 I: 존 시트에서 첫 위치를 올리며 시작한다. 존이 없으면 직접 입력으로 시작한다.
+      return presentZonePicker(
+        &state,
+        for: .start,
+        selected: state.board?.profile.homeZoneID
+      )
 
     case .restartTapped:
       guard state.current?.lifecycle == .ended, !state.restartUsedToday else { return .none }
-      state.sheet = .restartActivity(spot: state.board?.profile.homeZoneID.map(BearerZoneSpot.zone))
-      state.destination = .activityPicker(.init(selected: state.lastActivity))
-      return .none
+      // Figma S09 G: 시트 없이 바로 활동 중이 된다. 마지막 위치·활동을 이어 쓴다.
+      return enqueue(
+        &state,
+        .restart(
+          spot: state.lastSpot ?? state.board?.profile.homeZoneID.map(BearerZoneSpot.zone),
+          activity: state.lastActivity ?? Self.defaultActivity
+        )
+      )
     }
   }
 
@@ -457,7 +466,8 @@ extension BearerBoardFeature {
       applyPending(&state)
       guard state.opensZonePicker else { return .none }
       state.opensZonePicker = false
-      return .send(.view(.zoneTapped))
+      // 시작 전 깃발은 올리기 흐름으로 잇는다.
+      return .send(.view(state.current?.lifecycle == .scheduled ? .raiseTapped : .zoneTapped))
 
     case .loadFailed(let error):
       state.isLoading = false
@@ -536,6 +546,15 @@ extension BearerBoardFeature {
           &state,
           .move(spot: spot)
         )
+      case .start?:
+        state.sheet = nil
+        return enqueue(
+          &state,
+          .start(
+            spot: spot,
+            activity: state.lastActivity ?? Self.defaultActivity
+          )
+        )
       default:
         state.sheet = nil
         return .none
@@ -549,22 +568,6 @@ extension BearerBoardFeature {
       case .changeActivity?:
         guard state.current?.lifecycle == .resting || activity != state.current?.activity else { return .none }
         return enqueue(&state, .activity(activity))
-      case .startActivity(let spot)?:
-        return enqueue(
-          &state,
-          .start(
-            spot: spot,
-            activity: activity
-          )
-        )
-      case .restartActivity(let spot)?:
-        return enqueue(
-          &state,
-          .restart(
-            spot: spot,
-            activity: activity
-          )
-        )
       default:
         return .none
       }
