@@ -248,7 +248,7 @@ private extension BearerRegisterView {
     }
   }
 
-func festivalButton(_ option: BearerFestivalOption) -> some View {
+  func festivalButton(_ option: BearerFestivalOption) -> some View {
     return BearerZoneButton(
       name: option.title,
       isSelected: store.state.isSelected(option.id)
