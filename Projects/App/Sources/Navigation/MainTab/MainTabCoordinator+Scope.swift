@@ -153,6 +153,12 @@ extension MainTabCoordinator {
         setIDs: ids
       )))
 
+    case .delegate(.lockScreenSettingsRequested):
+      return .concatenate(
+        .send(.selectTab(.my)),
+        .send(.profileCoordinator(.profile(.view(.lockScreenSettingsRequested))))
+      )
+
     case .delegate(.retry):
       guard let index = state.festivalState.routes.lastIndex(where: { $0.screen.is(\.liveBoard) }) else {
         return .none

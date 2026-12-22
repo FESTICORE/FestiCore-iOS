@@ -39,6 +39,33 @@ struct TimetableScheduleTests {
     #expect(service.fetchCount.value == 0)
   }
 
+  @Test("처음 내 일정에 넣으면 상세 시트를 내리고 잠금화면 안내를 한 번 띄운다")
+  func firstScheduleShowsLockScreenGuide() async {
+    var state = opening(
+      "lime",
+      in: readyState()
+    )
+    state.scheduleSync = .localOnly
+    let clock = TestClock()
+    let store = makeStore(
+      state,
+      service: ScheduleServiceSpy(),
+      clock: clock,
+      showsLockScreenGuide: true
+    )
+    store.exhaustivity = .off
+
+    await store.send(scheduleToggled)
+    #expect(store.state.setDetail == nil)
+    #expect(store.state.lockScreenGuide?.isToastVisible == true)
+    #expect(store.state.isLockScreenGuideShown)
+    await clock.advance(by: .seconds(2))
+    await store.receive(\.inner.lockScreenToastExpired)
+    await store.send(.view(.lockScreenSettingsTapped))
+    await store.receive(\.delegate.lockScreenSettingsRequested)
+    #expect(store.state.lockScreenGuide == nil)
+  }
+
   @Test func togglingWhileLoadingIsIgnored() async {
     var state = readyState()
     state.scheduleSync = .loading
@@ -668,8 +695,11 @@ private extension TimetableScheduleTests {
     _ state: TimetableFeature.State,
     service: some FestivalScheduleService,
     clock: TestClock<Duration> = TestClock(),
-    analytics: LockIsolated<[AnalyticsEvent]> = LockIsolated([])
+    analytics: LockIsolated<[AnalyticsEvent]> = LockIsolated([]),
+    showsLockScreenGuide: Bool = false
   ) -> TestStoreOf<TimetableFeature> {
+    // 잠금화면 안내를 이미 본 사용자가 기본이다.
+    state.$isLockScreenGuideShown.withLock { $0 = !showsLockScreenGuide }
     return TestStore(initialState: state) {
       TimetableFeature()
     } withDependencies: {

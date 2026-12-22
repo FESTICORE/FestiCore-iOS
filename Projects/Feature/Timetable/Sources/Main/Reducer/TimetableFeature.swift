@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import FestiCoreStorageInterface
 import FestiCoreAnalyticsInterface
 import FestivalDomainInterface
 import Foundation
@@ -79,6 +80,9 @@ public struct TimetableFeature {
     public var offlineMessage: String?
     public var source: String
     public var festivalID: String?
+    /// 첫 내 일정 추가 때 한 번만 띄우는 잠금화면 안내(Figma S03 B-1)
+    public var lockScreenGuide: LockScreenGuide?
+    @Shared(.lockScreenGuideShown) var isLockScreenGuideShown
     /// 상세 시트로 연 공연
     @Presents public var setDetail: TimetableSetDetailFeature.State?
     /// 타임테이블 위에 띄운 화면(내 일정 고르기)
@@ -235,6 +239,8 @@ public struct TimetableFeature {
 
   @CasePathable
   public enum View {
+    case lockScreenGuideDismissed
+    case lockScreenSettingsTapped
     case clockStarted
     case clockStopped
     case retryTapped
@@ -284,6 +290,7 @@ public struct TimetableFeature {
 
   @CasePathable
   public enum InnerAction {
+    case lockScreenToastExpired
     case notificationUpdated(NotificationStatus)
     case clockUpdated(Date)
     case scheduleLoaded(festivalID: String, requestID: Int, Result<FestivalSchedule, FestivalScheduleError>)
@@ -358,6 +365,14 @@ extension TimetableFeature {
     action: View
   ) -> Effect<Action> {
     switch action {
+    case .lockScreenGuideDismissed:
+      state.lockScreenGuide = nil
+      return .none
+
+    case .lockScreenSettingsTapped:
+      state.lockScreenGuide = nil
+      return .send(.delegate(.lockScreenSettingsRequested))
+
     case .clockStarted:
       analyticsUseCase.track(.screenView(
         screen: .timetable,
@@ -604,6 +619,10 @@ extension TimetableFeature {
     action: InnerAction
   ) -> Effect<Action> {
     switch action {
+    case .lockScreenToastExpired:
+      state.lockScreenGuide?.isToastVisible = false
+      return .none
+
     case let .notificationUpdated(status):
       state.notificationStatus = status
       return .none
@@ -671,4 +690,11 @@ extension TimetableFeature {
       return .none
     }
   }
+}
+
+/// 잠금화면 안내 시트의 표시 상태
+public struct LockScreenGuide: Equatable, Identifiable, Sendable {
+  public let id = "lockScreenGuide"
+  /// 시트 위 "내 일정에 추가됐어요" 토스트
+  public var isToastVisible = true
 }

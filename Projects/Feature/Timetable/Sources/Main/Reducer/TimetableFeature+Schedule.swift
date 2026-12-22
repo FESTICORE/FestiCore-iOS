@@ -67,7 +67,18 @@ extension TimetableFeature {
         return .none
       }
       state.mySetIDs.insert(id)
-      toast = .send(.scope(.setDetail(.presented(.async(.showScheduleToast)))))
+      if state.isLockScreenGuideShown {
+        toast = .send(.scope(.setDetail(.presented(.async(.showScheduleToast)))))
+      } else {
+        // Figma S03 B-1: 처음 한 번은 상세 시트를 내리고 잠금화면 안내를 띄운다.
+        state.$isLockScreenGuideShown.withLock { $0 = true }
+        state.setDetail = nil
+        state.lockScreenGuide = LockScreenGuide()
+        toast = .run { [clock] send in
+          try await clock.sleep(for: .seconds(2))
+          await send(.inner(.lockScreenToastExpired))
+        }
+      }
     }
     if let festivalID = state.festivalID {
       analyticsUseCase.track(.timetableAction(TimetableActionData(

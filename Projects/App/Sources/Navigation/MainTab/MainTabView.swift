@@ -78,6 +78,25 @@ struct MainTabView: View {
       }
     }
     .overlay {
+      if store.selectedTab == .timetable, store.timetableState.lockScreenGuide != nil {
+        Color.clear.fcModal(item: Binding(
+          get: { store.timetableState.lockScreenGuide },
+          set: { guide in
+            if guide == nil {
+              store.send(.timetable(.view(.lockScreenGuideDismissed)))
+            }
+          }
+        )) { _ in
+          TimetableLockScreenGuideView(
+            onConfirm: { store.send(.timetable(.view(.lockScreenGuideDismissed))) },
+            onSettings: { store.send(.timetable(.view(.lockScreenSettingsTapped))) }
+          )
+        } accessory: { guide in
+          TimetableScheduleToast(isVisible: guide.isToastVisible)
+        }
+      }
+    }
+    .overlay {
       if store.selectedTab == .my {
         Color.clear
           .fcAlert(

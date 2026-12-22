@@ -143,6 +143,8 @@ public struct ProfileFeature {
     case openPackDirections(festivalID: String, title: String)
     case settingsTapped
     case blockedListRequested
+    /// 타임테이블의 잠금화면 안내에서 연 S13 C
+    case lockScreenSettingsRequested
     /// 받은 팩이 없을 때 빈 카드의 '페스티벌 둘러보기'
     case browseFestivalsTapped
     /// More D 내 깃발 줄
@@ -357,6 +359,12 @@ extension ProfileFeature {
       ))
       state.destination = .settings(settingsState(state))
       return .none
+
+    case .lockScreenSettingsRequested:
+      if state.destination?.settings == nil {
+        state.destination = .settings(settingsState(state))
+      }
+      return .send(.destination(.presented(.settings(.view(.lockScreenTapped)))))
 
     case .blockedListRequested:
       guard state.hasSession || state.profile != nil else { return .none }

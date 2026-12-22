@@ -15,6 +15,10 @@ let project = Project.makeModule(
   dependencies: [
     .domain(.festival, .interface),
     .domain(.timetable, .interface),
+    .core(
+      .storage,
+      .interface
+    ),
     .service(
       .analytics,
       .interface
