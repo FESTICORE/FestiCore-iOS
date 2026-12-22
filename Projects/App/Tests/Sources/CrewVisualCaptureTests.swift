@@ -169,7 +169,7 @@ extension FestivalS01VisualCaptureTests {
         scheme: scheme
       )
       // Local .fig 461:22124 / 462:22209: rows54/55/55; compare geometry after 1x resampling.
-      for origin in [309, 364] {
+      for origin in [293, 348] {
         let samples = (origin - 4...origin + 4).map { y in
           let projection = crewJoinProjection(
             pixels,
@@ -263,13 +263,13 @@ extension FestivalS01VisualCaptureTests {
           name: name
         )
       }
-      // x150 has no notice text above y455; stop the edge scan before the text.
+      // x150 has no notice text above y439; stop the edge scan before the text.
       let noticeFill = crewJoinCompositedRGB(
         .fillStrong,
         over: background,
         scheme: scheme
       )
-      let noticeRows = (438...452).filter { y in
+      let noticeRows = (422...436).filter { y in
         return crewJoinProjection(
           pixels,
           x: 150,
@@ -280,7 +280,7 @@ extension FestivalS01VisualCaptureTests {
       }
       XCTAssertEqual(
         noticeRows.first,
-        443,
+        427,
         "Notice top: \(name)"
       )
       print("S08_EDGES \(name) button=\(buttonRows) notice=\(noticeRows)")

@@ -82,7 +82,7 @@ public struct TimetableLockScreenGuideView: View {
 }
 
 private extension TimetableLockScreenGuideView {
-  /// 잠금화면 라이브 활동 예시 그림. 실제 값이 아니라 안내용이다.
+  /// 잠금화면 라이브 활동 예시 그림(Figma Widget `Live Activity`). 실제 값이 아니라 안내용이다.
   var preview: some View {
     return VStack(spacing: .zero) {
       VStack(
@@ -90,26 +90,53 @@ private extension TimetableLockScreenGuideView {
         spacing: FestiCoreSpacing.paddingP4
       ) {
         Text("NOW PLAYING · 리벳 스테이지")
-          .festiCoreFont(.baseCaption2Bold)
+          .font(.pretendardFontFamily(
+            family: .Bold,
+            size: 9
+          ))
         Text("새벽세시밴드")
-          .festiCoreFont(.baseTitle1Bold)
-        Text("호락호락 · 슬램   크루 3명 슬램존 · 1명 밥")
-          .festiCoreFont(.baseCaption2Bold)
-          .opacity(0.6)
+          .font(FestiCoreDesignKitFontFamily.BagelFatOne.regular.swiftUIFont(size: 34))
+        HStack(spacing: Metric.infoSpacing) {
+          infoItem(
+            .flag16,
+            "호락호락 · 슬램"
+          )
+          infoItem(
+            .users24,
+            "크루 3명 슬램존 · 1명 밥"
+          )
+        }
       }
       .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
       .frame(
         maxWidth: .infinity,
         alignment: .leading
       )
-      .padding(FestiCoreSpacing.paddingP16)
+      .padding(
+        .horizontal,
+        FestiCoreSpacing.paddingP16
+      )
+      .padding(
+        .top,
+        Metric.bodyTopPadding
+      )
+      .frame(
+        height: Metric.bodyHeight,
+        alignment: .top
+      )
+      .overlay(alignment: .topTrailing) {
+        sparkles
+      }
       HStack {
         VStack(
           alignment: .leading,
           spacing: FestiCoreSpacing.marginM2
         ) {
           Text("다음 내 일정")
-            .festiCoreFont(.baseCaption2Bold)
+            .font(.pretendardFontFamily(
+              family: .Medium,
+              size: 10
+            ))
             .foregroundStyle(FestiCoreSemanticColor.staticalphaWhite80.color)
           Text("NIGHT CORE · 리벳 21:22")
             .festiCoreFont(.baseFootnoteBold)
@@ -117,19 +144,109 @@ private extension TimetableLockScreenGuideView {
         }
         Spacer()
         Text("12분 후")
-          .festiCoreFont(.baseTitle2Bold)
+          .font(FestiCoreDesignKitFontFamily.BagelFatOne.regular.swiftUIFont(size: 24))
           .foregroundStyle(FestiCoreSemanticColor.accentPointLime.color)
       }
       .padding(
         .horizontal,
         FestiCoreSpacing.paddingP16
       )
-      .frame(height: 48)
+      .frame(height: Metric.barHeight)
       .background(FestiCoreSemanticColor.staticInk.color)
     }
     .background(FestiCoreSemanticColor.accentPointLime.color)
     .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r24))
     .accessibilityHidden(true)
+  }
+
+  func infoItem(
+    _ icon: ImageAsset,
+    _ text: String
+  ) -> some View {
+    return HStack(spacing: FestiCoreSpacing.paddingP4) {
+      Image(asset: icon)
+        .resizable()
+        .scaledToFit()
+        .frame(
+          width: Metric.infoIconSize,
+          height: Metric.infoIconSize
+        )
+      Text(text)
+        .font(.pretendardFontFamily(
+          family: .Medium,
+          size: 11
+        ))
+        .opacity(0.6)
+    }
+  }
+
+  /// 위젯의 장식 별(24·10)
+  var sparkles: some View {
+    return ZStack(alignment: .topLeading) {
+      GuideSparkle()
+        .frame(
+          width: 24,
+          height: 24
+        )
+        .offset(x: 16)
+      GuideSparkle()
+        .frame(
+          width: 10,
+          height: 10
+        )
+        .offset(y: 28)
+    }
+    .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
+    .frame(
+      width: 40,
+      alignment: .leading
+    )
+    .padding(
+      .top,
+      FestiCoreSpacing.paddingP12
+    )
+    .padding(
+      .trailing,
+      FestiCoreSpacing.paddingP16
+    )
+  }
+
+  enum Metric {
+    static let bodyHeight: CGFloat = 108
+    static let bodyTopPadding: CGFloat = 14
+    static let barHeight: CGFloat = 48
+    static let infoSpacing: CGFloat = 14
+    static let infoIconSize: CGFloat = 13
+  }
+}
+
+/// 위젯의 `WidgetSparkle`과 같은 4꼭짓점 별. 위젯 타깃 코드는 앱 모듈에서 쓸 수 없다.
+private struct GuideSparkle: Shape {
+  func path(in rect: CGRect) -> Path {
+    let center = CGPoint(
+      x: rect.midX,
+      y: rect.midY
+    )
+    let outer = min(
+      rect.width,
+      rect.height
+    ) / 2
+    var path = Path()
+    for index in 0..<8 {
+      let radius = index.isMultiple(of: 2) ? outer : outer * 0.28
+      let angle = -CGFloat.pi / 2 + CGFloat(index) * .pi / 4
+      let point = CGPoint(
+        x: center.x + cos(angle) * radius,
+        y: center.y + sin(angle) * radius
+      )
+      if index == 0 {
+        path.move(to: point)
+      } else {
+        path.addLine(to: point)
+      }
+    }
+    path.closeSubpath()
+    return path
   }
 }
 

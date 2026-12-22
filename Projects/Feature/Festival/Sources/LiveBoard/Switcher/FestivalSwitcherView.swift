@@ -61,15 +61,6 @@ public struct FestivalSwitcherView: View {
       FestiCoreSpacing.paddingP8
     )
     .background(FestiCoreSemanticColor.backgroundElevated.color)
-    .overlay(alignment: .top) {
-      if store.showsRemovedToast {
-        FCToast(FCToast.Item(
-          icon: .bookmark16,
-          message: "내가 예매한 페스티벌에서 제외했어요"
-        ))
-        .transition(.opacity)
-      }
-    }
     .festiAnalyticsScreen(.festivalSwitcher)
   }
 }
