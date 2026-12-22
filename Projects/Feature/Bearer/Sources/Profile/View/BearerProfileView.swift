@@ -73,9 +73,6 @@ extension BearerProfileView {
             spacing: Metric.sectionSpacing
           ) {
             header
-            if store.isEditMode {
-              festivalSection()
-            }
             photoSection
             FCTextField(text: Binding(get: { store.name }, set: { send(.nameChanged($0)) }), placeholder: "예) 호락호락")
               .label("깃발 이름")
@@ -90,6 +87,16 @@ extension BearerProfileView {
               zoneSection
             }
             settingSection
+            if store.isEditMode {
+              FestiCoreSemanticColor.fillNormal.color
+                .frame(height: Metric.sectionDividerHeight)
+                .padding(
+                  .horizontal,
+                  -FestiCoreSpacing.paddingP16
+                )
+                .accessibilityHidden(true)
+              festivalSection()
+            }
             if let saveError = store.saveError {
               Text(saveError)
                 .festiCoreFont(.baseFootnoteRegular)
@@ -182,17 +189,18 @@ extension BearerProfileView {
       alignment: .leading,
       spacing: Metric.groupSpacing
     ) {
-      sectionLabel(
-        "참여 페스티벌",
-        count: nil
-      )
+      Text("이 깃발로 참여하는 페스티벌")
+        .festiCoreFont(.baseBodyBold)
+        .festiCoreLineBox(.baseBodyBold)
+        .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+        .accessibilityAddTraits(.isHeader)
       BearerZoneButton(
         name: store.festivalDisplayTitle,
         isSelected: true
       ) {}
+      .festivalStyle()
       .allowsHitTesting(false)
-      .accessibilityHint("참여 페스티벌은 바꿀 수 없어요")
-      helper("참여 페스티벌은 바꿀 수 없어요. 다른 페스티벌 깃발은 마이 > '다른 페스티벌 깃발 만들기'에서 새로 만들어요.")
+      helper("깃발 이름·사진이 다르면 마이 > 새 깃발 등록하기에서 따로 만들어요.")
     }
   }
 
@@ -471,6 +479,7 @@ extension BearerProfileView {
 
   private enum Metric {
     /// Figma S10 Contents 섹션 사이
+    static let sectionDividerHeight: CGFloat = 8
     static let sectionSpacing: CGFloat = 28
     /// 라벨·내용·안내 사이(성향 태그·주로 있는 존·오늘 계획)
     static let groupSpacing: CGFloat = 12

@@ -25,10 +25,13 @@ extension FCAlertState where Action == FCAlertAction {
   }
 
   /// 원래 기수의 깃발 삭제 확인. 깃발 상세와 같은 문구다.
-  static func bearerDeleteFlag() -> FCAlertState<FCAlertAction> {
+  static func bearerDeleteFlag(
+    name: String,
+    followerCount: Int
+  ) -> FCAlertState<FCAlertAction> {
     return .alert(
-      title: "깃발을 삭제할까요?",
-      message: "팔로워와 공동 기수 연결이 모두 지워지고 되돌릴 수 없어요.",
+      title: "\(name) 깃발을 삭제할까요?",
+      message: "팔로워 \(followerCount.formatted())명과 오늘 계획이 함께 사라지고\n되돌릴 수 없어요.",
       confirmTitle: "삭제",
       style: .destructiveConfirmation
     )

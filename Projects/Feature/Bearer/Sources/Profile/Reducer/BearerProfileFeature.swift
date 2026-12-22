@@ -79,6 +79,9 @@ public struct BearerProfileFeature {
     public var isSaving = false
     public var isInviting = false
     public var isDeletePending = false
+    /// 삭제 확인 문구에 쓰는 저장된 이름과 팔로워 수
+    var savedName = ""
+    var followerCount = 0
     /// 저장을 마치면 완료 화면(E)을 보여 준다.
     public var savedProfile: BearerFlagProfile?
     @Presents public var destination: Destination.State?
@@ -271,6 +274,8 @@ extension BearerProfileFeature.State {
 
   /// 코드 등록 직후 서버가 붙인 임시 이름(`새 깃발 …`)과 기본 태그는 빈 입력으로 보여 준다.
   mutating func apply(_ profile: BearerFlagProfile) {
+      savedName = profile.name
+      followerCount = profile.followerCount
     let isPlaceholder = isNewBearer && profile.name.hasPrefix("새 깃발 ")
     name = isPlaceholder ? "" : profile.name
     bio = profile.bio ?? ""
@@ -335,7 +340,10 @@ extension BearerProfileFeature {
 
     case .deleteTapped:
       guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
-      state.deleteAlert = .bearerDeleteFlag()
+      state.deleteAlert = .bearerDeleteFlag(
+        name: state.savedName,
+        followerCount: state.followerCount
+      )
       return .none
 
     case .saveTapped:

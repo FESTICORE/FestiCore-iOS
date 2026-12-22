@@ -443,10 +443,12 @@ extension FestivalFlagDetailFeature {
 
     case .editProfileTapped:
       state.isOverflowPresented = false
-      guard state.showsDeleteMenu, let festivalID = state.boardFestivalID else { return .none }
+      // 원래 기수와 공동 기수 모두 연다. 고칠 수 있는 항목은 수정 화면이 정한다.
+      guard state.showsBearerBoardButton, let festivalID = state.boardFestivalID else { return .none }
       return .send(.delegate(.profileEditRequested(
         festivalID: festivalID,
-        flagID: state.flagID
+        flagID: state.flagID,
+        isOwner: state.isOwner
       )))
 
     case .deleteTapped:

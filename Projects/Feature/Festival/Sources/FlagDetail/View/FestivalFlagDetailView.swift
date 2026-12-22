@@ -396,13 +396,15 @@ private extension FestivalFlagDetailView {
               icon: .shareNodes
             )
           }
-          if store.showsDeleteMenu {
+          if store.showsBearerBoardButton {
             Button { send(.editProfileTapped) } label: {
               overflowRow(
                 "깃발 프로필 수정",
                 icon: .gear24
               )
             }
+          }
+          if store.showsDeleteMenu {
             FestiCoreSemanticColor.lineNormal.color
               .frame(height: Metric.overflowBorder)
             Button { AnalyticsScreen.flagDetail.trackAction(.delete) { send(.deleteTapped) } } label: {

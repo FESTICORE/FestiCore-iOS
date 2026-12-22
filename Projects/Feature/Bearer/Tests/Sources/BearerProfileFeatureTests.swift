@@ -493,7 +493,11 @@ struct BearerProfileFeatureTests {
       })
     }
 
-    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag(
+        name: BearerSample.profile.name,
+        followerCount: BearerSample.profile.followerCount
+      )
+    }
     await store.send(.deleteAlert(.presented(.confirmTapped))) {
       $0.deleteAlert = nil
       $0.isDeletePending = true
@@ -510,7 +514,11 @@ struct BearerProfileFeatureTests {
       BearerProfileFeature()
     }
 
-    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag(
+        name: BearerSample.profile.name,
+        followerCount: BearerSample.profile.followerCount
+      )
+    }
     await store.send(.deleteAlert(.presented(.cancelTapped))) { $0.deleteAlert = nil }
   }
 
@@ -529,7 +537,11 @@ struct BearerProfileFeatureTests {
         $0.bearerUseCase = BearerUseCaseStub(deleteFlag: { _ in throw error })
       }
 
-      await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+      await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag(
+        name: BearerSample.profile.name,
+        followerCount: BearerSample.profile.followerCount
+      )
+    }
       await store.send(.deleteAlert(.presented(.confirmTapped))) {
         $0.deleteAlert = nil
         $0.isDeletePending = true

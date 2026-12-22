@@ -226,14 +226,15 @@ extension MainTabCoordinator {
 
     case let .delegate(.profileEditRequested(
       festivalID,
-      flagID
+      flagID,
+      isOwner
     )):
       state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
         festivalID: festivalID,
         flagID: flagID,
         viewerUserID: state.authFlow.verifiedUserID,
         opensBoard: false,
-        isOwner: true
+        isOwner: isOwner
       )
       return .send(.selectTab(.my))
 
@@ -279,31 +280,15 @@ extension MainTabCoordinator {
     case .profile(.delegate(.bearerRequested)):
       return handleBearerRequested(state: &state)
 
-    case let .profile(.delegate(.bearerProfileRequested(
-      festivalID,
-      flagID,
-      isOwner
-    ))):
-      state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
-        festivalID: festivalID,
-        flagID: flagID,
-        viewerUserID: state.authFlow.verifiedUserID,
-        opensBoard: false,
-        isOwner: isOwner
+    case let .profile(.delegate(.flagDetailRequested(flagID))):
+      // Figma 마이 D: 깃발 줄은 상세(S05 J)를 연다. 상세는 깃발 탭 경로에 있다.
+      return .concatenate(
+        .send(.selectTab(.flag)),
+        .send(.flagCoordinator(.navigation(.showDetail(
+          flagID: flagID,
+          context: flagDetailContext(state)
+        ))))
       )
-      return .none
-
-    case let .profile(.delegate(.bearerBoardRequested(
-      festivalID,
-      flagID
-    ))):
-      state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
-        festivalID: festivalID,
-        flagID: flagID,
-        viewerUserID: state.authFlow.verifiedUserID,
-        opensBoard: true
-      )
-      return .none
 
     case .profile(.delegate(.festivalListRequested)):
       return handleDeeplink(

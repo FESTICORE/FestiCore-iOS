@@ -54,12 +54,21 @@ public struct BearerRegisterFeature {
 
     public init() {}
 
+    /// Figma S10: 내 팩 3개와 다른 페스티벌 3개까지 먼저 보인다.
+    public var visibleReceived: [BearerFestivalOption] {
+      return showsAllUpcoming ? received : Array(received.prefix(BearerRegisterFeature.upcomingPreviewCount))
+    }
+
     public var visibleUpcoming: [BearerFestivalOption] {
       return showsAllUpcoming ? upcoming : Array(upcoming.prefix(BearerRegisterFeature.upcomingPreviewCount))
     }
 
     public var canShowMore: Bool {
-      return !showsAllUpcoming && upcoming.count > BearerRegisterFeature.upcomingPreviewCount
+      return !showsAllUpcoming
+        && max(
+          received.count,
+          upcoming.count
+        ) > BearerRegisterFeature.upcomingPreviewCount
     }
 
     public var isEmpty: Bool {

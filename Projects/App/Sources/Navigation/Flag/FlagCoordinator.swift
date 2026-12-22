@@ -82,7 +82,8 @@ struct FlagCoordinator {
     )
     case profileEditRequested(
       festivalID: String,
-      flagID: String
+      flagID: String,
+      isOwner: Bool
     )
   }
 
@@ -253,12 +254,14 @@ extension FlagCoordinator {
       id: _,
       action: .detail(.delegate(.profileEditRequested(
         festivalID,
-        flagID
+        flagID,
+        isOwner
       )))
     ):
       return .send(.delegate(.profileEditRequested(
         festivalID: festivalID,
-        flagID: flagID
+        flagID: flagID,
+        isOwner: isOwner
       )))
 
     // MARK: 기수 보드
