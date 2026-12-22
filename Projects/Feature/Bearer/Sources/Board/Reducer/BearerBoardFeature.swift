@@ -35,6 +35,8 @@ public struct BearerBoardFeature {
     public var current: Current?
     /// 쉬는 중에서 다시 시작할 때 쓰는 마지막 활동
     public var lastActivity: BearerActivity?
+    /// 종료한 카드에 "마지막 위치"로 보여 줄 위치
+    public var lastSpot: BearerZoneSpot?
 
     /// 아직 서버에 반영하지 못한 변경. 대기열(BearerStatusOutbox)의 목록을 비춘다.
     public var pending: [BearerStatusRequest] = []
@@ -113,7 +115,6 @@ public struct BearerBoardFeature {
     case zoneTapped
     case activityTapped
     case restTapped
-    case resumeTapped
     case endTapped
     case raiseTapped
     case restartTapped
@@ -232,6 +233,54 @@ extension BearerBoardFeature.State {
     }
   }
 
+  /// Figma S09 지금 카드의 보조 줄
+  public func cardDetail(now: Date) -> String {
+    guard let current else { return "" }
+    let time = Self.relativeText(
+      current.updatedAt,
+      now: now
+    )
+    let ago = time == "방금" ? time : "\(time)에"
+    let waiting = isOffline && !pending.isEmpty ? "전송 대기 중 · 연결되면 바로 올라가요" : nil
+    switch current.lifecycle {
+    case .scheduled:
+      return "아직 올리지 않았어요 · 팔로워 \((board?.followerCount ?? 0).formatted())명이 기다려요"
+    case .ended:
+      let place = lastSpot.flatMap(name(of:)).map { "마지막 위치 · \($0)" }
+      return [place, time].compactMap { $0 }.joined(separator: " · ")
+    case .resting:
+      return "쉬는 중 · " + (waiting ?? "\(time) · 팔로워에게 쉬는 중으로 보여요")
+    case .active:
+      let who = changedByOtherBearer.map { "\(Self.nickname(of: $0).withIga) " } ?? ""
+      return [current.activity?.title, waiting ?? "\(who)\(ago) 올렸어요"].compactMap { $0 }.joined(separator: " · ")
+    }
+  }
+
+  static func nickname(of bearer: BearerCoBearer) -> String {
+    return bearer.nickname.isEmpty ? "공동 기수" : bearer.nickname
+  }
+
+  static func relativeText(
+    _ date: Date?,
+    now: Date
+  ) -> String {
+    guard let date else { return "방금" }
+    let seconds = max(
+      0,
+      now.timeIntervalSince(date)
+    )
+    if seconds < 60 { return "방금" }
+    if seconds < 3600 { return "\(Int(seconds / 60))분 전" }
+    return "\(Int(seconds / 3600))시간 전"
+  }
+
+  private func name(of spot: BearerZoneSpot) -> String? {
+    switch spot {
+    case .zone(let id): return zoneName(for: id)
+    case .label(let label): return label
+    }
+  }
+
   /// 다른 공동 기수가 마지막으로 바꿨으면 그 기수
   public var changedByOtherBearer: BearerCoBearer? {
     guard let updatedBy = current?.updatedBy, updatedBy.userID != viewerUserID else { return nil }
@@ -291,6 +340,13 @@ extension BearerBoardFeature {
       guard let current = state.current, current.lifecycle == .active || current.lifecycle == .resting else {
         return .none
       }
+      // 쉬는 중의 "활동"은 마지막 활동으로 바로 다시 시작한다.
+      if current.lifecycle == .resting, let activity = state.lastActivity {
+        return enqueue(
+          &state,
+          .activity(activity)
+        )
+      }
       state.sheet = .changeActivity
       state.destination = .activityPicker(.init(selected: current.activity ?? state.lastActivity))
       return .none
@@ -298,15 +354,6 @@ extension BearerBoardFeature {
     case .restTapped:
       guard state.current?.lifecycle == .active else { return .none }
       return enqueue(&state, .rest)
-
-    case .resumeTapped:
-      guard state.current?.lifecycle == .resting else { return .none }
-      if let activity = state.lastActivity {
-        return enqueue(&state, .activity(activity))
-      }
-      state.sheet = .changeActivity
-      state.destination = .activityPicker(.init(selected: nil))
-      return .none
 
     case .endTapped:
       guard let lifecycle = state.current?.lifecycle, lifecycle != .ended else { return .none }
@@ -591,7 +638,9 @@ extension BearerBoardFeature {
     state.pending.append(request)
     state.errorMessage = nil
     if var current = state.current {
+      state.lastSpot = current.spot ?? state.lastSpot
       apply(change, to: &current, at: request.clientAt)
+      state.lastSpot = current.spot ?? state.lastSpot
       state.current = current
     }
     if case .activity(let activity) = change { state.lastActivity = activity }
@@ -643,14 +692,15 @@ extension BearerBoardFeature {
   private func adopt(_ status: BearerFlagStatus, into state: inout State) {
     state.current = Current(status)
     if let activity = status.activity { state.lastActivity = activity }
+    state.lastSpot = state.current?.spot ?? state.lastSpot
   }
 
   private func checkTitle(for change: BearerStatusChange, state: State) -> String {
     switch change {
     case .start: return "깃발을 올렸어요"
     case .restart: return "깃발을 다시 올렸어요"
-    case .move(.zone(let zoneID)): return "\((state.zoneName(for: zoneID) ?? "새 존").withEuro) 바뀌었어요"
-    case .move(.label(let label)): return "\(label.withEuro) 바뀌었어요"
+    case .move(.zone(let zoneID)): return "\((state.zoneName(for: zoneID) ?? "새 존").withEuro) 바꿨어요"
+    case .move(.label(let label)): return "\(label.withEuro) 바꿨어요"
     case .activity(let activity): return "\(activity.title.withEuro) 바뀌었어요"
     case .rest: return "쉬는 중으로 바뀌었어요"
     case .end: return "오늘 깃발을 내렸어요"

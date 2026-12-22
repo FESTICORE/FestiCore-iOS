@@ -76,6 +76,7 @@ struct BearerBoardFeatureTests {
       $0.lastSyncedAt = now
       $0.current = BearerBoardFeature.Current(board.status)
       $0.lastActivity = .slam
+      $0.lastSpot = $0.current?.spot
     }
     #expect(store.state.zoneName(for: "zone_a") == "리벳 스테이지 앞 왼쪽")
     await store.send(.view(.onDisappear))
@@ -122,6 +123,7 @@ struct BearerBoardFeatureTests {
       $0.pending = [request]
       $0.current?.lifecycle = .resting
       $0.current?.activity = nil
+      $0.lastSpot = $0.current?.spot
       $0.checkSequence = 1
       $0.check = .init(id: 1, title: "쉬는 중으로 바뀌었어요", message: "팔로워에게 알렸어요")
     }
@@ -371,12 +373,34 @@ struct BearerBoardFeatureTests {
     }
     store.exhaustivity = .off(showSkippedAssertions: false)
 
-    await store.send(.view(.resumeTapped)) {
+    await store.send(.view(.activityTapped)) {
       $0.current?.lifecycle = .active
       $0.current?.activity = .train
       $0.pending = [BearerStatusRequest(change: .activity(.train), idempotencyKey: "key-1", clientAt: now)]
     }
     await store.skipInFlightEffects()
+  }
+
+  @Test("지금 카드의 보조 줄은 올린 사람과 전송 대기를 알려 준다")
+  func cardDetail() {
+    let other = BearerCoBearer(
+      userID: "usr_co",
+      nickname: "민지"
+    )
+    var state = loaded(board(
+      .active,
+      updatedBy: other
+    ))
+    state.current?.activity = .sing
+    state.current?.updatedAt = now
+    #expect(state.cardDetail(now: now.addingTimeInterval(60)) == "떼창 · 민지가 1분 전에 올렸어요")
+    state.isOffline = true
+    state.pending = [BearerStatusRequest(
+      change: .rest,
+      idempotencyKey: "key-1",
+      clientAt: now
+    )]
+    #expect(state.cardDetail(now: now) == "떼창 · 전송 대기 중 · 연결되면 바로 올라가요")
   }
 
   @Test("다른 공동 기수가 바꿨을 때만 바꾼 사람을 보인다")

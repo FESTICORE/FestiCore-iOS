@@ -32,7 +32,7 @@ public struct BearerBoardView: View {
       ) {
         topRow
         if store.isOffline {
-          FCOfflineBadge("오프라인 · \(relativeText(store.lastSyncedAt, now: timeline.date)) 정보")
+          FCOfflineBadge("오프라인 · \(BearerBoardFeature.State.relativeText(store.lastSyncedAt, now: timeline.date)) 정보")
         }
         if let current = store.current, let board = store.board {
           content(
@@ -143,7 +143,10 @@ private extension BearerBoardView {
         board: board,
         now: now
       )
-      boardBody(current)
+      boardBody(
+        current,
+        now: now
+      )
       FCBearerFooter(queuedCount: store.pending.count)
     }
   }
@@ -219,45 +222,119 @@ private extension BearerBoardView {
           in: Circle()
         )
         .accessibilityHidden(true)
-      Text("\(other.nickname.isEmpty ? "공동 기수" : other.nickname)".withIga + " \(changedTimeText(current.updatedAt, now: now)) 바꿨어요")
+      Text(BearerBoardFeature.State.nickname(of: other).withIga + " \(changedTimeText(current.updatedAt, now: now)) 바꿨어요")
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
     }
   }
 
-  // Figma Body: 위 8pt·아래 4pt 여백, 남은 높이를 타일·CTA가 채운다.
-  func boardBody(_ current: BearerBoardFeature.Current) -> some View {
-    return VStack(spacing: FestiCoreSpacing.marginM12) {
-      Group {
-        switch current.lifecycle {
-        case .scheduled:
-          FCBearerCTA(.start) { AnalyticsScreen.bearerBoard.trackAction(.start) { send(.raiseTapped) } }
-            .frame(maxHeight: .infinity)
-        case .ended:
-          restartCTA
-            .frame(maxHeight: .infinity)
-        case .active, .resting:
-          tiles(current)
+  // Figma Body: 위 8pt·아래 4pt 여백. 작은 화면에서는 스크롤한다.
+  func boardBody(
+    _ current: BearerBoardFeature.Current,
+    now: Date
+  ) -> some View {
+    return ScrollView {
+      VStack(spacing: FestiCoreSpacing.paddingP16) {
+        nowCard(
+          current,
+          now: now
+        )
+        if current.lifecycle == .active || current.lifecycle == .resting {
+          statusGroup(current)
+        }
+        if let message = store.errorMessage {
+          errorRow(message)
         }
       }
-      if let message = store.errorMessage {
-        errorRow(message)
+      .padding(
+        .horizontal,
+        FestiCoreSpacing.paddingP16
+      )
+      .padding(
+        .top,
+        FestiCoreSpacing.paddingP8
+      )
+      .padding(
+        .bottom,
+        FestiCoreSpacing.paddingP4
+      )
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(maxHeight: .infinity)
+  }
+
+  @ViewBuilder
+  func nowCard(
+    _ current: BearerBoardFeature.Current,
+    now: Date
+  ) -> some View {
+    let detail = store.state.cardDetail(now: now)
+    switch current.lifecycle {
+    case .active, .resting:
+      BearerNowCard(
+        style: .circle,
+        label: "지금 위치",
+        title: store.state.placeName(of: current) ?? "존 고르기",
+        detail: detail,
+        hint: "누르면 존을 고르고 바로 팔로워에게 알려요"
+      ) {
+        AnalyticsScreen.bearerBoard.trackAction(.openZone) { send(.zoneTapped) }
+      }
+    case .scheduled:
+      BearerNowCard(
+        style: .ready,
+        label: "시작 전",
+        title: "오늘 깃발을 올려볼까요?",
+        detail: detail,
+        hint: "올리면 팔로워에게 알림이 가요"
+      ) {
+        AnalyticsScreen.bearerBoard.trackAction(.start) { send(.raiseTapped) }
+      }
+    case .ended:
+      BearerNowCard(
+        style: .ended,
+        label: "오늘 활동",
+        title: "오늘 깃발을 내렸어요",
+        detail: detail,
+        hint: store.state.restartUsedToday
+          ? "오늘은 이미 다시 시작했어요\n내일 다시 올릴 수 있어요"
+          : "오늘 1번 더 시작할 수 있어요\n공연 끝나고 2시간 뒤 자동으로 내려가요"
+      ) {
+        AnalyticsScreen.bearerBoard.trackAction(.restart) { send(.restartTapped) }
+      }
+      .isActionEnabled(!store.state.restartUsedToday)
+    }
+  }
+
+  // Figma Status Group: 제목과 보조 칸 사이 12pt, 칸 사이 8pt
+  func statusGroup(_ current: BearerBoardFeature.Current) -> some View {
+    let isResting = current.lifecycle == .resting
+    return VStack(
+      alignment: .leading,
+      spacing: FestiCoreSpacing.marginM12
+    ) {
+      Text("지금 뭐 하고 있나요?")
+        .festiCoreFont(.baseFootnoteMedium)
+        .festiCoreLineBox(.baseFootnoteMedium)
+        .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
+      HStack(spacing: FestiCoreSpacing.marginM8) {
+        FCBigButton("활동") {
+          AnalyticsScreen.bearerBoard.trackAction(isResting ? .resume : .openActivity) { send(.activityTapped) }
+        }
+        .size(.compact)
+        .isSelected(!isResting)
+        FCBigButton("쉬는 중") {
+          AnalyticsScreen.bearerBoard.trackAction(.pause) { send(.restTapped) }
+        }
+        .size(.compact)
+        .isSelected(isResting)
+        FCBigButton("종료") {
+          AnalyticsScreen.bearerBoard.trackAction(.stop) { send(.endTapped) }
+        }
+        .size(.compact)
       }
     }
-    .padding(
-      .horizontal,
-      FestiCoreSpacing.paddingP16
-    )
-    .padding(
-      .top,
-      FestiCoreSpacing.paddingP8
-    )
-    .padding(
-      .bottom,
-      FestiCoreSpacing.paddingP4
-    )
-    .frame(maxHeight: .infinity)
   }
 
   func errorRow(_ message: String) -> some View {
@@ -274,77 +351,6 @@ private extension BearerBoardView {
           .style(.secondary)
           .size(.medium)
       }
-    }
-  }
-
-  func tiles(_ current: BearerBoardFeature.Current) -> some View {
-    let isResting = current.lifecycle == .resting
-    return Grid(
-      horizontalSpacing: FestiCoreSpacing.marginM12,
-      verticalSpacing: FestiCoreSpacing.marginM12
-    ) {
-      GridRow {
-        FCBigButton(
-          "존",
-          sub: store.state.placeName(of: current) ?? "존 고르기",
-          icon: .locationDot20
-        ) {
-          AnalyticsScreen.bearerBoard.trackAction(.openZone) { send(.zoneTapped) }
-        }
-        FCBigButton(
-          "활동",
-          sub: (current.activity ?? store.lastActivity)?.title ?? "활동 고르기",
-          icon: .music24
-        ) {
-          AnalyticsScreen.bearerBoard.trackAction(.openActivity) { send(.activityTapped) }
-        }
-        .isSelected(!isResting)
-      }
-      GridRow {
-        if isResting {
-          FCBigButton(
-            "다시 시작",
-            sub: "활동 중으로 돌아가요",
-            icon: .clock20
-          ) {
-            AnalyticsScreen.bearerBoard.trackAction(.resume) { send(.resumeTapped) }
-          }
-          .isSelected(true)
-        } else {
-          FCBigButton(
-            "쉬는 중",
-            sub: "탭 한 번",
-            icon: .clock20
-          ) {
-            AnalyticsScreen.bearerBoard.trackAction(.pause) { send(.restTapped) }
-          }
-        }
-        FCBigButton(
-          "종료",
-          sub: "오늘 깃발 내리기",
-          icon: .circleXmark
-        ) {
-          AnalyticsScreen.bearerBoard.trackAction(.stop) { send(.endTapped) }
-        }
-      }
-    }
-    .frame(maxHeight: .infinity)
-  }
-
-  @ViewBuilder
-  var restartCTA: some View {
-    if store.restartUsedToday {
-      FCBearerCTA(.restart) {}
-        .copy(.init(
-          title: "오늘 깃발을 내렸어요",
-          buttonTitle: "다시 시작하기",
-          caption: "오늘은 이미 다시 시작했어요",
-          note: "내일 다시 올릴 수 있어요"
-        ))
-        .disabled(true)
-        .opacity(FestiCoreState.disabledOpacity)
-    } else {
-      FCBearerCTA(.restart) { AnalyticsScreen.bearerBoard.trackAction(.restart) { send(.restartTapped) } }
     }
   }
 
@@ -378,7 +384,7 @@ private extension BearerBoardView {
     _ current: BearerBoardFeature.Current,
     now: Date
   ) -> String {
-    let time = relativeText(
+    let time = BearerBoardFeature.State.relativeText(
       current.updatedAt,
       now: now
     )
@@ -394,25 +400,11 @@ private extension BearerBoardView {
     }
   }
 
-  func relativeText(
-    _ date: Date?,
-    now: Date
-  ) -> String {
-    guard let date else { return "방금" }
-    let seconds = max(
-      0,
-      now.timeIntervalSince(date)
-    )
-    if seconds < 60 { return "방금" }
-    if seconds < 3600 { return "\(Int(seconds / 60))분 전" }
-    return "\(Int(seconds / 3600))시간 전"
-  }
-
   func changedTimeText(
     _ date: Date,
     now: Date
   ) -> String {
-    let text = relativeText(
+    let text = BearerBoardFeature.State.relativeText(
       date,
       now: now
     )
