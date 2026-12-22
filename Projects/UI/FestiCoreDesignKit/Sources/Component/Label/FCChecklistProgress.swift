@@ -63,7 +63,7 @@ private extension FCChecklistProgress {
 
 private extension FCChecklistProgress {
   enum Metric {
-    static let spacing: CGFloat = 10
+    static let spacing: CGFloat = 12
     static let trackHeight: CGFloat = 6
   }
 }

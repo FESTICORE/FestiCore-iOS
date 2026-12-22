@@ -400,7 +400,7 @@ private extension FestivalCrewJoinView {
 
   enum Metric {
     static let horizontalPadding: CGFloat = 20
-    static let topPadding: CGFloat = 40
+    static let topPadding: CGFloat = 24
     static let badgeSize: CGFloat = 72
     static let iconSize: CGFloat = 24
     static let rowHeight: CGFloat = 55

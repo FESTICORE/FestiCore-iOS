@@ -722,7 +722,7 @@ private extension FestivalCrewView {
   enum Metric {
     static let refreshInterval: TimeInterval = 30
     static let summaryHeight: CGFloat = 40
-    static let statusSpacing: CGFloat = 10
+    static let statusSpacing: CGFloat = 12
     static let emptyBadgeSize: CGFloat = 48
     static let emptyIconSize: CGFloat = 24
     static let skeletonHeight: CGFloat = 322

@@ -69,7 +69,7 @@ private extension OnboardingView {
     )
   }
 
-  /// Figma Onboarding Contents의 그림·문구: 간격 32, 좌우 24·위 24
+  /// Figma Onboarding Contents의 그림·문구: 간격 24, 좌우 24·위 24
   func pageContents(
     at index: Int,
     size: CGSize
@@ -94,7 +94,7 @@ private extension OnboardingView {
           .resizable()
           .scaledToFit()
           .frame(maxWidth: .infinity)
-          // Figma Onboarding 그림 431 = 화면 높이 - (상단 52 + 위 24 + 간격 32 + 문구 140 + 간격 32 + 점 8 + 아래 40)
+          // Figma Onboarding 그림 431 = 화면 높이 - (상단 52 + 위 24 + 간격 24 + 문구 140 + 간격 24 + 점 8 + 아래 24)
           .frame(height: min(
             Metric.visualMaxHeight,
             max(
@@ -141,7 +141,7 @@ private extension OnboardingView {
     )
   }
 
-  /// Figma Onboarding 페이지 점: 8×8, 간격 8, 문구와 32 · 아래 40. 넘기면 현재 점만 바뀐다.
+  /// Figma Onboarding 페이지 점: 8×8, 간격 8, 문구와 24 · 아래 24. 넘기면 현재 점만 바뀐다.
   var pageIndicator: some View {
     return HStack(spacing: 8) {
       ForEach(
@@ -180,8 +180,8 @@ private extension OnboardingView {
 
 private extension OnboardingView {
   enum Metric {
-    static let contentSpacing: CGFloat = 32
-    static let bottomPadding: CGFloat = 40
+    static let contentSpacing: CGFloat = 24
+    static let bottomPadding: CGFloat = 24
     static let visualMaxHeight: CGFloat = 431
     static let visualMinHeight: CGFloat = 200
     static let nonVisualHeight: CGFloat = 328

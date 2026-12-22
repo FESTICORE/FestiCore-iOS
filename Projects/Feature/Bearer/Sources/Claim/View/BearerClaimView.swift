@@ -140,7 +140,7 @@ extension BearerClaimView {
   }
 
   private enum Metric {
-    static let sectionSpacing: CGFloat = 32
+    static let sectionSpacing: CGFloat = 24
     static let noticeSpacing: CGFloat = 6
   }
 }

@@ -480,11 +480,11 @@ extension BearerProfileView {
   private enum Metric {
     /// Figma S10 Contents 섹션 사이
     static let sectionDividerHeight: CGFloat = 8
-    static let sectionSpacing: CGFloat = 28
+    static let sectionSpacing: CGFloat = 24
     /// 라벨·내용·안내 사이(성향 태그·주로 있는 존·오늘 계획)
     static let groupSpacing: CGFloat = 12
     /// Figma S10-E 히어로와 미리보기 사이
-    static let doneSectionSpacing: CGFloat = 40
+    static let doneSectionSpacing: CGFloat = 24
   }
 }
 

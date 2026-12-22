@@ -34,7 +34,10 @@ public struct FCBearerPrompt: View {
           .frame(width: Metric.flagSize, height: Metric.flagSize)
           .background(FestiCoreSemanticColor.staticInk.color, in: Circle())
           .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: FestiCoreSpacing.marginM2) {
+        VStack(
+          alignment: .leading,
+          spacing: FestiCoreSpacing.marginM4
+        ) {
           // Figma Bearer Prompt: 제목 15/22·설명 12/16, 높이 64
           Text(title)
             .festiCoreFont(.baseSubheadlineBold)

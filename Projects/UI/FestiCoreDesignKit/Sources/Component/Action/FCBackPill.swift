@@ -47,8 +47,8 @@ public struct FCBackPill: View {
 private extension FCBackPill {
   enum Metric {
     static let iconSize: CGFloat = 16
-    static let leadingPadding: CGFloat = 10
-    static let trailingPadding: CGFloat = 14
+    static let leadingPadding: CGFloat = 12
+    static let trailingPadding: CGFloat = 16
   }
 }
 

@@ -122,7 +122,7 @@ private extension FestivalSwitcherView {
           .accessibilityHidden(true)
         VStack(
           alignment: .leading,
-          spacing: FestiCoreSpacing.marginM2
+          spacing: FestiCoreSpacing.marginM4
         ) {
           Text(festival.name)
             .festiCoreFont(.baseCalloutMedium)

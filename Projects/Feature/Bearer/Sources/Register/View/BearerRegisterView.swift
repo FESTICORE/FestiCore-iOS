@@ -482,9 +482,9 @@ private extension BearerRegisterView {
   enum Metric {
     /// Figma S14 D Contents 섹션 사이(S10과 같다)
     static let sectionDividerHeight: CGFloat = 8
-    static let sectionSpacing: CGFloat = 28
+    static let sectionSpacing: CGFloat = 24
     static let groupSpacing: CGFloat = 12
-    static let doneSectionSpacing: CGFloat = 40
+    static let doneSectionSpacing: CGFloat = 24
   }
 }
 
