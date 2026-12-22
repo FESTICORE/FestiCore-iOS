@@ -510,9 +510,10 @@ extension BearerBoardFeature {
         state.loadFailed = true
         state.errorMessage = Self.loadMessage(for: error)
       } else {
-        state.isOffline = error == .offline
-        // 저장본으로 연 화면은 보낼 것이 없어도 연결이 돌아오면 다시 읽어야 한다.
-        if state.isRestored, error == .offline { return reloadLater() }
+        // 저장본으로 연 화면은 서버 일시 오류에도 옛 정보임을 알리고, 보낼 것이 없어도 다시 읽는다.
+        let shouldRetry = state.isRestored && (error == .offline || error == .unavailable)
+        state.isOffline = error == .offline || shouldRetry
+        if shouldRetry { return reloadLater() }
       }
       return .none
 
@@ -756,6 +757,7 @@ extension BearerBoardFeature {
         at: request.clientAt
       )
       state.lastSpot = current.spot ?? state.lastSpot
+      if case .restart = request.change { state.board?.restartUsedToday = true }
     }
     state.current = current
   }

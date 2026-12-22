@@ -892,7 +892,7 @@ struct BearerBoardFeatureTests {
     await store.skipInFlightEffects()
   }
 
-  @Test("저장본으로 연 뒤 두 번 더 실패해도 연결되면 다시 읽고, 배지 시각은 서버와 맞춘 때를 쓴다")
+  @Test("저장본으로 연 뒤 오프라인·서버 일시 오류로 실패해도 연결되면 다시 읽고, 배지 시각은 서버와 맞춘 때를 쓴다")
   func restoredBoardKeepsRetrying() async {
     let clock = TestClock()
     let server = board(.resting)
@@ -921,7 +921,7 @@ struct BearerBoardFeatureTests {
         fetchFestival: { _ in throw BearerError.offline },
         fetchBoard: { _ in
           attempts.withValue { $0 += 1 }
-          if attempts.value < 3 { throw BearerError.offline }
+          if attempts.value < 3 { throw attempts.value == 1 ? BearerError.offline : BearerError.unavailable }
           return server
         }
       )
@@ -934,6 +934,7 @@ struct BearerBoardFeatureTests {
     for _ in 0 ..< 2 {
       await clock.advance(by: .seconds(5))
       await store.receive(\.inner.loadFailed)
+      #expect(store.state.isOffline)
     }
     await clock.advance(by: .seconds(5))
     await store.receive(\.inner.loaded)
