@@ -18,6 +18,7 @@ public struct FCFlagHero<Background: View>: View {
   private var onFollow: () -> Void
   private var background: Background
   private(set) var isFollowEnabled = true
+  private(set) var isMine = false
 
   public init(
     name: String,
@@ -65,8 +66,12 @@ public struct FCFlagHero<Background: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         FCHeroFollowButton(
-          isFollowing: isFollowing,
+          isFollowing: isFollowing && !isMine,
           action: onFollow
+        )
+        .titles(
+          follow: isMine ? "기수 보드" : "팔로우",
+          following: "팔로잉"
         )
         .disabled(!isFollowEnabled)
         .opacity(isFollowEnabled ? 1 : Metric.disabledOpacity)
@@ -106,6 +111,17 @@ public struct FCFlagHero<Background: View>: View {
         )
         .padding(FestiCoreSpacing.paddingP16)
     }
+    // Figma S05 J: 내 깃발은 사진 왼쪽 위에 "내 깃발" 칩을 둔다.
+    .overlay(alignment: .topLeading) {
+      if isMine {
+        FCStatusChip(.mine)
+          .environment(
+            \.colorScheme,
+            .light
+          )
+          .padding(FestiCoreSpacing.paddingP16)
+      }
+    }
     .background {
       ZStack {
         background
@@ -123,6 +139,13 @@ public struct FCFlagHero<Background: View>: View {
 // MARK: - 체이닝 설정
 
 public extension FCFlagHero {
+  /// 내 깃발이면 "내 깃발" 칩과 "기수 보드" 버튼을 보인다. 버튼 action은 `onFollow`를 그대로 쓴다.
+  func mine(_ isMine: Bool) -> Self {
+    var copy = self
+    copy.isMine = isMine
+    return copy
+  }
+
   /// 팔로우 버튼만 끈 사본을 돌려준다. 오프라인·요청 중에 쓴다.
   func followEnabled(_ isEnabled: Bool) -> Self {
     var copy = self

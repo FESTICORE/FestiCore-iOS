@@ -28,6 +28,12 @@ struct FestivalLiveBoardScreen: View {
       .hidden,
       for: .navigationBar
     )
+    // Figma S01 A2: 기수에게만 탭 바 위 오른쪽에 "기수 보드" 버튼을 고정한다.
+    .overlay(alignment: .bottomTrailing) {
+      if store.bearerFlagID != nil {
+        bearerFab
+      }
+    }
     .overlay(alignment: .leading) {
       Color.clear
         .contentShape(Rectangle())
@@ -48,6 +54,38 @@ struct FestivalLiveBoardScreen: View {
 private extension FestivalLiveBoardScreen {
   var model: FestivalLiveBoardScreenModel {
     return FestivalLiveBoardScreenModel(state: store.state)
+  }
+
+  var bearerFab: some View {
+    return Button { AnalyticsScreen.liveBoard.trackAction(.openBearer) { send(.bearerTapped) } } label: {
+      HStack(spacing: FestiCoreSpacing.paddingP8) {
+        Image(asset: .flag)
+          .resizable()
+          .frame(
+            width: 20,
+            height: 20
+          )
+          .accessibilityHidden(true)
+        Text("기수 보드")
+          .festiCoreFont(.baseBodyBold)
+      }
+      .foregroundStyle(FestiCoreSemanticColor.staticInk.color)
+      .padding(
+        .leading,
+        FestiCoreSpacing.paddingP16
+      )
+      .padding(
+        .trailing,
+        FestiCoreSpacing.paddingP20
+      )
+      .frame(height: 54)
+      .background(
+        FestiCoreSemanticColor.accentPointLime.color,
+        in: Capsule()
+      )
+    }
+    .buttonStyle(.plain)
+    .padding(FestiCoreSpacing.paddingP16)
   }
 
   @ViewBuilder

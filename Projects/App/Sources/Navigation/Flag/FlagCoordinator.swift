@@ -60,7 +60,8 @@ struct FlagCoordinator {
     case showBearerBoard(
       festivalID: String,
       flagID: String,
-      viewerUserID: String?
+      viewerUserID: String?,
+      opensZonePicker: Bool = false
     )
   }
 
@@ -75,6 +76,11 @@ struct FlagCoordinator {
     case flagDeleted
     case blockedListRequested
     case bearerBoardRequested(
+      festivalID: String,
+      flagID: String,
+      opensZonePicker: Bool = false
+    )
+    case profileEditRequested(
       festivalID: String,
       flagID: String
     )
@@ -142,6 +148,18 @@ extension FlagCoordinator {
     ):
       // 상세의 로그인 요청은 팔로우에서 온다(시안 S05 I).
       return .send(.delegate(.followLoginRequested))
+
+    case let .routeAction(
+      id: _,
+      action: .directory(.delegate(.bearerBoardRequested(
+        festivalID,
+        flagID
+      )))
+    ):
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: flagID
+      )))
 
     case .routeAction(
       id: _,
@@ -221,10 +239,24 @@ extension FlagCoordinator {
       id: _,
       action: .detail(.delegate(.bearerBoardRequested(
         festivalID,
-        flagID
+        flagID,
+        opensZonePicker
       )))
     ):
       return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: flagID,
+        opensZonePicker: opensZonePicker
+      )))
+
+    case let .routeAction(
+      id: _,
+      action: .detail(.delegate(.profileEditRequested(
+        festivalID,
+        flagID
+      )))
+    ):
+      return .send(.delegate(.profileEditRequested(
         festivalID: festivalID,
         flagID: flagID
       )))
@@ -291,14 +323,17 @@ extension FlagCoordinator {
     case let .showBearerBoard(
       festivalID,
       flagID,
-      viewerUserID
+      viewerUserID,
+      opensZonePicker
     ):
       guard !state.routes.contains(where: { $0.screen.is(\.bearerBoard) }) else { return .none }
-      state.routes.presentCover(.bearerBoard(BearerBoardFeature.State(
+      var board = BearerBoardFeature.State(
         festivalID: festivalID,
         flagID: flagID,
         viewerUserID: viewerUserID
-      )))
+      )
+      board.opensZonePicker = opensZonePicker
+      state.routes.presentCover(.bearerBoard(board))
       return .none
     }
   }

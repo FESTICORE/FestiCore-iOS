@@ -47,6 +47,8 @@ public struct BearerBoardFeature {
     public var lastSyncedAt: Date?
     public var errorMessage: String?
 
+    /// 열면서 바로 존 시트를 띄운다(S05 "지금 위치 올리기"). 한 번 쓰고 끈다.
+    public var opensZonePicker = false
     public var sheet: Sheet?
     public var check: Check?
     var checkSequence = 0
@@ -453,7 +455,9 @@ extension BearerBoardFeature {
       // 보내지 못한 변경이 있으면 서버 상태 위에 그 변경을 다시 얹어 보인다.
       adopt(board.status, into: &state)
       applyPending(&state)
-      return .none
+      guard state.opensZonePicker else { return .none }
+      state.opensZonePicker = false
+      return .send(.view(.zoneTapped))
 
     case .loadFailed(let error):
       state.isLoading = false

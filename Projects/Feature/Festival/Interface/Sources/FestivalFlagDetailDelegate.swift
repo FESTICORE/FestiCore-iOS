@@ -31,6 +31,12 @@ public enum FestivalFlagDetailDelegate: Equatable, Sendable {
   /// 내 깃발의 '기수 보드'. 부모가 기수 보드를 띄운다.
   case bearerBoardRequested(
     festivalID: String,
+    flagID: String,
+    opensZonePicker: Bool = false
+  )
+  /// 내 깃발 ⋯ 메뉴의 "깃발 프로필 수정". 부모가 마이의 깃발 프로필 수정을 연다.
+  case profileEditRequested(
+    festivalID: String,
     flagID: String
   )
   /// 상세에서 팔로우를 바꿨다. 부모가 깃발 목록 카드에 같은 값을 반영한다.

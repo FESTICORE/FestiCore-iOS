@@ -198,21 +198,38 @@ extension MainTabCoordinator {
       return refreshBlockedFlagLists(state: state)
 
     case .delegate(.flagDeleted):
+      // Figma S05 J-2: 삭제하면 마이로 돌아간다.
       // 지운 깃발이 디렉토리·라이브 보드·마이 내 깃발에 남지 않게 다시 읽는다.
       return .merge(
+        .send(.selectTab(.my)),
         refreshBlockedFlagLists(state: state),
         .send(.profileCoordinator(.profile(.view(.bearerFlagsRefreshRequested))))
       )
 
     case let .delegate(.bearerBoardRequested(
       festivalID,
-      flagID
+      flagID,
+      opensZonePicker
     )):
       return .send(.flagCoordinator(.navigation(.showBearerBoard(
         festivalID: festivalID,
         flagID: flagID,
-        viewerUserID: state.authFlow.verifiedUserID
+        viewerUserID: state.authFlow.verifiedUserID,
+        opensZonePicker: opensZonePicker
       ))))
+
+    case let .delegate(.profileEditRequested(
+      festivalID,
+      flagID
+    )):
+      state.profileCoordinatorState.bearer = BearerEntryCoordinator.State(
+        festivalID: festivalID,
+        flagID: flagID,
+        viewerUserID: state.authFlow.verifiedUserID,
+        opensBoard: false,
+        isOwner: true
+      )
+      return .send(.selectTab(.my))
 
     case .delegate(.blockedListRequested):
       return .concatenate(

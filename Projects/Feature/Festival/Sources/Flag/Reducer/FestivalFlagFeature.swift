@@ -1,6 +1,7 @@
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestivalDomainInterface
+import Foundation
 
 @Reducer
 public struct FestivalFlagFeature {
@@ -48,6 +49,15 @@ public struct FestivalFlagFeature {
     case async(AsyncAction)
     case inner(InnerAction)
     case directory(FestivalFlagDirectory.Action)
+    case delegate(Delegate)
+  }
+
+  @CasePathable
+  public enum Delegate: Equatable {
+    case bearerBoardRequested(
+      festivalID: String,
+      flagID: String
+    )
   }
 
   // MARK: - ViewAction
@@ -73,6 +83,7 @@ public struct FestivalFlagFeature {
       baseCount: Int?
     )
     case cardTapped(String)
+    case myFlagTapped
   }
 
   // MARK: - AsyncAction
@@ -121,7 +132,7 @@ public struct FestivalFlagFeature {
           action: innerAction
         )
 
-      case .directory:
+      case .directory, .delegate:
         return .none
       }
     }
@@ -201,6 +212,13 @@ extension FestivalFlagFeature {
 
     case let .cardTapped(id):
       return .send(.directory(.view(.cardTapped(id))))
+
+    case .myFlagTapped:
+      guard let festivalID = state.festivalID, let flag = state.myFlag else { return .none }
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: flag.id
+      )))
     }
   }
 
@@ -281,5 +299,32 @@ extension FestivalFlagFeature {
       }
       return .none
     }
+  }
+}
+
+extension FestivalFlagFeature.State {
+  /// Figma S04 A2: 이 축제에서 내가 기수인 깃발. 목록 위에 고정한 내 깃발 바에 쓴다.
+  public var myFlag: FestivalLiveBoardSnapshot.Flag? {
+    guard let snapshot, let id = snapshot.bearerFlagIDs.first else { return nil }
+    return snapshot.directoryFlags.first { $0.id == id }
+  }
+
+  /// 내 깃발 바의 "위치 · 4분 전"
+  public func myFlagSummary(now: Date) -> String {
+    guard let flag = myFlag else { return "" }
+    let zoneID = flag.zoneID ?? flag.homeZoneID
+    let zone = flag.zoneLabel ?? zoneID.flatMap { directory.zoneNames[$0] } ?? "위치 미정"
+    guard let updatedAt = flag.updatedAt else { return zone }
+    let minutes = Int(max(
+      0,
+      now.timeIntervalSince(updatedAt)
+    ) / 60)
+    let time: String
+    switch minutes {
+    case 0: time = "방금"
+    case 1..<60: time = "\(minutes)분 전"
+    default: time = "\(minutes / 60)시간 전"
+    }
+    return "\(zone) · \(time)"
   }
 }
