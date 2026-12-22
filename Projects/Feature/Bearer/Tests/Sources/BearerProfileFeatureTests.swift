@@ -554,6 +554,61 @@ struct BearerProfileFeatureTests {
     }
   }
 
+  @Test("여러 페스티벌 깃발의 공동 기수는 이름·소개·태그를 보내지 않는다")
+  func coBearerOmitsSharedFields() {
+    var state = ownerEditState()
+    #expect(state.change.includesSharedFields)
+    state = BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true
+    )
+    state.festivals = [
+      festival("fst_1"),
+      festival("fst_2")
+    ]
+    #expect(!state.canEditShared)
+    #expect(!state.change.includesSharedFields)
+    #expect(!state.canManageFestivals)
+  }
+
+  @Test("같은 선택의 페스티벌 추가를 다시 보내면 같은 멱등키를 쓴다")
+  func addRetryReusesKey() async {
+    let keys = LockIsolated<[String]>([])
+    var state = BearerFestivalAddFeature.State(
+      flagID: "flg_1",
+      joinedIDs: ["fst_1"]
+    )
+    state.selectedIDs = ["fst_2"]
+    let store = TestStore(initialState: state) {
+      BearerFestivalAddFeature()
+    } withDependencies: {
+      $0.uuid = .incrementing
+      $0.bearerUseCase = BearerUseCaseStub(addFestivalsHandler: { _, _, key in
+        keys.withValue { $0.append(key) }
+        throw BearerError.offline
+      })
+    }
+    store.exhaustivity = .off
+
+    await store.send(.view(.addTapped))
+    await store.skipReceivedActions()
+    await store.send(.view(.addTapped))
+    await store.skipReceivedActions()
+
+    #expect(keys.value.count == 2)
+    #expect(Set(keys.value).count == 1)
+  }
+
+  private func festival(_ festivalID: String) -> BearerFlagFestival {
+    return BearerFlagFestival(
+      festivalID: festivalID,
+      flagID: "flg_\(festivalID)",
+      name: festivalID
+    )
+  }
+
   private func ownerEditState() -> BearerProfileFeature.State {
     return BearerProfileFeature.State(
       festivalID: "fst_1",

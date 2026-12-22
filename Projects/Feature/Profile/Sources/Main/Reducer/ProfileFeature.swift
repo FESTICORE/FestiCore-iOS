@@ -74,7 +74,9 @@ public struct ProfileFeature {
       guard hasSession || profile != nil,
             profile?.bearerMode != false,
             case let .loaded(flags) = bearerFlags else { return [] }
-      return flags
+      // 페스티벌마다 행이 있어도 깃발 하나는 한 줄이다.
+      var groups: Set<String> = []
+      return flags.filter { groups.insert($0.groupID).inserted }
     }
 
     public init() {}
@@ -656,11 +658,13 @@ extension ProfileFeature {
 
   static let bearerModeFailureMessage = "기수 모드를 바꾸지 못했어요. 다시 시도해 주세요."
 
-  /// 예) `팔로워 128 · 예정`
+  /// 예) `팔로워 1,284 · 오늘 활동 중 · 참여 페스티벌 2`
   static func myFlagMeta(_ flag: BearerOwnedFlag) -> String {
+    let lifecycle = flag.lifecycle.map { $0 == .active ? "오늘 활동 중" : lifecycleTitle($0) }
     return [
-      "팔로워 \(flag.profile.followerCount)",
-      flag.lifecycle.map(lifecycleTitle),
+      "팔로워 \(flag.groupFollowerCount.formatted())",
+      lifecycle,
+      flag.festivals.isEmpty ? nil : "참여 페스티벌 \(flag.festivals.count)",
     ]
     .compactMap { $0 }
     .joined(separator: " · ")

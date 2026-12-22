@@ -224,6 +224,18 @@ extension MainTabCoordinator {
         opensZonePicker: opensZonePicker
       ))))
 
+    case let .delegate(.festivalFlagRequested(
+      flagID,
+      festivalID
+    )):
+      return .send(.flagCoordinator(.navigation(.showDetail(
+        flagID: flagID,
+        context: flagDetailContext(
+          state,
+          festivalID: festivalID
+        )
+      ))))
+
     case let .delegate(.profileEditRequested(
       festivalID,
       flagID,

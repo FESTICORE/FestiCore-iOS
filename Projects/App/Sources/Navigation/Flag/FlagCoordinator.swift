@@ -82,6 +82,10 @@ struct FlagCoordinator {
       flagID: String,
       opensZonePicker: Bool = false
     )
+    case festivalFlagRequested(
+      flagID: String,
+      festivalID: String
+    )
     case profileEditRequested(
       festivalID: String,
       flagID: String,
@@ -250,6 +254,18 @@ extension FlagCoordinator {
         festivalID: festivalID,
         flagID: flagID,
         opensZonePicker: opensZonePicker
+      )))
+
+    case let .routeAction(
+      id: _,
+      action: .detail(.delegate(.festivalFlagRequested(
+        flagID,
+        festivalID
+      )))
+    ):
+      return .send(.delegate(.festivalFlagRequested(
+        flagID: flagID,
+        festivalID: festivalID
       )))
 
     case let .routeAction(

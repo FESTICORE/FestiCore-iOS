@@ -11,6 +11,7 @@ import Foundation
 typealias BearerBoardResponseDTO = BaseResponseDTO<BearerBoardDataDTO>
 typealias BearerClaimResponseDTO = BaseResponseDTO<BearerClaimDataDTO>
 typealias BearerProfileResponseDTO = BaseResponseDTO<BearerFlagProfileDTO>
+typealias BearerFestivalsResponseDTO = BaseResponseDTO<BearerFestivalsDataDTO>
 typealias BearerStatusResponseDTO = BaseResponseDTO<BearerFlagStatusDTO>
 typealias BearerPhotoResponseDTO = BaseResponseDTO<BearerPhotoDataDTO>
 typealias BearerInviteResponseDTO = BaseResponseDTO<BearerInviteDataDTO>
@@ -77,6 +78,23 @@ struct BearerFlagProfileDTO: Decodable, Sendable, Equatable {
   let planVisible: Bool?
   let plan: [String]?
   let homeZoneId: String?
+  var groupId: String? = nil
+  var groupFollowerCount: Int? = nil
+  var festivals: [BearerFlagFestivalDTO]? = nil
+}
+
+struct BearerFlagFestivalDTO: Decodable, Sendable, Equatable {
+  let festivalId: String
+  let flagId: String
+  let name: String
+  let startDate: String?
+  let endDate: String?
+}
+
+/// `POST flags/:flagId/festivals` data
+struct BearerFestivalsDataDTO: Decodable, Sendable, Equatable {
+  let groupId: String?
+  let festivals: [BearerFlagFestivalDTO]
 }
 
 struct BearerFlagStatusDTO: Decodable, Sendable, Equatable {
@@ -102,6 +120,8 @@ struct BearerBoardDataDTO: Decodable, Sendable, Equatable {
   let coBearers: [BearerCoBearerDTO]?
   let hidden: Bool?
   let restartUsedToday: Bool?
+  var groupFollowerCount: Int? = nil
+  var festivals: [BearerFlagFestivalDTO]? = nil
 }
 
 struct BearerClaimDataDTO: Decodable, Sendable, Equatable {
@@ -134,6 +154,7 @@ struct BearerErrorBodyDTO: Decodable, Sendable, Equatable {
   struct Detail: Decodable, Sendable, Equatable {
     let retryAfter: Int?
     let remainingAttempts: Int?
+    var festivalId: String? = nil
   }
 
   let code: String?

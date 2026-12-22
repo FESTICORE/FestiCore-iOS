@@ -38,6 +38,25 @@ extension FCAlertState where Action == FCAlertAction {
   }
 
   /// 깃발 삭제 실패
+  /// 참여 페스티벌 하나 빼기 확인
+  static func bearerRemoveFestival(name: String) -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "'\(name)' 페스티벌에서 뺄까요?",
+      message: "그 페스티벌의 팔로워와 계획이 함께 사라지고 되돌릴 수 없어요.",
+      confirmTitle: "빼기",
+      style: .destructiveConfirmation
+    )
+  }
+
+  static func bearerFestivalFailed(message: String) -> FCAlertState<FCAlertAction> {
+    return .alert(
+      title: "바꾸지 못했어요",
+      message: message,
+      confirmTitle: "확인",
+      cancelTitle: "닫기"
+    )
+  }
+
   static func bearerDeleteFlagFailed(message: String) -> FCAlertState<FCAlertAction> {
     return .alert(
       title: "깃발을 지우지 못했어요",

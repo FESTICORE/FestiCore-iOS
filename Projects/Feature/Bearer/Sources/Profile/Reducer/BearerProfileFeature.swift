@@ -81,6 +81,10 @@ public struct BearerProfileFeature {
     public var isDeletePending = false
     /// 삭제 확인 문구에 쓰는 저장된 이름과 팔로워 수
     var savedName = ""
+    /// 이 깃발이 참여하는 페스티벌. 비면 지금 페스티벌 하나다.
+    public var festivals: [BearerFlagFestival] = []
+    var removingFestivalID: String?
+    @Presents var removeAlert: FCAlertState<FCAlertAction>?
     var followerCount = 0
     /// 저장을 마치면 완료 화면(E)을 보여 준다.
     public var savedProfile: BearerFlagProfile?
@@ -121,6 +125,7 @@ public struct BearerProfileFeature {
     case inner(InnerAction)
     case destination(PresentationAction<Destination.Action>)
     case deleteAlert(PresentationAction<FCAlertAction>)
+    case removeAlert(PresentationAction<FCAlertAction>)
     case delegate(DelegateAction)
   }
 
@@ -142,6 +147,9 @@ public struct BearerProfileFeature {
     case photoCancelTapped
     case inviteTapped
     case deleteTapped
+    case addFestivalTapped
+    /// 참여 페스티벌 칩. 원래 기수는 둘 이상일 때 눌러 뺄 수 있다.
+    case festivalChipTapped(String)
     case saveTapped
     case doneTapped
     case backTapped
@@ -156,6 +164,7 @@ public struct BearerProfileFeature {
     case save(BearerProfileChange)
     case invite
     case delete
+    case removeFestival(String)
   }
 
   // MARK: - 앱내에서 사용하는 액션
@@ -177,6 +186,8 @@ public struct BearerProfileFeature {
     case inviteFailed(BearerError)
     case deleted
     case deleteFailed(BearerError)
+    case festivalRemoved(String)
+    case festivalRemoveFailed(BearerError)
   }
 
   // MARK: - Destination
@@ -184,6 +195,7 @@ public struct BearerProfileFeature {
   @Reducer(state: .equatable, action: .equatable)
   public enum Destination {
     case alert(FCConfirmAlert)
+    case addFestivals(BearerFestivalAddFeature)
   }
 
   // MARK: - DelegateAction
@@ -226,6 +238,16 @@ public struct BearerProfileFeature {
         state.deleteAlert = nil
         return .none
 
+      case .removeAlert(.presented(.confirmTapped)):
+        state.removeAlert = nil
+        guard state.canManageFestivals, let festivalID = state.removingFestivalID else { return .none }
+        return .send(.async(.removeFestival(festivalID)))
+
+      case .removeAlert:
+        state.removeAlert = nil
+        state.removingFestivalID = nil
+        return .none
+
       case .delegate(let delegateAction):
         return handleDelegateAction(state: &state, action: delegateAction)
       }
@@ -235,11 +257,25 @@ public struct BearerProfileFeature {
       \.$deleteAlert,
       action: \.deleteAlert
     ) { FCConfirmAlert() }
+    .ifLet(
+      \.$removeAlert,
+      action: \.removeAlert
+    ) { FCConfirmAlert() }
   }
 }
 
 extension BearerProfileFeature.State {
   var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  /// 여러 페스티벌 깃발의 이름·소개·태그·사진은 원래 기수만 고친다.
+  public var canEditShared: Bool {
+    return isOwner || festivals.count < 2
+  }
+
+  /// 페스티벌 추가·제거는 원래 기수에게만 보인다.
+  public var canManageFestivals: Bool {
+    return isEditMode && isOwner
+  }
 
   public var isUploadingPhoto: Bool {
     if case .uploading = photoUpload { return true }
@@ -262,7 +298,7 @@ extension BearerProfileFeature.State {
   }
 
   var change: BearerProfileChange {
-    BearerProfileChange(
+    var result = BearerProfileChange(
       name: trimmedName,
       bio: bio,
       tags: tags,
@@ -270,6 +306,8 @@ extension BearerProfileFeature.State {
       homeZoneID: homeZoneID,
       plan: isPlanEdited ? plan : nil
     )
+    result.includesSharedFields = canEditShared
+    return result
   }
 
   /// 코드 등록 직후 서버가 붙인 임시 이름(`새 깃발 …`)과 기본 태그는 빈 입력으로 보여 준다.
@@ -344,6 +382,22 @@ extension BearerProfileFeature {
         name: state.savedName,
         followerCount: state.followerCount
       )
+      return .none
+
+    case .addFestivalTapped:
+      guard state.canManageFestivals else { return .none }
+      let joined = state.festivals.isEmpty ? [state.festivalID] : state.festivals.map(\.festivalID)
+      state.destination = .addFestivals(.init(
+        flagID: state.flagID,
+        joinedIDs: joined
+      ))
+      return .none
+
+    case let .festivalChipTapped(festivalID):
+      guard state.canManageFestivals, state.festivals.count > 1,
+            let festival = state.festivals.first(where: { $0.festivalID == festivalID }) else { return .none }
+      state.removingFestivalID = festivalID
+      state.removeAlert = .bearerRemoveFestival(name: festival.name)
       return .none
 
     case .saveTapped:
@@ -463,6 +517,22 @@ extension BearerProfileFeature {
       }
       .cancellable(id: CancelID.invite, cancelInFlight: true)
 
+    case let .removeFestival(festivalID):
+      let flagID = state.flagID
+      return .run { send in
+        do {
+          try await bearerUseCase.removeFestival(
+            flagID: flagID,
+            festivalID: festivalID
+          )
+          await send(.inner(.festivalRemoved(festivalID)))
+        } catch let error as BearerError {
+          await send(.inner(.festivalRemoveFailed(error)))
+        } catch {
+          await send(.inner(.festivalRemoveFailed(.unavailable)))
+        }
+      }
+
     case .delete:
       let flagID = state.flagID
       return .run { send in
@@ -495,11 +565,25 @@ extension BearerProfileFeature {
         state.sets = festival.sets
       }
       if let board {
+        state.festivals = board.festivals
         if state.isLoading { state.apply(board.profile) }
+        state.followerCount = board.groupFollowerCount
         state.photoURL = board.profile.thumbnailURL ?? board.profile.photoURL
         state.bearerCount = max(1, board.coBearers.count)
       }
       state.isLoading = false
+      return .none
+
+    case let .festivalRemoved(festivalID):
+      state.removingFestivalID = nil
+      state.festivals.removeAll { $0.festivalID == festivalID }
+      // 지금 보고 있는 페스티벌을 뺐으면 그 깃발 행이 없어졌으니 화면을 닫는다.
+      guard festivalID != state.festivalID else { return .send(.delegate(.deleted(flagID: state.flagID))) }
+      return .none
+
+    case let .festivalRemoveFailed(error):
+      state.removingFestivalID = nil
+      state.destination = .alert(.bearerFestivalFailed(message: error.festivalMessage(name: nil)))
       return .none
 
     case .loadFailed:
@@ -568,6 +652,11 @@ extension BearerProfileFeature {
     action: PresentationAction<Destination.Action>
   ) -> Effect<Action> {
     switch action {
+    case let .presented(.addFestivals(.delegate(.added(festivals)))):
+      state.festivals = festivals
+      state.destination = nil
+      return .none
+
     case .presented(.alert(.confirmTapped)), .presented(.alert(.cancelTapped)):
       state.destination = nil
       return .none

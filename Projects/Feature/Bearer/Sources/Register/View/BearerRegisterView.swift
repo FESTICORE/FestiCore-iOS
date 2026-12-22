@@ -166,6 +166,7 @@ private extension BearerRegisterView {
         .festiCoreLineBox(.baseBodyBold)
         .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
         .accessibilityAddTraits(.isHeader)
+      helper("여러 개 선택할 수 있어요")
       switch store.festivals.load {
       case .loading:
         ForEach(0 ..< BearerRegisterFeature.upcomingPreviewCount, id: \.self) { _ in
@@ -217,7 +218,7 @@ private extension BearerRegisterView {
   func festivalButton(_ option: BearerFestivalOption) -> some View {
     return BearerZoneButton(
       name: option.title,
-      isSelected: store.selectedFestivalID == option.id
+      isSelected: store.state.isSelected(option.id)
     ) {
       AnalyticsScreen.bearerRegister.trackAction(.selectFestival) { send(.festivalTapped(option.id)) }
     }

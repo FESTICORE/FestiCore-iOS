@@ -82,6 +82,10 @@ public struct FestivalFlagDetailFeature {
     public var boardFestivalID: String?
     /// 내 깃발의 ⋯ 메뉴가 열려 있다.
     public var isOverflowPresented = false
+    /// 내 깃발이 참여하는 페스티벌(Figma S05 J)
+    public var festivals: [BearerFlagFestival] = []
+    /// 묶음 전체의 팔로워 수. 내 깃발이 아니면 nil이다.
+    var groupFollowerCount: Int?
     public var toast: Toast?
     public var now: Date
     @Presents public var destination: Destination.State?
@@ -140,6 +144,7 @@ public struct FestivalFlagDetailFeature {
     case overflowTapped
     case overflowDismissed
     case editProfileTapped
+    case festivalRowTapped(String)
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
     /// 부모가 기수 보드를 닫았음을 알린다.
@@ -173,7 +178,9 @@ public struct FestivalFlagDetailFeature {
       at: Date,
       isOwner: Bool,
       transferFestivalID: String?,
-      boardFestivalID: String? = nil
+      boardFestivalID: String? = nil,
+      festivals: [BearerFlagFestival] = [],
+      groupFollowerCount: Int? = nil
     )
     case loadFailed(
       generation: Int,
@@ -443,6 +450,14 @@ extension FestivalFlagDetailFeature {
       state.isOverflowPresented = false
       return .none
 
+    case let .festivalRowTapped(festivalID):
+      guard let festival = state.festivals.first(where: { $0.festivalID == festivalID }),
+            festival.flagID != state.flagID else { return .none }
+      return .send(.delegate(.festivalFlagRequested(
+        flagID: festival.flagID,
+        festivalID: festivalID
+      )))
+
     case .editProfileTapped:
       state.isOverflowPresented = false
       // 원래 기수와 공동 기수 모두 연다. 고칠 수 있는 항목은 수정 화면이 정한다.
@@ -458,7 +473,7 @@ extension FestivalFlagDetailFeature {
       guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
       state.deleteAlert = .deleteOwnFlag(
         name: state.detail?.name ?? "",
-        followerCount: state.followerCount
+        followerCount: state.groupFollowerCount ?? state.followerCount
       )
       return .none
 
@@ -547,7 +562,9 @@ extension FestivalFlagDetailFeature {
             at: date.now,
             isOwner: ownership.isOwner,
             transferFestivalID: ownership.transferFestivalID,
-            boardFestivalID: ownership.boardFestivalID
+            boardFestivalID: ownership.boardFestivalID,
+            festivals: ownership.festivals,
+            groupFollowerCount: ownership.groupFollowerCount
           )))
         } catch let error as FestivalFlagDetailError {
           await send(.inner(.loadFailed(
@@ -722,13 +739,17 @@ extension FestivalFlagDetailFeature {
       at,
       isOwner,
       transferFestivalID,
-      boardFestivalID
+      boardFestivalID,
+      festivals,
+      groupFollowerCount
     ):
       guard generation == state.loadGeneration else { return .none }
       state.content = .loaded(detail)
       state.isOwner = isOwner
       state.transferFestivalID = transferFestivalID
       state.boardFestivalID = boardFestivalID
+      state.festivals = festivals
+      state.groupFollowerCount = groupFollowerCount
       state.lastLoadedAt = at
       state.now = at
       state.isOffline = false
@@ -1196,18 +1217,28 @@ extension FestivalFlagDetailFeature {
   ) async -> Ownership {
     guard let owned = try? await bearerUseCase.fetchBearerFlags(festivalID: nil)
       .first(where: { $0.id == flagID }) else { return Ownership() }
-    guard owned.isOwner else { return Ownership(boardFestivalID: owned.festivalID) }
+    guard owned.isOwner else {
+      return Ownership(
+        boardFestivalID: owned.festivalID,
+        festivals: owned.festivals,
+        groupFollowerCount: owned.groupFollowerCount
+      )
+    }
     guard let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
           board.coBearers.isEmpty else {
       return Ownership(
         isOwner: true,
-        boardFestivalID: owned.festivalID
+        boardFestivalID: owned.festivalID,
+        festivals: owned.festivals,
+        groupFollowerCount: owned.groupFollowerCount
       )
     }
     return Ownership(
       isOwner: true,
       transferFestivalID: owned.festivalID,
-      boardFestivalID: owned.festivalID
+      boardFestivalID: owned.festivalID,
+      festivals: owned.festivals,
+      groupFollowerCount: owned.groupFollowerCount
     )
   }
 
@@ -1215,6 +1246,8 @@ extension FestivalFlagDetailFeature {
     var isOwner = false
     var transferFestivalID: String?
     var boardFestivalID: String?
+    var festivals: [BearerFlagFestival] = []
+    var groupFollowerCount: Int?
   }
 }
 

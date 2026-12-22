@@ -31,6 +31,17 @@ public protocol BearerUseCaseInterface: Sendable {
     toFestivalID: String
   ) -> BearerFestivalTransferRequest
   func transferFestival(_ request: BearerFestivalTransferRequest) async throws -> BearerFestivalTransfer
+  /// 원래 기수가 참여 페스티벌을 더한다. 전부 성공하거나 전부 실패하고, 묶음 전체 페스티벌을 돌려준다.
+  func addFestivals(
+    flagID: String,
+    festivalIDs: [String],
+    idempotencyKey: String
+  ) async throws -> [BearerFlagFestival]
+  /// 원래 기수가 참여 페스티벌 하나를 뺀다.
+  func removeFestival(
+    flagID: String,
+    festivalID: String
+  ) async throws
   func updateProfile(flagID: String, change: BearerProfileChange) async throws -> BearerFlagProfile
   /// 고른 사진을 JPEG 5MB 이하로 맞춘 뒤 올린다. 256×256보다 작으면 올리지 않는다.
   /// 스트림을 끝까지 읽지 않고 취소하면 전송도 취소한다.
@@ -58,5 +69,23 @@ public extension DependencyValues {
   var bearerUseCase: any BearerUseCaseInterface {
     get { self[BearerUseCaseDependency.self] }
     set { self[BearerUseCaseDependency.self] = newValue }
+  }
+}
+
+public extension BearerUseCaseInterface {
+  /// 페스티벌 추가·제거를 쓰지 않는 대역의 기본값
+  func addFestivals(
+    flagID _: String,
+    festivalIDs _: [String],
+    idempotencyKey _: String
+  ) async throws -> [BearerFlagFestival] {
+    throw BearerError.unavailable
+  }
+
+  func removeFestival(
+    flagID _: String,
+    festivalID _: String
+  ) async throws {
+    throw BearerError.unavailable
   }
 }

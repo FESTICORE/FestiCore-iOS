@@ -12,6 +12,8 @@ public struct BearerRegisterRequest: Sendable, Equatable {
   public let festivalID: String
   public let change: BearerProfileChange
   public let idempotencyKey: String
+  /// 함께 참여할 페스티벌(0~9개). 비면 지금처럼 하나만 만든다.
+  public var additionalFestivalIDs: [String] = []
 
   public init(
     festivalID: String,
@@ -21,6 +23,43 @@ public struct BearerRegisterRequest: Sendable, Equatable {
     self.festivalID = festivalID
     self.change = change
     self.idempotencyKey = idempotencyKey
+  }
+}
+
+/// 깃발 하나가 참여하는 페스티벌 한 곳. 페스티벌마다 깃발 행(`flagID`)이 따로 있다.
+public struct BearerFlagFestival: Sendable, Equatable, Identifiable {
+  public var id: String { return festivalID }
+  public let festivalID: String
+  public let flagID: String
+  public let name: String
+  /// `yyyy-MM-dd`
+  public let startDate: String?
+  public let endDate: String?
+
+  public init(
+    festivalID: String,
+    flagID: String,
+    name: String,
+    startDate: String? = nil,
+    endDate: String? = nil
+  ) {
+    self.festivalID = festivalID
+    self.flagID = flagID
+    self.name = name
+    self.startDate = startDate
+    self.endDate = endDate
+  }
+
+  /// 예) `원더리벳 2026 · 11/20–22`
+  public var title: String {
+    let start = startDate?.split(separator: "-").compactMap { Int($0) } ?? []
+    let end = endDate?.split(separator: "-").compactMap { Int($0) } ?? []
+    guard start.count == 3 else { return name }
+    var date = "\(start[1])/\(start[2])"
+    if end.count == 3, end != start {
+      date += end[1] == start[1] ? "–\(end[2])" : "–\(end[1])/\(end[2])"
+    }
+    return "\(name) · \(date)"
   }
 }
 
@@ -35,6 +74,12 @@ public struct BearerOwnedFlag: Sendable, Equatable, Identifiable {
   /// 서버가 상태를 주지 않았거나 모르는 값이면 nil이다.
   public let lifecycle: BearerFlagLifecycle?
   public let isHidden: Bool
+  /// 같은 값의 행들이 "한 깃발"이다. 서버가 주지 않으면 깃발 ID다.
+  public let groupID: String
+  /// 묶음 전체에서 중복 없는 팔로워 수
+  public let groupFollowerCount: Int
+  /// 참여 페스티벌(시작일 순). 서버가 주지 않으면 비어 있고 지금 페스티벌 하나로 본다.
+  public let festivals: [BearerFlagFestival]
 
   public init(
     festivalID: String,
@@ -42,7 +87,10 @@ public struct BearerOwnedFlag: Sendable, Equatable, Identifiable {
     joinedAt: Date?,
     profile: BearerFlagProfile,
     lifecycle: BearerFlagLifecycle?,
-    isHidden: Bool
+    isHidden: Bool,
+    groupID: String? = nil,
+    groupFollowerCount: Int? = nil,
+    festivals: [BearerFlagFestival] = []
   ) {
     self.festivalID = festivalID
     self.isOwner = isOwner
@@ -50,6 +98,9 @@ public struct BearerOwnedFlag: Sendable, Equatable, Identifiable {
     self.profile = profile
     self.lifecycle = lifecycle
     self.isHidden = isHidden
+    self.groupID = groupID ?? profile.id
+    self.groupFollowerCount = groupFollowerCount ?? profile.followerCount
+    self.festivals = festivals
   }
 }
 

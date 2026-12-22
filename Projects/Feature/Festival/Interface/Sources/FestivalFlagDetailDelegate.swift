@@ -35,6 +35,11 @@ public enum FestivalFlagDetailDelegate: Equatable, Sendable {
     opensZonePicker: Bool = false
   )
   /// 내 깃발 ⋯ 메뉴의 "깃발 프로필 수정". 부모가 마이의 깃발 프로필 수정을 연다.
+  /// 내 깃발 "참여 페스티벌" 줄. 부모가 그 페스티벌의 깃발 상세를 연다.
+  case festivalFlagRequested(
+    flagID: String,
+    festivalID: String
+  )
   case profileEditRequested(
     festivalID: String,
     flagID: String,

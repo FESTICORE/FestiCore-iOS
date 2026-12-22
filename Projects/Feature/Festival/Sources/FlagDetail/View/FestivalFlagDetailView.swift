@@ -5,6 +5,7 @@
 //  Created by FestiCore on 11/7/26.
 //
 
+import BearerDomainInterface
 import ComposableArchitecture
 import FestiCoreAnalyticsInterface
 import FestiCoreDesignKit
@@ -187,6 +188,10 @@ private extension FestivalFlagDetailView {
           }
 
           planSection(detail)
+
+          if store.isMine, !store.festivals.isEmpty {
+            festivalSection
+          }
 
           if let ad {
             ad
@@ -380,6 +385,42 @@ private extension FestivalFlagDetailView {
       FestiCoreSemanticColor.backgroundElevated.color,
       in: RoundedRectangle(cornerRadius: FestiCoreRadius.r20)
     )
+  }
+
+  /// Figma S05 J "참여 페스티벌"
+  var festivalSection: some View {
+    return VStack(
+      alignment: .leading,
+      spacing: FestiCoreSpacing.paddingP8
+    ) {
+      FCSectionHeader("참여 페스티벌")
+      VStack(spacing: .zero) {
+        ForEach(store.festivals) { festival in
+          FCListRow(festivalRowTitle(festival)) {
+            AnalyticsScreen.flagDetail.trackAction(.selectFestival) { send(.festivalRowTapped(festival.festivalID)) }
+          }
+        }
+      }
+      .background(FestiCoreSemanticColor.backgroundElevated.color)
+      .clipShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
+    }
+  }
+
+  func festivalRowTitle(_ festival: BearerFlagFestival) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+    formatter.dateFormat = "yyyy-MM-dd"
+    let today = formatter.string(from: store.now)
+    let suffix: String
+    if let endDate = festival.endDate, endDate < today {
+      suffix = " · 지난 페스티벌"
+    } else if let startDate = festival.startDate, startDate <= today {
+      suffix = " · 오늘"
+    } else {
+      suffix = ""
+    }
+    return festival.title + suffix
   }
 
   /// Figma S05 J-1 ⋯ 메뉴. 바깥을 누르면 닫힌다. 수정·삭제는 원래 기수에게만 보인다.

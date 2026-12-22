@@ -44,6 +44,19 @@ public struct BearerProfileView: View {
       }
     }
     .fcAlert($store.scope(state: \.destination?.alert, action: \.destination.alert))
+    .fcModal($store.scope(
+      state: \.destination?.addFestivals,
+      action: \.destination.addFestivals
+    )) { addStore in
+      BearerFestivalAddView(store: addStore)
+    }
+    .fcAlert(
+      $store.scope(
+        state: \.removeAlert,
+        action: \.removeAlert
+      ),
+      textAlignment: .center
+    )
     .fcAlert(
       $store.scope(
         state: \.deleteAlert,
@@ -73,16 +86,23 @@ extension BearerProfileView {
             spacing: Metric.sectionSpacing
           ) {
             header
+            if !store.canEditShared {
+              helper("여러 페스티벌 깃발의 이름·소개·태그·사진은 처음 만든 기수만 고칠 수 있어요.")
+            }
             photoSection
+              .disabled(!store.canEditShared)
             FCTextField(text: Binding(get: { store.name }, set: { send(.nameChanged($0)) }), placeholder: "예) 호락호락")
               .label("깃발 이름")
               .maxLength(BearerProfileFeature.nameRange.upperBound)
               .helper("2~20자 · 이 페스티벌에서 하나뿐인 이름이어야 해요")
               .error(store.nameError)
+              .disabled(!store.canEditShared)
             FCTextField(text: Binding(get: { store.bio }, set: { send(.bioChanged($0)) }), placeholder: "어떤 깃발인지 한 줄로 알려 주세요")
               .label("한 줄 소개 (선택)")
               .maxLength(BearerProfileFeature.bioLimit)
+              .disabled(!store.canEditShared)
             tagSection
+              .disabled(!store.canEditShared)
             if !store.zones.isEmpty {
               zoneSection
             }
@@ -194,12 +214,33 @@ extension BearerProfileView {
         .festiCoreLineBox(.baseBodyBold)
         .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
         .accessibilityAddTraits(.isHeader)
-      BearerZoneButton(
-        name: store.festivalDisplayTitle,
-        isSelected: true
-      ) {}
-      .festivalStyle()
-      .allowsHitTesting(false)
+      helper("여러 개 추가할 수 있어요")
+      if store.festivals.isEmpty {
+        BearerZoneButton(
+          name: store.festivalDisplayTitle,
+          isSelected: true
+        ) {}
+        .festivalStyle()
+        .allowsHitTesting(false)
+      } else {
+        ForEach(store.festivals) { festival in
+          BearerZoneButton(
+            name: festival.title,
+            isSelected: true
+          ) {
+            AnalyticsScreen.bearerProfile.trackAction(.delete) { send(.festivalChipTapped(festival.festivalID)) }
+          }
+          .festivalStyle()
+          .allowsHitTesting(store.canManageFestivals && store.festivals.count > 1)
+          .accessibilityHint(store.canManageFestivals && store.festivals.count > 1 ? "누르면 이 페스티벌에서 빼요" : "")
+        }
+      }
+      if store.canManageFestivals {
+        FCButton("+ 페스티벌 추가") { AnalyticsScreen.bearerProfile.trackAction(.add) { send(.addFestivalTapped) } }
+          .style(.secondary)
+          .size(.medium)
+          .isFullWidth(true)
+      }
       helper("깃발 이름·사진이 다르면 마이 > 새 깃발 등록하기에서 따로 만들어요.")
     }
   }

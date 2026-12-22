@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum BearerError: Error, Sendable, Equatable {
+public indirect enum BearerError: Error, Sendable, Equatable {
   /// 로그인 세션이 없거나 만료됐다.
   case notAuthenticated
   /// 현재 약관 동의가 필요하다(403 `TERMS_REQUIRED`).
@@ -51,4 +51,15 @@ public enum BearerError: Error, Sendable, Equatable {
   case offline
   case unavailable
   case invalidResponse
+  /// 끝난 페스티벌(410)
+  case festivalEnded
+  /// 마지막 남은 페스티벌은 뺄 수 없다.
+  case lastFestival
+  /// 숨김 처리된 페스티벌은 뺄 수 없다.
+  case flagHidden
+  /// 어느 페스티벌 때문인지 알려 준 실패(`data.festivalId`)
+  case atFestival(
+    BearerError,
+    festivalID: String
+  )
 }
