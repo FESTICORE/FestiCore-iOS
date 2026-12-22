@@ -17,12 +17,27 @@ struct BearerBoardFeatureTests {
   private let now = Date(timeIntervalSince1970: 1_800_000_000)
   private let zones = [BearerZone(id: "zone_a", name: "리벳 스테이지 앞 왼쪽"), BearerZone(id: "zone_b", name: "리벳 스테이지 중앙")]
 
-  private func board(_ lifecycle: BearerFlagLifecycle, activity: BearerActivity? = .slam, restartUsedToday: Bool = false, updatedBy: BearerCoBearer? = nil) -> BearerBoard {
-    BearerBoard(
-      profile: BearerFlagProfile(id: "flg_1", name: "호락호락", homeZoneID: "zone_a"),
+  private func board(
+    _ lifecycle: BearerFlagLifecycle,
+    activity: BearerActivity? = .slam,
+    restartUsedToday: Bool = false,
+    updatedBy: BearerCoBearer? = nil,
+    tags: [BearerFlagTag] = []
+  ) -> BearerBoard {
+    return BearerBoard(
+      profile: BearerFlagProfile(
+        id: "flg_1",
+        name: "호락호락",
+        tags: tags,
+        homeZoneID: "zone_a"
+      ),
       status: BearerFlagStatus(
-        flagID: "flg_1", lifecycle: lifecycle, zoneID: lifecycle == .active || lifecycle == .resting ? "zone_a" : nil,
-        activity: lifecycle == .active ? activity : nil, updatedAt: now, updatedBy: updatedBy
+        flagID: "flg_1",
+        lifecycle: lifecycle,
+        zoneID: lifecycle == .active || lifecycle == .resting ? "zone_a" : nil,
+        activity: lifecycle == .active ? activity : nil,
+        updatedAt: now,
+        updatedBy: updatedBy
       ),
       followerCount: 1284,
       restartUsedToday: restartUsedToday
@@ -306,6 +321,49 @@ struct BearerBoardFeatureTests {
     await store.send(.view(.restartTapped))
     #expect(store.state.current?.lifecycle == .active)
     #expect(store.state.destination == nil)
+    #expect(store.state.pending.map(\.change) == [.restart(
+      spot: .zone("zone_a"),
+      activity: .slam
+    )])
+    await store.skipInFlightEffects()
+  }
+
+  @Test(
+    "시작에 쓰는 활동은 마지막 활동, 성향 태그의 첫 활동, slam 순이다",
+    arguments: [
+      (BearerActivity?.some(.calm), [BearerFlagTag.sing], BearerActivity.calm),
+      (nil, [.newbie, .train, .sing], .train),
+      (nil, [.newbie], .slam),
+    ]
+  )
+  func startActivity(
+    last: BearerActivity?,
+    tags: [BearerFlagTag],
+    expected: BearerActivity
+  ) async {
+    var state = loaded(board(
+      .ended,
+      tags: tags
+    ))
+    state.lastActivity = last
+    state.lastSpot = .zone("zone_b")
+    let store = TestStore(initialState: state) {
+      BearerBoardFeature()
+    } withDependencies: {
+      $0.date = .constant(now)
+      $0.continuousClock = TestClock()
+      $0.bearerUseCase = BearerUseCaseStub(
+        makeStatusRequest: requests(),
+        enqueueStatus: { _, _, _ in }
+      )
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.restartTapped))
+    #expect(store.state.pending.map(\.change) == [.restart(
+      spot: .zone("zone_b"),
+      activity: expected
+    )])
     await store.skipInFlightEffects()
   }
 

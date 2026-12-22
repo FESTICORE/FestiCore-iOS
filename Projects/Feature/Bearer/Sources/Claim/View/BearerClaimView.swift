@@ -25,7 +25,7 @@ public struct BearerClaimView: View {
       FCTopBar(.back, title: "기수 인증")
         .onBack { AnalyticsScreen.bearerClaim.trackAction(.back) { send(.backTapped) } }
       ScrollView {
-        // Figma S13 F~I: 위아래 24·좌우 16, 제목과 코드 사이 32, 코드와 안내 사이 12
+        // Figma S13 F~I: 위아래 24·좌우 16, 제목과 코드 사이 24, 코드와 안내 사이 12
         VStack(
           alignment: .leading,
           spacing: Metric.sectionSpacing

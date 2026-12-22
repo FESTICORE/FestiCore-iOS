@@ -11,6 +11,7 @@ import Foundation
 import UserNotificationDomainInterface
 import Web
 import WebInterface
+import UIKit
 
 @Reducer
 public struct FestivalFeature {
@@ -558,6 +559,7 @@ public struct FestivalFeature {
   private struct LiveActivitySyncID: Hashable { let id: String }
   private struct PackDownloadID: Hashable { let id: String }
 
+  @Dependency(\.openURL) private var openURL
   @Dependency(\.festivalCatalogUseCase) private var catalogUseCase
   @Dependency(\.festivalPackUseCase) private var packUseCase
   @Dependency(\.festivalLibraryUseCase) private var libraryUseCase
@@ -604,6 +606,11 @@ public struct FestivalFeature {
           action: .confirm,
           screen: .liveBoard
         ))
+        if state.alert == .liveActivityFailed() {
+          state.alert = nil
+          guard let url = URL(string: UIApplication.openSettingsURLString) else { return .none }
+          return .run { _ in await openURL(url) }
+        }
         if let festivalID = state.selectedFestivalID {
           guideVisibilityUseCase.hide(for: festivalID)
           state.isFollowedFlagGuideHidden = true
@@ -2000,6 +2007,8 @@ extension FestivalFeature {
           result: .failure
         )))
         state.pendingUserLiveActivityAction = nil
+        // 눌러서 켠 경우만 알린다. iOS 설정에서 실시간 현황이 꺼져 있으면 설정에서만 켤 수 있다.
+        if action == .started { state.alert = .liveActivityFailed() }
       }
       return .none
 

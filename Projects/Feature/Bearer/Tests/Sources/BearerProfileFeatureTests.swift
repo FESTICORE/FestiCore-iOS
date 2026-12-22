@@ -609,6 +609,53 @@ struct BearerProfileFeatureTests {
     )
   }
 
+  @Test("고른 페스티벌을 더하면 참여 목록을 부모에게 돌려준다")
+  func addsFestivals() async {
+    let joined = [
+      festival("fst_1"),
+      festival("fst_2")
+    ]
+    var state = BearerFestivalAddFeature.State(
+      flagID: "flg_1",
+      joinedIDs: ["fst_1"]
+    )
+    state.selectedIDs = ["fst_2"]
+    let store = TestStore(initialState: state) {
+      BearerFestivalAddFeature()
+    } withDependencies: {
+      $0.uuid = .incrementing
+      $0.bearerUseCase = BearerUseCaseStub(addFestivalsHandler: { _, _, _ in joined })
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.addTapped))
+    #expect(store.state.isSaving)
+    await store.receive(.delegate(.added(joined)))
+    #expect(!store.state.isSaving)
+  }
+
+  @Test("원래 기수가 다른 페스티벌을 빼면 참여 목록에서 지운다")
+  func removesFestival() async {
+    var state = ownerEditState()
+    state.festivals = [
+      festival("fst_1"),
+      festival("fst_2")
+    ]
+    let store = TestStore(initialState: state) {
+      BearerProfileFeature()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+      $0.bearerUseCase = BearerUseCaseStub(removeFestivalHandler: { _, _ in })
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.festivalChipTapped("fst_2")))
+    await store.send(.removeAlert(.presented(.confirmTapped)))
+    await store.skipReceivedActions()
+    await store.finish()
+    #expect(store.state.festivals.map(\.festivalID) == ["fst_1"])
+  }
+
   private func ownerEditState() -> BearerProfileFeature.State {
     return BearerProfileFeature.State(
       festivalID: "fst_1",

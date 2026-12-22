@@ -128,6 +128,11 @@ public struct FestivalFlagDetailFeature {
   public enum View: Equatable {
     case onAppear
     case onDisappear
+    /// 열린 상세를 다른 깃발로 바꾼다. 같은 자리라 화면의 onAppear가 다시 불리지 않는다.
+    case replaced(
+      flagID: String,
+      context: FestivalFlagDetailContext
+    )
     case retryTapped
     case followTapped
     case backTapped
@@ -359,6 +364,28 @@ extension FestivalFlagDetailFeature {
       return .merge(
         .send(.async(.load(generation: state.loadGeneration))),
         .send(.async(.startClock))
+      )
+
+    case let .replaced(
+      flagID,
+      context
+    ):
+      let generation = state.loadGeneration
+      state = State(
+        flagID: flagID,
+        context: context,
+        now: date.now
+      )
+      // 이전 깃발의 늦은 응답은 버린다.
+      state.loadGeneration = generation
+      return .merge(
+        .cancel(id: CancelID.follow),
+        .cancel(id: CancelID.pin),
+        .cancel(id: CancelID.report),
+        .cancel(id: CancelID.block),
+        .cancel(id: CancelID.delete),
+        .cancel(id: CancelID.invite),
+        .send(.view(.onAppear))
       )
 
     case .onDisappear:

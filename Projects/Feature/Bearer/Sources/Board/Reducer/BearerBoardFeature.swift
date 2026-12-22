@@ -19,7 +19,7 @@ public struct BearerBoardFeature {
   public init() {}
 
   static let checkDuration: Duration = .seconds(1)
-  /// 올려 본 적이 없을 때 시작에 쓰는 활동
+  /// 올려 본 적도 성향 태그도 없을 때 시작에 쓰는 활동
   static let defaultActivity = BearerActivity.slam
 
   @ObservableState
@@ -39,6 +39,13 @@ public struct BearerBoardFeature {
     public var lastActivity: BearerActivity?
     /// 종료한 카드에 "마지막 위치"로 보여 줄 위치
     public var lastSpot: BearerZoneSpot?
+
+    /// 시작·다시 시작에 보내는 활동. 마지막 활동, 성향 태그 중 첫 활동, 기본값 순이다.
+    var startActivity: BearerActivity {
+      return lastActivity
+        ?? board?.profile.tags.lazy.compactMap { BearerActivity(rawValue: $0.rawValue) }.first
+        ?? BearerBoardFeature.defaultActivity
+    }
 
     /// 아직 서버에 반영하지 못한 변경. 대기열(BearerStatusOutbox)의 목록을 비춘다.
     public var pending: [BearerStatusRequest] = []
@@ -380,7 +387,7 @@ extension BearerBoardFeature {
         &state,
         .restart(
           spot: state.lastSpot ?? state.board?.profile.homeZoneID.map(BearerZoneSpot.zone),
-          activity: state.lastActivity ?? Self.defaultActivity
+          activity: state.startActivity
         )
       )
     }
@@ -552,7 +559,7 @@ extension BearerBoardFeature {
           &state,
           .start(
             spot: spot,
-            activity: state.lastActivity ?? Self.defaultActivity
+            activity: state.startActivity
           )
         )
       default:

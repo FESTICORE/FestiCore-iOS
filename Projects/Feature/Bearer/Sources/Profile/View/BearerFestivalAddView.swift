@@ -60,6 +60,8 @@ public struct BearerFestivalAddView: View {
       .bottom,
       FestiCoreSpacing.paddingP16
     )
+    // 저장 중에 닫으면 결과를 잃는다.
+    .fcSheetDismissDisabled(store.isSaving)
     .onAppear { send(.onAppear) }
   }
 }

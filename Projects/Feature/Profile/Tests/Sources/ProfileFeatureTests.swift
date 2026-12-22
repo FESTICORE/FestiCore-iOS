@@ -819,6 +819,73 @@ struct ProfileFeatureTests {
     return state
   }
 
+  @Test("마이 내 깃발 묶음은 운영 중 행을, 없으면 끝나지 않은 가장 가까운 페스티벌 행을 대표로 보인다")
+  func myFlagGroupRepresentative() {
+    func row(
+      _ id: String,
+      start: String,
+      end: String,
+      lifecycle: BearerFlagLifecycle?
+    ) -> BearerOwnedFlag {
+      return BearerOwnedFlag(
+        festivalID: "fst_\(id)",
+        isOwner: true,
+        joinedAt: nil,
+        profile: BearerFlagProfile(
+          id: id,
+          name: "호락호락"
+        ),
+        lifecycle: lifecycle,
+        isHidden: false,
+        groupID: "grp_1",
+        festivals: [
+          BearerFlagFestival(
+            festivalID: "fst_\(id)",
+            flagID: id,
+            name: id,
+            startDate: start,
+            endDate: end
+          ),
+        ]
+      )
+    }
+    let past = row(
+      "past",
+      start: "2026-11-01",
+      end: "2026-11-02",
+      lifecycle: .ended
+    )
+    let far = row(
+      "far",
+      start: "2027-03-01",
+      end: "2027-03-02",
+      lifecycle: .scheduled
+    )
+    let near = row(
+      "near",
+      start: "2027-01-10",
+      end: "2027-01-11",
+      lifecycle: .scheduled
+    )
+    let running = row(
+      "running",
+      start: "2027-05-01",
+      end: "2027-05-02",
+      lifecycle: .active
+    )
+
+    withDependencies {
+      $0.date.now = Date(timeIntervalSince1970: 1_797_930_000)
+    } operation: {
+      var state = ProfileFeature.State()
+      state.hasSession = true
+      state.bearerFlags = .loaded([past, far, near])
+      #expect(state.myFlags.map(\.id) == ["near"])
+      state.bearerFlags = .loaded([past, near, running])
+      #expect(state.myFlags.map(\.id) == ["running"])
+    }
+  }
+
   private func ownedFlag(isOwner: Bool = true) -> BearerOwnedFlag {
     return BearerOwnedFlag(
       festivalID: "fst_1",

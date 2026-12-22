@@ -127,10 +127,10 @@ extension BearerProfileView {
             }
           }
           .padding(FestiCoreSpacing.paddingP16)
-          // Figma S10 Contents 아래 여백 32 = 공통 16 + 16
+          // Figma S10 Contents 아래 여백 24 = 공통 16 + 8
           .padding(
             .bottom,
-            FestiCoreSpacing.paddingP16
+            FestiCoreSpacing.paddingP8
           )
         }
         .scrollDismissesKeyboard(.interactively)

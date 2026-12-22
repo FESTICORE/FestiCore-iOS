@@ -37,7 +37,6 @@ extension FCAlertState where Action == FCAlertAction {
     )
   }
 
-  /// 깃발 삭제 실패
   /// 참여 페스티벌 하나 빼기 확인
   static func bearerRemoveFestival(name: String) -> FCAlertState<FCAlertAction> {
     return .alert(
@@ -57,6 +56,7 @@ extension FCAlertState where Action == FCAlertAction {
     )
   }
 
+  /// 깃발 삭제 실패
   static func bearerDeleteFlagFailed(message: String) -> FCAlertState<FCAlertAction> {
     return .alert(
       title: "깃발을 지우지 못했어요",

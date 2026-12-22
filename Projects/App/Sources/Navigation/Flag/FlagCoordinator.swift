@@ -329,6 +329,15 @@ extension FlagCoordinator {
       context
     ):
       // 링크로 다른 깃발을 열면 쌓지 않고 바꾼다.
+      if let index = state.routes.indices.last, state.routes[index].screen.is(\.detail) {
+        return .send(.router(.routeAction(
+          id: index,
+          action: .detail(.view(.replaced(
+            flagID: flagID,
+            context: context
+          )))
+        )))
+      }
       state.routes.removeAll { $0.screen.is(\.detail) }
       state.routes.push(.detail(FestivalFlagDetailFeature.State(
         flagID: flagID,

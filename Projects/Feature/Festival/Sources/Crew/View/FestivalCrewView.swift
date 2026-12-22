@@ -200,7 +200,7 @@ private extension FestivalCrewView {
     .disabled(actions.isResponding)
   }
 
-  /// Figma S07 F 응답 버튼: 위아래 10·좌우 16, 모서리 10, Subheadline/Bold
+  /// Figma S07 F 응답 버튼: 위아래 12·좌우 16, 모서리 10, Subheadline/Bold
   func gatherPill(
     _ title: String,
     isSelected: Bool,
@@ -578,7 +578,7 @@ private extension FestivalCrewView {
   static let memberReportReasons: [FestivalCrewReportReason] = [.nickname, .harassment, .other]
 
   var statusPanel: some View {
-    // Figma S07 My Status(457-20938): 위 12·아래 8·좌우 16, 간격 10, 안내 Caption1/Medium
+    // Figma S07 My Status(457-20938): 위 12·아래 8·좌우 16, 간격 12, 안내 Caption1/Medium
     return VStack(
       alignment: .leading,
       spacing: Metric.statusSpacing
@@ -733,6 +733,6 @@ private extension FestivalCrewView {
     static let gatherIconSize: CGFloat = 20
     /// Figma S07 F 응답 버튼 모서리 10. 같은 값의 Radius 토큰이 없어 화면 값으로 둔다.
     static let gatherActionRadius: CGFloat = 10
-    static let gatherActionVertical: CGFloat = 10
+    static let gatherActionVertical: CGFloat = 12
   }
 }

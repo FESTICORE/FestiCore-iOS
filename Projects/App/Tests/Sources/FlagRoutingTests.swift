@@ -55,6 +55,48 @@ struct FlagRoutingTests {
     await store.receive(\.profileCoordinator.profile.view.bearerFlagsRefreshRequested)
   }
 
+  @Test("열린 상세에서 다른 깃발을 열면 그 자리에서 바꾸고 다시 불러온다")
+  func showDetailReplacesOpenDetail() async throws {
+    var state = try Self.flagTabState()
+    state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+      $0.date = .constant(Date(timeIntervalSince1970: 0))
+      $0.continuousClock = TestClock()
+      $0.festivalFlagDetailUseCase = MockFestivalFlagDetailUseCase(detail: { _ throws(FestivalFlagDetailError) in
+        throw .unavailable
+      })
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.flagCoordinator(.navigation(.showDetail(
+      flagID: "flg_2",
+      context: Self.expectedContext
+    ))))
+    await store.skipReceivedActions()
+    let detail = try #require(store.state.flagCoordinatorState.routes.last?.screen.detail)
+    #expect(detail.flagID == "flg_2")
+    #expect(store.state.flagCoordinatorState.routes.count == 2)
+    await store.skipInFlightEffects()
+  }
+
+  @Test("지운 깃발의 상세는 화면에서 뺀다")
+  func removeDeletedFlagPopsDetail() async throws {
+    var state = try Self.flagTabState()
+    state.flagCoordinatorState.routes.push(.detail(Self.detailState()))
+    let store = TestStore(initialState: state) {
+      MainTabCoordinator()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.flagCoordinator(.navigation(.removeDeletedFlag("flg_1"))))
+    #expect(store.state.flagCoordinatorState.routes.count == 1)
+  }
+
   @Test("차단 성공 시 깃발을 즉시 숨긴 디렉토리로 돌아가 안내하고 목록을 다시 받는다")
   func blockedDetailRefreshesListsAndCloses() async throws {
     let clock = TestClock()

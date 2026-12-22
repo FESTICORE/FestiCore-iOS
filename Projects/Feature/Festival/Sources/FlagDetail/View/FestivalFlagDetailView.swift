@@ -396,8 +396,17 @@ private extension FestivalFlagDetailView {
       FCSectionHeader("참여 페스티벌")
       VStack(spacing: .zero) {
         ForEach(store.festivals) { festival in
-          FCListRow(festivalRowTitle(festival)) {
+          let isCurrent = festival.flagID == store.flagID
+          let row = FCListRow(festivalRowTitle(festival)) {
             AnalyticsScreen.flagDetail.trackAction(.selectFestival) { send(.festivalRowTapped(festival.festivalID)) }
+          }
+          // 지금 보는 페스티벌은 선택 표시만 하고 누를 수 없다.
+          if isCurrent {
+            row
+              .isSelected(true)
+              .allowsHitTesting(false)
+          } else {
+            row
           }
         }
       }

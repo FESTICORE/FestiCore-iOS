@@ -76,7 +76,39 @@ public struct ProfileFeature {
             case let .loaded(flags) = bearerFlags else { return [] }
       // 페스티벌마다 행이 있어도 깃발 하나는 한 줄이다.
       var groups: Set<String> = []
-      return flags.filter { groups.insert($0.groupID).inserted }
+      let grouped = Dictionary(
+        grouping: flags,
+        by: \.groupID
+      )
+      return flags
+        .filter { groups.insert($0.groupID).inserted }
+        .map { Self.representative(grouped[$0.groupID] ?? [$0]) ?? $0 }
+    }
+
+    /// 묶음의 대표 행. 운영 중·쉬는 중인 행이 먼저고, 없으면 끝나지 않은 것 중 시작일이 가장 가까운 행이다.
+    private static func representative(_ rows: [BearerOwnedFlag]) -> BearerOwnedFlag? {
+      guard rows.count > 1 else { return rows.first }
+      if let running = rows.first(where: { $0.lifecycle == .active || $0.lifecycle == .resting }) {
+        return running
+      }
+      @Dependency(\.date.now) var now
+      let formatter = DateFormatter()
+      formatter.locale = Locale(identifier: "en_US_POSIX")
+      formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+      formatter.dateFormat = "yyyy-MM-dd"
+      let today = formatter.string(from: now)
+      return rows
+        .compactMap { row -> (row: BearerOwnedFlag, startDate: String)? in
+          let festival = row.festivals.first { $0.festivalID == row.festivalID }
+          if let endDate = festival?.endDate, endDate < today { return nil }
+          guard let startDate = festival?.startDate else { return nil }
+          return (
+            row,
+            startDate
+          )
+        }
+        .min { $0.startDate < $1.startDate }?
+        .row
     }
 
     public init() {}

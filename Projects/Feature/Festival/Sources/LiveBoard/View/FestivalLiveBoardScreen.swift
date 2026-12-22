@@ -449,8 +449,12 @@ private extension FestivalLiveBoardScreen {
       switch store.state.liveActivityBanner {
       case .turnOn:
         FCBanner("잠금화면에도 지금 무대를 띄울 수 있어요") { AnalyticsScreen.liveBoard.trackAction(.changePreference) { send(.liveActivityTapped) } }
+          .icon(.circleInfo16)
+          .subtle()
       case .addSchedule:
         FCBanner("내 일정을 넣으면 잠금화면에 남은 시간이 떠요") { AnalyticsScreen.liveBoard.trackAction(.select) { send(.timetableBannerTapped) } }
+          .icon(.circleInfo16)
+          .subtle()
       case nil:
         EmptyView()
       }

@@ -117,6 +117,11 @@ private extension BearerRegisterView {
           }
         }
         .padding(FestiCoreSpacing.paddingP16)
+        // Figma S10·S14 D Contents 아래 여백 24 = 공통 16 + 8
+        .padding(
+          .bottom,
+          FestiCoreSpacing.paddingP8
+        )
       }
       .scrollDismissesKeyboard(.interactively)
       .safeAreaInset(
