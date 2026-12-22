@@ -22,10 +22,10 @@ struct BearerNowCard: View {
   let detail: String
   let hint: String
   var isActionEnabled = true
+  private var isAnimated = false
   let action: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var isRippling = false
 
   init(
     style: Style,
@@ -86,6 +86,13 @@ struct BearerNowCard: View {
     copy.isActionEnabled = isEnabled
     return copy
   }
+
+  /// 파장은 활동 중에만 움직인다. 쉬는 중에는 같은 그림이 멈춰 있다.
+  func isAnimated(_ isAnimated: Bool) -> Self {
+    var copy = self
+    copy.isAnimated = isAnimated
+    return copy
+  }
 }
 
 private extension BearerNowCard {
@@ -112,10 +119,14 @@ private extension BearerNowCard {
       VStack(spacing: FestiCoreSpacing.marginM12) {
         ZStack {
           // 파장. '동작 줄이기'가 켜져 있으면 움직이지 않는다.
-          Circle()
-            .fill(lime.opacity(0.12))
-            .scaleEffect(reduceMotion || isRippling ? 1 : Metric.core / Metric.outer)
-            .opacity(isRippling && !reduceMotion ? 0 : 1)
+          if isAnimated, !reduceMotion {
+            BearerRipple(
+              color: lime.opacity(0.12),
+              startScale: Metric.core / Metric.outer
+            )
+          } else {
+            Circle().fill(lime.opacity(0.12))
+          }
           ring(
             Metric.outer,
             opacity: 0.08
@@ -152,11 +163,6 @@ private extension BearerNowCard {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .onAppear {
-      guard !reduceMotion else { return }
-      withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { isRippling = true }
-    }
-    .onDisappear { isRippling = false }
   }
 
   // Figma ready: 라임 점선 링 1개. ended: 회색 실선 링 1개
@@ -233,5 +239,24 @@ private extension BearerNowCard {
     static let icon: CGFloat = 36
     static let border: CGFloat = 1.5
     static let dash: [CGFloat] = [6, 6]
+  }
+}
+
+/// 안에서 밖으로 퍼지는 파장. 화면에 나타날 때마다 처음부터 움직인다.
+private struct BearerRipple: View {
+  let color: Color
+  let startScale: CGFloat
+
+  @State private var isExpanded = false
+
+  var body: some View {
+    Circle()
+      .fill(color)
+      .scaleEffect(isExpanded ? 1 : startScale)
+      .opacity(isExpanded ? 0 : 1)
+      .onAppear {
+        withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { isExpanded = true }
+      }
+      .onDisappear { isExpanded = false }
   }
 }

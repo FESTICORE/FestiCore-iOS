@@ -30,11 +30,16 @@ public struct FestivalFlagView: View {
           FCOfflineBadge(FestivalFlagDirectory.offlineText(receivedAt: snapshot.receivedAt, now: context.date))
         }
       }
+      // 목록을 내려도 내 깃발 바는 위에 남는다.
+      if let flag = store.myFlag {
+        myFlagBar(flag)
+          .padding(
+            [.horizontal, .top],
+            FestiCoreSpacing.paddingP16
+          )
+      }
       ScrollView {
         VStack(alignment: .leading, spacing: FestiCoreSpacing.paddingP16) {
-          if let flag = store.myFlag {
-            myFlagBar(flag)
-          }
           head
           if store.festivalID == nil {
             FCEmptyCard(title: "축제를 선택해 주세요", message: "축제를 선택하면 해당 축제의 깃발을 볼 수 있습니다.")
@@ -125,7 +130,7 @@ private extension FestivalFlagView {
       .padding(FestiCoreSpacing.paddingP12)
       .background(
         FestiCoreSemanticColor.backgroundElevated.color,
-        in: RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+        in: RoundedRectangle(cornerRadius: Metric.myFlagRadius)
       )
       .contentShape(Rectangle())
     }
@@ -345,6 +350,7 @@ private extension FestivalFlagView {
 
 private extension FestivalFlagView {
   enum Metric {
+    static let myFlagRadius: CGFloat = 14
     static let myFlagThumbnail: CGFloat = 40
     static let myFlagButtonHeight: CGFloat = 40
     static let offlineRefresh: TimeInterval = 60

@@ -157,7 +157,8 @@ private extension FestivalFlagDetailView {
 
   /// 사진 히어로 아래에 지금 카드와 오늘 계획을 쌓는다.
   func loadedContent(_ detail: FestivalFlagDetail) -> some View {
-    let ad = store.isOffline ? nil : nativeAds[.flagDetail]
+    // 내 깃발에는 광고를 노출하지 않는다.
+    let ad = store.isOffline || store.isMine ? nil : nativeAds[.flagDetail]
     return ScrollView {
       VStack(
         alignment: .leading,
@@ -391,7 +392,7 @@ private extension FestivalFlagDetailView {
   var festivalSection: some View {
     return VStack(
       alignment: .leading,
-      spacing: FestiCoreSpacing.paddingP8
+      spacing: FestiCoreSpacing.paddingP12
     ) {
       FCSectionHeader("참여 페스티벌")
       VStack(spacing: .zero) {

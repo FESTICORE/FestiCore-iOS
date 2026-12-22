@@ -411,6 +411,14 @@ struct BearerBoardFeatureTests {
         label: "2층 매점 앞"
       ))
     }
+    // 같은 위치를 다시 올려도 보내고 체크를 보인다.
+    let checkID = store.state.check?.id
+    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.label("2층 매점 앞"))))))) {
+      $0.destination = nil
+      $0.sheet = nil
+    }
+    #expect(store.state.pending.count == 2)
+    #expect(store.state.check != nil && store.state.check?.id != checkID)
     await store.skipInFlightEffects()
   }
 

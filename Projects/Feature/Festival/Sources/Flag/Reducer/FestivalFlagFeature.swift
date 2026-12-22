@@ -215,6 +215,7 @@ extension FestivalFlagFeature {
 
     case .myFlagTapped:
       guard let festivalID = state.festivalID, let flag = state.myFlag else { return .none }
+      state.directory.isSortMenuPresented = false
       return .send(.delegate(.bearerBoardRequested(
         festivalID: festivalID,
         flagID: flag.id

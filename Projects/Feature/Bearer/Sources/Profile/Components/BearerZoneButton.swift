@@ -61,10 +61,13 @@ struct BearerZoneButton: View {
         maxWidth: .infinity,
         minHeight: 44
       )
-      .background(background, in: RoundedRectangle(cornerRadius: FestiCoreRadius.r16))
+      .background(
+        background,
+        in: RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+      )
       .overlay {
         if !isSelected {
-          RoundedRectangle(cornerRadius: FestiCoreRadius.r16)
+          RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
             .strokeBorder(FestiCoreSemanticColor.lineNormal.color, lineWidth: 1)
         }
       }

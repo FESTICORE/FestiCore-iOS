@@ -281,6 +281,7 @@ private extension BearerBoardView {
       ) {
         AnalyticsScreen.bearerBoard.trackAction(.openZone) { send(.zoneTapped) }
       }
+      .isAnimated(current.lifecycle == .active)
     case .scheduled:
       BearerNowCard(
         style: .ready,

@@ -548,7 +548,6 @@ extension BearerBoardFeature {
       switch sheet {
       case .move?:
         state.sheet = nil
-        guard spot != state.current?.spot else { return .none }
         return enqueue(
           &state,
           .move(spot: spot)

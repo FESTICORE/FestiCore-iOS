@@ -665,7 +665,7 @@ extension BearerRegisterFeature {
 // MARK: - 페스티벌 후보
 
 extension BearerRegisterFeature {
-  /// 받은 팩을 먼저, 끝나지 않은 서버 페스티벌을 시작 순으로 그다음에 둔다. 같은 페스티벌은 한 번만 보인다.
+  /// 받은 팩을 먼저, 서버 페스티벌을 시작 순으로 그다음에 둔다. 끝난 페스티벌은 뺀다. 같은 페스티벌은 한 번만 보인다.
   static func options(
     packs: [FestivalReceivedPack],
     catalog: [FestivalCatalogItem],
@@ -675,7 +675,13 @@ extension BearerRegisterFeature {
       catalog.map { ($0.id, $0) },
       uniquingKeysWith: { first, _ in first }
     )
-    let received = packs.map { pack in
+    // 마지막 공연이 자정을 넘길 수 있어 받은 팩은 마지막 날 다음 날까지 남긴다. 그 뒤는 서버가 막는다.
+    let earliestLastDay = previousDay(today)
+    let received = packs.filter { pack in
+      // 날짜를 모르는 팩은 끝났는지 알 수 없어 남긴다.
+      guard let item = catalogByID[pack.id], let last = day(item.lastDate) ?? day(item.firstDate) else { return true }
+      return last >= earliestLastDay
+    }.map { pack in
       return BearerFestivalOption(
         id: pack.id,
         name: pack.name,
@@ -729,6 +735,12 @@ extension BearerRegisterFeature {
       parts.month ?? 0,
       parts.day ?? 0
     )
+  }
+
+  private static func previousDay(_ value: String) -> String {
+    let style = Date.ISO8601FormatStyle().year().month().day()
+    guard let date = try? style.parse(value) else { return value }
+    return date.addingTimeInterval(-86_400).formatted(style)
   }
 
   private static func day(_ value: String?) -> String? {

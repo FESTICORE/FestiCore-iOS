@@ -99,7 +99,13 @@ private extension BearerZonePickerView {
   var zoneGrid: some View {
     return ScrollView {
       LazyVGrid(
-        columns: [GridItem(.flexible()), GridItem(.flexible())],
+        columns: Array(
+          repeating: GridItem(
+            .flexible(),
+            spacing: FestiCoreSpacing.marginM12
+          ),
+          count: 2
+        ),
         spacing: FestiCoreSpacing.marginM12
       ) {
         ForEach(store.zones) { zone in
