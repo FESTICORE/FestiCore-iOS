@@ -20,14 +20,18 @@ extension FestivalLiveActivityClient: @retroactive DependencyKey {
     },
     changes: { FestiCoreFestivalLiveActivity.activityChanges() },
     start: { id, name, startDate, endDate, phase in
-      try FestiCoreFestivalLiveActivity.start(
-        festivalID: id,
-        festivalName: name,
-        startDate: startDate,
-        phase: .init(rawValue: phase.rawValue) ?? .upcoming,
-        endDate: endDate,
-        remoteUpdates: true
-      )
+      do {
+        return try FestiCoreFestivalLiveActivity.start(
+          festivalID: id,
+          festivalName: name,
+          startDate: startDate,
+          phase: .init(rawValue: phase.rawValue) ?? .upcoming,
+          endDate: endDate,
+          remoteUpdates: true
+        )
+      } catch FestiCoreFestivalLiveActivity.Error.disabled {
+        throw FestivalLiveActivityError.disabled
+      }
     },
     update: { id, phase, startDate, endDate, pack, savedSetIDs in
       let presentation = FestivalActivityPresentation.from(

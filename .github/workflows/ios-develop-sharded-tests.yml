@@ -160,6 +160,8 @@ jobs:
 
     strategy:
       fail-fast: false
+      # 두 샤드가 CI 전용 시뮬레이터 하나를 같이 써서, 동시에 켜면 충돌하고 먼저 끝난 쪽이 꺼 버린다.
+      max-parallel: 1
       matrix: ${{ fromJSON(needs.build-shards.outputs.matrix) }}
 
     env:
