@@ -5,6 +5,7 @@ import FestiCoreStorageInterface
 import FestivalDomainInterface
 import Foundation
 import Testing
+import UIKit
 @testable import Festival
 
 struct HomeLiveActivityTests {
@@ -265,6 +266,61 @@ struct HomeLiveActivityTests {
     await store.send(.view(.liveActivityTapped))
     #expect(!store.state.liveActivityState.isEnabled)
     await store.finish()
+  }
+
+  @Test("iOS 설정에서 실시간 현황이 꺼져 있으면 배너를 누를 때 iOS 설정을 바로 연다")
+  @MainActor
+  func disabledStartOpensSystemSettings() async {
+    let now = ISO8601DateFormatter().date(from: "2026-10-29T09:30:00Z")!
+    let opened = LockIsolated<[URL]>([])
+    var state = FestivalFeature.State()
+    state.catalog = [festival(id: "festival")]
+    state.selectedFestivalID = "festival"
+    state.selectedPack = savedPerformancePack()
+    state.hasSession = true
+    state.mySchedule = .init(
+      festivalID: "festival",
+      setIDs: ["saved-set"]
+    )
+    state.liveActivity.isReady = true
+    state.hasStarted = true
+    state.liveActivity.now = now
+    let store = TestStore(initialState: state) { FestivalFeature() } withDependencies: {
+      $0.useServiceBackedFestivalUseCases()
+      $0.analyticsUseCase.track = { _ in }
+      $0.date.now = now
+      $0.continuousClock = TestClock()
+      $0.openURL = .init { url in
+        opened.withValue { $0.append(url) }
+        return true
+      }
+      $0.festivalLiveActivityClient = .init(
+        activities: { [] },
+        changes: { AsyncStream { $0.finish() } },
+        start: { _, _, _, _, _ in throw FestivalLiveActivityError.disabled },
+        update: { _, _, _, _, _, _ in },
+        finish: { _, _ in },
+        end: { _ in }
+      )
+    }
+    #expect(store.state.liveActivityBanner == .turnOn)
+
+    await store.send(.view(.liveActivityTapped)) {
+      $0.liveActivity.busyFestivalID = "festival"
+      $0.liveActivity.revision = 1
+      $0.pendingUserLiveActivityAction = .started
+    }
+    await store.receive(\.async.startLiveActivity)
+    await store.receive(\.inner.liveActivityDisabled) {
+      $0.liveActivity.busyFestivalID = nil
+      $0.liveActivity.revision = 2
+      $0.pendingUserLiveActivityAction = nil
+    }
+    await store.finish()
+
+    #expect(opened.value == [URL(string: UIApplication.openSettingsURLString)!])
+    #expect(store.state.alert == nil)
+    #expect(store.state.liveActivityBanner == .turnOn)
   }
 
   @Test @MainActor func successfulStartCanBeStoppedByUser() async {

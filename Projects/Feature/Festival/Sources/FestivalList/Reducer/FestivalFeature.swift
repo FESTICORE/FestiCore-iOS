@@ -535,6 +535,7 @@ public struct FestivalFeature {
     case liveActivityUpdated(FestivalLiveActivityRecord)
     case liveActivityStopped(String, String)
     case liveActivityFailed(String)
+    case liveActivityDisabled
     case autoStartLiveActivity(festivalID: String, performanceStart: Date)
     case liveActivityBoundary
     case liveActivityChanged
@@ -1522,6 +1523,8 @@ extension FestivalFeature {
             startDate: schedule.startDate,
             endDate: schedule.endDate
           ))))
+        } catch FestivalLiveActivityError.disabled {
+          await send(.inner(.liveActivityDisabled))
         } catch {
           await send(.inner(.liveActivityFailed("Live Activity를 켤 수 없습니다. 설정을 확인해 주세요.")))
         }
@@ -2009,10 +2012,24 @@ extension FestivalFeature {
           result: .failure
         )))
         state.pendingUserLiveActivityAction = nil
-        // 눌러서 켠 경우만 알린다. iOS 설정에서 실시간 현황이 꺼져 있으면 설정에서만 켤 수 있다.
+        // 눌러서 켠 경우만 알린다.
         if action == .started { state.alert = .liveActivityFailed() }
       }
       return .none
+
+    case .liveActivityDisabled:
+      state.liveActivity.busyFestivalID = nil
+      state.liveActivity.revision += 1
+      // 자동 시작이 막힌 경우에는 화면을 옮기지 않는다.
+      guard let action = state.pendingUserLiveActivityAction else { return .none }
+      state.pendingUserLiveActivityAction = nil
+      analyticsUseCase.track(.liveActivityAction(AnalyticsLiveActivityEvent(
+        action: action,
+        result: .failure
+      )))
+      // 실시간 현황은 iOS 설정에서만 다시 켤 수 있어 바로 연다.
+      guard let url = URL(string: UIApplication.openSettingsURLString) else { return .none }
+      return .run { _ in await openURL(url) }
 
     case let .autoStartLiveActivity(
       festivalID,
