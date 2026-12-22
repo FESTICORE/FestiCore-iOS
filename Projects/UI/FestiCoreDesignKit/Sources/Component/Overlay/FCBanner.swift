@@ -13,6 +13,7 @@ public struct FCBanner: View {
   private var action: () -> Void
   private(set) var icon: ImageAsset = .triangleExclamation16
   private(set) var showsChevron = true
+  private(set) var isSubtle = false
 
   public init(
     _ text: String,
@@ -41,22 +42,39 @@ public struct FCBanner: View {
               width: Metric.iconSize,
               height: Metric.iconSize
             )
+            .foregroundStyle(isSubtle ? FestiCoreSemanticColor.labelAssistive.color : foreground)
             .accessibilityHidden(true)
         }
       }
-      .foregroundStyle(FestiCoreSemanticColor.inverseLabel.color)
+      .foregroundStyle(foreground)
       .padding(.vertical, FestiCoreSpacing.paddingP12)
       .padding(.horizontal, FestiCoreSpacing.paddingP16)
-      .background(FestiCoreSemanticColor.inverseBackground.color, in: RoundedRectangle(cornerRadius: FestiCoreRadius.r12))
+      .background(
+        (isSubtle ? FestiCoreSemanticColor.fillNormal : .inverseBackground).color,
+        in: RoundedRectangle(cornerRadius: FestiCoreRadius.r12)
+      )
       .contentShape(RoundedRectangle(cornerRadius: FestiCoreRadius.r12))
     }
     .buttonStyle(.plain)
   }
 }
 
+private extension FCBanner {
+  var foreground: Color {
+    return (isSubtle ? FestiCoreSemanticColor.labelNormal : .inverseLabel).color
+  }
+}
+
 // MARK: - 체이닝 설정
 
 public extension FCBanner {
+  /// 옅은 회색 안내로 바꾼 사본을 돌려준다(Figma S01 시안 4·5).
+  func subtle() -> Self {
+    var copy = self
+    copy.isSubtle = true
+    return copy
+  }
+
   /// 왼쪽 아이콘을 바꾼 사본을 돌려준다.
   func icon(_ icon: ImageAsset) -> Self {
     var copy = self

@@ -230,6 +230,8 @@ jobs:
 
     strategy:
       fail-fast: false
+      # 두 샤드가 CI 전용 시뮬레이터 하나를 같이 써서, 동시에 켜면 충돌하고 먼저 끝난 쪽이 꺼 버린다.
+      max-parallel: 1
       matrix: ${{ fromJSON(needs.build-test-shards.outputs.matrix || '{"shard":[]}') }}
 
     env:
@@ -520,8 +522,10 @@ jobs:
         id: report-tests
         continue-on-error: true
         run: |
-          mise install node@22.23.2
-          mise exec node@22.23.2 -- node --test Scripts/ios-test-report.test.js
+          # 러너에서 mise install이 설치를 마친 뒤에도 끝나지 않는 일이 있어, 이미 설치된 버전이면 건너뛴다.
+          node_bin="$HOME/.local/share/mise/installs/node/22.23.2/bin/node"
+          [[ -x "$node_bin" ]] || timeout 300 mise install node@22.23.2
+          "$node_bin" --test Scripts/ios-test-report.test.js
 
       - name: Report to PR
         uses: actions/github-script@v7

@@ -77,7 +77,7 @@ private extension FCAddItemRow {
 private extension FCAddItemRow {
   enum Metric {
     static let height: CGFloat = 56
-    static let spacing: CGFloat = 10
+    static let spacing: CGFloat = 12
     static let iconSize: CGFloat = 20
     static let inputHeight: CGFloat = 40
     static let inputRadius: CGFloat = 10

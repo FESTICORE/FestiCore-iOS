@@ -46,6 +46,7 @@ public extension ImageAsset {
   static let route24 = ImageAsset(rawValue: "route-24")
   static let user24 = ImageAsset(rawValue: "user-24")
   static let shareNodes = ImageAsset(rawValue: "share-nodes")
+  static let ellipsis = ImageAsset(rawValue: "ellipsis")
   static let gear24 = ImageAsset(rawValue: "gear-24")
   static let listCheck20 = ImageAsset(rawValue: "list-check-20")
   static let chevronRight20 = ImageAsset(rawValue: "chevron-right-20")

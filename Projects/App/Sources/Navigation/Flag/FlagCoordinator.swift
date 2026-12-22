@@ -56,11 +56,14 @@ struct FlagCoordinator {
       flagID: String,
       context: FestivalFlagDetailContext
     )
+    /// 다른 화면에서 지운 깃발의 상세를 걷고 목록에서 뺀다.
+    case removeDeletedFlag(String)
     case updateDetailContext(FestivalFlagDetailContext)
     case showBearerBoard(
       festivalID: String,
       flagID: String,
-      viewerUserID: String?
+      viewerUserID: String?,
+      opensZonePicker: Bool = false
     )
   }
 
@@ -76,7 +79,17 @@ struct FlagCoordinator {
     case blockedListRequested
     case bearerBoardRequested(
       festivalID: String,
-      flagID: String
+      flagID: String,
+      opensZonePicker: Bool = false
+    )
+    case festivalFlagRequested(
+      flagID: String,
+      festivalID: String
+    )
+    case profileEditRequested(
+      festivalID: String,
+      flagID: String,
+      isOwner: Bool
     )
   }
 
@@ -142,6 +155,18 @@ extension FlagCoordinator {
     ):
       // 상세의 로그인 요청은 팔로우에서 온다(시안 S05 I).
       return .send(.delegate(.followLoginRequested))
+
+    case let .routeAction(
+      id: _,
+      action: .directory(.delegate(.bearerBoardRequested(
+        festivalID,
+        flagID
+      )))
+    ):
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: flagID
+      )))
 
     case .routeAction(
       id: _,
@@ -221,12 +246,40 @@ extension FlagCoordinator {
       id: _,
       action: .detail(.delegate(.bearerBoardRequested(
         festivalID,
-        flagID
+        flagID,
+        opensZonePicker
       )))
     ):
       return .send(.delegate(.bearerBoardRequested(
         festivalID: festivalID,
-        flagID: flagID
+        flagID: flagID,
+        opensZonePicker: opensZonePicker
+      )))
+
+    case let .routeAction(
+      id: _,
+      action: .detail(.delegate(.festivalFlagRequested(
+        flagID,
+        festivalID
+      )))
+    ):
+      return .send(.delegate(.festivalFlagRequested(
+        flagID: flagID,
+        festivalID: festivalID
+      )))
+
+    case let .routeAction(
+      id: _,
+      action: .detail(.delegate(.profileEditRequested(
+        festivalID,
+        flagID,
+        isOwner
+      )))
+    ):
+      return .send(.delegate(.profileEditRequested(
+        festivalID: festivalID,
+        flagID: flagID,
+        isOwner: isOwner
       )))
 
     // MARK: 기수 보드
@@ -235,7 +288,12 @@ extension FlagCoordinator {
       action: .bearerBoard(.delegate(.closeRequested))
     ):
       state.routes.dismiss()
-      return .none
+      // 보드에서 올린 위치가 아래 깃발 상세에 바로 보이게 다시 읽는다.
+      guard let index = state.routes.lastIndex(where: { $0.screen.is(\.detail) }) else { return .none }
+      return .send(.router(.routeAction(
+        id: index,
+        action: .detail(.view(.bearerBoardClosed))
+      )))
 
     // MARK: 다른 페스티벌로 옮기기
     case .routeAction(
@@ -271,6 +329,15 @@ extension FlagCoordinator {
       context
     ):
       // 링크로 다른 깃발을 열면 쌓지 않고 바꾼다.
+      if let index = state.routes.indices.last, state.routes[index].screen.is(\.detail) {
+        return .send(.router(.routeAction(
+          id: index,
+          action: .detail(.view(.replaced(
+            flagID: flagID,
+            context: context
+          )))
+        )))
+      }
       state.routes.removeAll { $0.screen.is(\.detail) }
       state.routes.push(.detail(FestivalFlagDetailFeature.State(
         flagID: flagID,
@@ -278,12 +345,19 @@ extension FlagCoordinator {
       )))
       return .none
 
+    case let .removeDeletedFlag(flagID):
+      state.routes.removeAll { $0.screen.detail?.flagID == flagID }
+      state.directory.snapshot = state.directory.snapshot?.excludingFlags([flagID])
+      return .none
+
     case let .updateDetailContext(context):
       let effects = state.routes.indices.compactMap { index -> Effect<Action>? in
-        guard let detail = state.routes[index].screen.detail, detail.context != context else { return nil }
+        guard let detail = state.routes[index].screen.detail else { return nil }
+        let next = detail.context.merged(context)
+        guard detail.context != next else { return nil }
         return .send(.router(.routeAction(
           id: index,
-          action: .detail(.view(.contextChanged(context)))
+          action: .detail(.view(.contextChanged(next)))
         )))
       }
       return .merge(effects)
@@ -291,14 +365,17 @@ extension FlagCoordinator {
     case let .showBearerBoard(
       festivalID,
       flagID,
-      viewerUserID
+      viewerUserID,
+      opensZonePicker
     ):
       guard !state.routes.contains(where: { $0.screen.is(\.bearerBoard) }) else { return .none }
-      state.routes.presentCover(.bearerBoard(BearerBoardFeature.State(
+      var board = BearerBoardFeature.State(
         festivalID: festivalID,
         flagID: flagID,
         viewerUserID: viewerUserID
-      )))
+      )
+      board.opensZonePicker = opensZonePicker
+      state.routes.presentCover(.bearerBoard(board))
       return .none
     }
   }

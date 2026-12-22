@@ -31,7 +31,10 @@ public struct FCPackRow: View {
       HStack(spacing: FestiCoreSpacing.paddingP12) {
         FCThumbnail(image)
           .size(Metric.thumbnailSize)
-        VStack(alignment: .leading, spacing: FestiCoreSpacing.marginM2) {
+        VStack(
+          alignment: .leading,
+          spacing: FestiCoreSpacing.marginM4
+        ) {
           Text(name)
             .festiCoreFont(.baseCalloutMedium)
             .foregroundStyle(FestiCoreSemanticColor.labelNormal.color)

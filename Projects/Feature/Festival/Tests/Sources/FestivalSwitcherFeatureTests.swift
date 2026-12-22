@@ -39,6 +39,28 @@ struct FestivalSwitcherFeatureTests {
     await store.receive(.delegate(.seeAllFestivals))
   }
 
+  @Test("밀어서 삭제하면 목록에서 빠지고 지금 페스티벌은 남는다")
+  func removesOtherFestival() async {
+    let clock = TestClock()
+    let store = TestStore(initialState: FestivalSwitcherFeature.State(
+      festivals: [item(id: "one"), item(id: "two")],
+      selectedFestivalID: "one"
+    )) {
+      FestivalSwitcherFeature()
+    } withDependencies: {
+      $0.continuousClock = clock
+    }
+
+    await store.send(.view(.removeTapped("one")))
+    await store.send(.view(.removeTapped("two"))) {
+      $0.festivals = [self.item(id: "one")]
+      $0.showsRemovedToast = true
+    }
+    await store.receive(.delegate(.festivalRemoved("two")))
+    await clock.advance(by: .seconds(2))
+    await store.receive(.inner(.toastExpired)) { $0.showsRemovedToast = false }
+  }
+
   @Test("페스티벌 바꾸기 목록은 북마크가 아니라 받은 팩 기준이다")
   func switcherListsDownloadedPacksOnly() async {
     var initial = FestivalFeature.State(selectedFestivalID: "downloaded")

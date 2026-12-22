@@ -493,7 +493,11 @@ struct BearerProfileFeatureTests {
       })
     }
 
-    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag(
+        name: BearerSample.profile.name,
+        followerCount: BearerSample.profile.followerCount
+      )
+    }
     await store.send(.deleteAlert(.presented(.confirmTapped))) {
       $0.deleteAlert = nil
       $0.isDeletePending = true
@@ -510,7 +514,11 @@ struct BearerProfileFeatureTests {
       BearerProfileFeature()
     }
 
-    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+    await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag(
+        name: BearerSample.profile.name,
+        followerCount: BearerSample.profile.followerCount
+      )
+    }
     await store.send(.deleteAlert(.presented(.cancelTapped))) { $0.deleteAlert = nil }
   }
 
@@ -529,7 +537,11 @@ struct BearerProfileFeatureTests {
         $0.bearerUseCase = BearerUseCaseStub(deleteFlag: { _ in throw error })
       }
 
-      await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag() }
+      await store.send(.view(.deleteTapped)) { $0.deleteAlert = .bearerDeleteFlag(
+        name: BearerSample.profile.name,
+        followerCount: BearerSample.profile.followerCount
+      )
+    }
       await store.send(.deleteAlert(.presented(.confirmTapped))) {
         $0.deleteAlert = nil
         $0.isDeletePending = true
@@ -540,6 +552,108 @@ struct BearerProfileFeatureTests {
         $0.destination = .alert(.bearerDeleteFlagFailed(message: message))
       }
     }
+  }
+
+  @Test("여러 페스티벌 깃발의 공동 기수는 이름·소개·태그를 보내지 않는다")
+  func coBearerOmitsSharedFields() {
+    var state = ownerEditState()
+    #expect(state.change.includesSharedFields)
+    state = BearerProfileFeature.State(
+      festivalID: "fst_1",
+      flagID: "flg_1",
+      profile: BearerSample.profile,
+      isEditMode: true
+    )
+    state.festivals = [
+      festival("fst_1"),
+      festival("fst_2")
+    ]
+    #expect(!state.canEditShared)
+    #expect(!state.change.includesSharedFields)
+    #expect(!state.canManageFestivals)
+  }
+
+  @Test("같은 선택의 페스티벌 추가를 다시 보내면 같은 멱등키를 쓴다")
+  func addRetryReusesKey() async {
+    let keys = LockIsolated<[String]>([])
+    var state = BearerFestivalAddFeature.State(
+      flagID: "flg_1",
+      joinedIDs: ["fst_1"]
+    )
+    state.selectedIDs = ["fst_2"]
+    let store = TestStore(initialState: state) {
+      BearerFestivalAddFeature()
+    } withDependencies: {
+      $0.uuid = .incrementing
+      $0.bearerUseCase = BearerUseCaseStub(addFestivalsHandler: { _, _, key in
+        keys.withValue { $0.append(key) }
+        throw BearerError.offline
+      })
+    }
+    store.exhaustivity = .off
+
+    await store.send(.view(.addTapped))
+    await store.skipReceivedActions()
+    await store.send(.view(.addTapped))
+    await store.skipReceivedActions()
+
+    #expect(keys.value.count == 2)
+    #expect(Set(keys.value).count == 1)
+  }
+
+  private func festival(_ festivalID: String) -> BearerFlagFestival {
+    return BearerFlagFestival(
+      festivalID: festivalID,
+      flagID: "flg_\(festivalID)",
+      name: festivalID
+    )
+  }
+
+  @Test("고른 페스티벌을 더하면 참여 목록을 부모에게 돌려준다")
+  func addsFestivals() async {
+    let joined = [
+      festival("fst_1"),
+      festival("fst_2")
+    ]
+    var state = BearerFestivalAddFeature.State(
+      flagID: "flg_1",
+      joinedIDs: ["fst_1"]
+    )
+    state.selectedIDs = ["fst_2"]
+    let store = TestStore(initialState: state) {
+      BearerFestivalAddFeature()
+    } withDependencies: {
+      $0.uuid = .incrementing
+      $0.bearerUseCase = BearerUseCaseStub(addFestivalsHandler: { _, _, _ in joined })
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.addTapped))
+    #expect(store.state.isSaving)
+    await store.receive(.delegate(.added(joined)))
+    #expect(!store.state.isSaving)
+  }
+
+  @Test("원래 기수가 다른 페스티벌을 빼면 참여 목록에서 지운다")
+  func removesFestival() async {
+    var state = ownerEditState()
+    state.festivals = [
+      festival("fst_1"),
+      festival("fst_2")
+    ]
+    let store = TestStore(initialState: state) {
+      BearerProfileFeature()
+    } withDependencies: {
+      $0.analyticsUseCase.track = { _ in }
+      $0.bearerUseCase = BearerUseCaseStub(removeFestivalHandler: { _, _ in })
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.festivalChipTapped("fst_2")))
+    await store.send(.removeAlert(.presented(.confirmTapped)))
+    await store.skipReceivedActions()
+    await store.finish()
+    #expect(store.state.festivals.map(\.festivalID) == ["fst_1"])
   }
 
   private func ownerEditState() -> BearerProfileFeature.State {

@@ -566,7 +566,7 @@ struct FestivalZoneMapLegend: View {
         )
       }
     }
-    // Figma Map Legend: 좌우 10
+    // Figma Map Legend: 좌우 12
     .padding(
       .horizontal,
       Metric.horizontalPadding
@@ -613,7 +613,7 @@ private extension FestivalZoneMapLegend {
 
   enum Metric {
     static let height: CGFloat = 28
-    static let horizontalPadding: CGFloat = 10
+    static let horizontalPadding: CGFloat = 12
     static let dot: CGFloat = 8
     static let shadowRadius: CGFloat = 4
     static let shadowY: CGFloat = 2

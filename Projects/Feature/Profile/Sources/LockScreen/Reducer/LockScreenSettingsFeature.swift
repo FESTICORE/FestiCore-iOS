@@ -23,6 +23,7 @@ public struct LockScreenSettingsFeature {
     public var isStopping = false
     /// Figma S13-C '당일 자동 시작'. 라이브 보드의 자동 시작이 같은 값을 읽는다.
     @Shared(.liveActivityAutoStart) public var isAutoStartOn
+    @Shared(.liveActivityDismissedDay) var dismissedDay
     public var activityCount: Int { activities.count }
     /// 로그인하지 않았으면 '깃발' 그룹을 숨긴다. 설정 홈이 마이의 세션 상태를 넘겨 준다.
     public var hasSession: Bool
@@ -93,6 +94,7 @@ public struct LockScreenSettingsFeature {
 
   @Dependency(\.festivalLiveActivityUseCase) private var liveActivityUseCase
   @Dependency(\.openURL) private var openURL
+  @Dependency(\.date) private var date
   @Dependency(\.bearerUseCase) private var bearerUseCase
   @Dependency(\.festivalFlagDetailUseCase) private var flagDetailUseCase
 
@@ -118,6 +120,9 @@ public struct LockScreenSettingsFeature {
       case .view(.stopAllTapped):
         guard !state.isStopping, !state.activities.isEmpty else { return .none }
         state.isStopping = true
+        // 끈 날에는 자동으로 다시 띄우지 않는다.
+        let today = date.now.liveActivityDay
+        state.$dismissedDay.withLock { $0 = today }
         return .merge(
           .cancel(id: CancelID.load),
           .send(.async(.stopActivities(state.activities.map(\.id))))

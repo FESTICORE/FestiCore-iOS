@@ -17,12 +17,27 @@ struct BearerBoardFeatureTests {
   private let now = Date(timeIntervalSince1970: 1_800_000_000)
   private let zones = [BearerZone(id: "zone_a", name: "리벳 스테이지 앞 왼쪽"), BearerZone(id: "zone_b", name: "리벳 스테이지 중앙")]
 
-  private func board(_ lifecycle: BearerFlagLifecycle, activity: BearerActivity? = .slam, restartUsedToday: Bool = false, updatedBy: BearerCoBearer? = nil) -> BearerBoard {
-    BearerBoard(
-      profile: BearerFlagProfile(id: "flg_1", name: "호락호락", homeZoneID: "zone_a"),
+  private func board(
+    _ lifecycle: BearerFlagLifecycle,
+    activity: BearerActivity? = .slam,
+    restartUsedToday: Bool = false,
+    updatedBy: BearerCoBearer? = nil,
+    tags: [BearerFlagTag] = []
+  ) -> BearerBoard {
+    return BearerBoard(
+      profile: BearerFlagProfile(
+        id: "flg_1",
+        name: "호락호락",
+        tags: tags,
+        homeZoneID: "zone_a"
+      ),
       status: BearerFlagStatus(
-        flagID: "flg_1", lifecycle: lifecycle, zoneID: lifecycle == .active || lifecycle == .resting ? "zone_a" : nil,
-        activity: lifecycle == .active ? activity : nil, updatedAt: now, updatedBy: updatedBy
+        flagID: "flg_1",
+        lifecycle: lifecycle,
+        zoneID: lifecycle == .active || lifecycle == .resting ? "zone_a" : nil,
+        activity: lifecycle == .active ? activity : nil,
+        updatedAt: now,
+        updatedBy: updatedBy
       ),
       followerCount: 1284,
       restartUsedToday: restartUsedToday
@@ -76,6 +91,7 @@ struct BearerBoardFeatureTests {
       $0.lastSyncedAt = now
       $0.current = BearerBoardFeature.Current(board.status)
       $0.lastActivity = .slam
+      $0.lastSpot = $0.current?.spot
     }
     #expect(store.state.zoneName(for: "zone_a") == "리벳 스테이지 앞 왼쪽")
     await store.send(.view(.onDisappear))
@@ -122,6 +138,7 @@ struct BearerBoardFeatureTests {
       $0.pending = [request]
       $0.current?.lifecycle = .resting
       $0.current?.activity = nil
+      $0.lastSpot = $0.current?.spot
       $0.checkSequence = 1
       $0.check = .init(id: 1, title: "쉬는 중으로 바뀌었어요", message: "팔로워에게 알렸어요")
     }
@@ -248,7 +265,7 @@ struct BearerBoardFeatureTests {
     await empty.receive(.delegate(.closeRequested))
   }
 
-  @Test("시작 전에는 위치를 고르지 않고 활동만 골라 바로 깃발을 올린다")
+  @Test("시작 전에는 존 시트에서 위치를 올려야 깃발이 시작된다")
   func raise() async {
     let store = TestStore(initialState: loaded(board(.scheduled))) {
       BearerBoardFeature()
@@ -260,27 +277,93 @@ struct BearerBoardFeatureTests {
     store.exhaustivity = .off(showSkippedAssertions: false)
 
     await store.send(.view(.raiseTapped)) {
-      $0.sheet = .startActivity(spot: .zone("zone_a"))
-      $0.destination = .activityPicker(.init(selected: nil))
+      $0.sheet = .start
+      $0.destination = .zonePicker(.init(
+        zones: zones,
+        selectedZoneID: "zone_a"
+      ))
     }
-    await store.send(.destination(.presented(.activityPicker(.delegate(.picked(.sing)))))) {
+    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.zone("zone_a"))))))) {
       $0.destination = nil
       $0.sheet = nil
       $0.current?.lifecycle = .active
       $0.current?.zoneID = "zone_a"
-      $0.current?.activity = .sing
-      $0.lastActivity = .sing
+      $0.current?.activity = .slam
+      $0.lastActivity = .slam
       $0.pending = [
         BearerStatusRequest(
           change: .start(
             spot: .zone("zone_a"),
-            activity: .sing
+            activity: .slam
           ),
           idempotencyKey: "key-1",
           clientAt: now
         )
       ]
     }
+    await store.skipInFlightEffects()
+  }
+
+  @Test("오늘 종료한 뒤 다시 시작하면 시트 없이 바로 활동 중이 된다")
+  func restartImmediately() async {
+    let store = TestStore(initialState: loaded(board(.ended))) {
+      BearerBoardFeature()
+    } withDependencies: {
+      $0.date = .constant(now)
+      $0.continuousClock = TestClock()
+      $0.bearerUseCase = BearerUseCaseStub(
+        makeStatusRequest: requests(),
+        enqueueStatus: { _, _, _ in }
+      )
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.restartTapped))
+    #expect(store.state.current?.lifecycle == .active)
+    #expect(store.state.destination == nil)
+    #expect(store.state.pending.map(\.change) == [.restart(
+      spot: .zone("zone_a"),
+      activity: .slam
+    )])
+    await store.skipInFlightEffects()
+  }
+
+  @Test(
+    "시작에 쓰는 활동은 마지막 활동, 성향 태그의 첫 활동, slam 순이다",
+    arguments: [
+      (BearerActivity?.some(.calm), [BearerFlagTag.sing], BearerActivity.calm),
+      (nil, [.newbie, .train, .sing], .train),
+      (nil, [.newbie], .slam),
+    ]
+  )
+  func startActivity(
+    last: BearerActivity?,
+    tags: [BearerFlagTag],
+    expected: BearerActivity
+  ) async {
+    var state = loaded(board(
+      .ended,
+      tags: tags
+    ))
+    state.lastActivity = last
+    state.lastSpot = .zone("zone_b")
+    let store = TestStore(initialState: state) {
+      BearerBoardFeature()
+    } withDependencies: {
+      $0.date = .constant(now)
+      $0.continuousClock = TestClock()
+      $0.bearerUseCase = BearerUseCaseStub(
+        makeStatusRequest: requests(),
+        enqueueStatus: { _, _, _ in }
+      )
+    }
+    store.exhaustivity = .off(showSkippedAssertions: false)
+
+    await store.send(.view(.restartTapped))
+    #expect(store.state.pending.map(\.change) == [.restart(
+      spot: .zone("zone_b"),
+      activity: expected
+    )])
     await store.skipInFlightEffects()
   }
 
@@ -328,6 +411,14 @@ struct BearerBoardFeatureTests {
         label: "2층 매점 앞"
       ))
     }
+    // 같은 위치를 다시 올려도 보내고 체크를 보인다.
+    let checkID = store.state.check?.id
+    await store.send(.destination(.presented(.zonePicker(.delegate(.picked(.label("2층 매점 앞"))))))) {
+      $0.destination = nil
+      $0.sheet = nil
+    }
+    #expect(store.state.pending.count == 2)
+    #expect(store.state.check != nil && store.state.check?.id != checkID)
     await store.skipInFlightEffects()
   }
 
@@ -371,12 +462,34 @@ struct BearerBoardFeatureTests {
     }
     store.exhaustivity = .off(showSkippedAssertions: false)
 
-    await store.send(.view(.resumeTapped)) {
+    await store.send(.view(.activityTapped)) {
       $0.current?.lifecycle = .active
       $0.current?.activity = .train
       $0.pending = [BearerStatusRequest(change: .activity(.train), idempotencyKey: "key-1", clientAt: now)]
     }
     await store.skipInFlightEffects()
+  }
+
+  @Test("지금 카드의 보조 줄은 올린 사람과 전송 대기를 알려 준다")
+  func cardDetail() {
+    let other = BearerCoBearer(
+      userID: "usr_co",
+      nickname: "민지"
+    )
+    var state = loaded(board(
+      .active,
+      updatedBy: other
+    ))
+    state.current?.activity = .sing
+    state.current?.updatedAt = now
+    #expect(state.cardDetail(now: now.addingTimeInterval(60)) == "떼창 · 민지가 1분 전에 올렸어요")
+    state.isOffline = true
+    state.pending = [BearerStatusRequest(
+      change: .rest,
+      idempotencyKey: "key-1",
+      clientAt: now
+    )]
+    #expect(state.cardDetail(now: now) == "떼창 · 전송 대기 중 · 연결되면 바로 올라가요")
   }
 
   @Test("다른 공동 기수가 바꿨을 때만 바꾼 사람을 보인다")

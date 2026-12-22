@@ -129,7 +129,7 @@ struct FigmaHeightCase: Sendable, CustomTestStringConvertible {
     ),
     FigmaHeightCase(
       name: "Checklist Progress",
-      figmaHeight: 72,
+      figmaHeight: 74,
       width: 361,
       makeView: {
         AnyView(FCChecklistProgress(

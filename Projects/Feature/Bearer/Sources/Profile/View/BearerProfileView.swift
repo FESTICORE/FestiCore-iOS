@@ -44,6 +44,19 @@ public struct BearerProfileView: View {
       }
     }
     .fcAlert($store.scope(state: \.destination?.alert, action: \.destination.alert))
+    .fcModal($store.scope(
+      state: \.destination?.addFestivals,
+      action: \.destination.addFestivals
+    )) { addStore in
+      BearerFestivalAddView(store: addStore)
+    }
+    .fcAlert(
+      $store.scope(
+        state: \.removeAlert,
+        action: \.removeAlert
+      ),
+      textAlignment: .center
+    )
     .fcAlert(
       $store.scope(
         state: \.deleteAlert,
@@ -73,23 +86,37 @@ extension BearerProfileView {
             spacing: Metric.sectionSpacing
           ) {
             header
-            if store.isEditMode {
-              festivalSection()
+            if !store.canEditShared {
+              helper("여러 페스티벌 깃발의 이름·소개·태그·사진은 처음 만든 기수만 고칠 수 있어요.")
             }
             photoSection
+              .disabled(!store.canEditShared)
             FCTextField(text: Binding(get: { store.name }, set: { send(.nameChanged($0)) }), placeholder: "예) 호락호락")
               .label("깃발 이름")
               .maxLength(BearerProfileFeature.nameRange.upperBound)
               .helper("2~20자 · 이 페스티벌에서 하나뿐인 이름이어야 해요")
               .error(store.nameError)
+              .disabled(!store.canEditShared)
             FCTextField(text: Binding(get: { store.bio }, set: { send(.bioChanged($0)) }), placeholder: "어떤 깃발인지 한 줄로 알려 주세요")
               .label("한 줄 소개 (선택)")
               .maxLength(BearerProfileFeature.bioLimit)
+              .disabled(!store.canEditShared)
             tagSection
+              .disabled(!store.canEditShared)
             if !store.zones.isEmpty {
               zoneSection
             }
             settingSection
+            if store.isEditMode {
+              FestiCoreSemanticColor.fillNormal.color
+                .frame(height: Metric.sectionDividerHeight)
+                .padding(
+                  .horizontal,
+                  -FestiCoreSpacing.paddingP16
+                )
+                .accessibilityHidden(true)
+              festivalSection()
+            }
             if let saveError = store.saveError {
               Text(saveError)
                 .festiCoreFont(.baseFootnoteRegular)
@@ -100,10 +127,10 @@ extension BearerProfileView {
             }
           }
           .padding(FestiCoreSpacing.paddingP16)
-          // Figma S10 Contents 아래 여백 32 = 공통 16 + 16
+          // Figma S10 Contents 아래 여백 24 = 공통 16 + 8
           .padding(
             .bottom,
-            FestiCoreSpacing.paddingP16
+            FestiCoreSpacing.paddingP8
           )
         }
         .scrollDismissesKeyboard(.interactively)
@@ -180,19 +207,52 @@ extension BearerProfileView {
   private func festivalSection() -> some View {
     VStack(
       alignment: .leading,
-      spacing: Metric.groupSpacing
+      // Figma Group · 페스티벌: 묶음 사이 24, 제목 4, 칩 12
+      spacing: FestiCoreSpacing.marginM24
     ) {
-      sectionLabel(
-        "참여 페스티벌",
-        count: nil
-      )
-      BearerZoneButton(
-        name: store.festivalDisplayTitle,
-        isSelected: true
-      ) {}
-      .allowsHitTesting(false)
-      .accessibilityHint("참여 페스티벌은 바꿀 수 없어요")
-      helper("참여 페스티벌은 바꿀 수 없어요. 다른 페스티벌 깃발은 마이 > '다른 페스티벌 깃발 만들기'에서 새로 만들어요.")
+      VStack(
+        alignment: .leading,
+        spacing: FestiCoreSpacing.paddingP4
+      ) {
+        Text("이 깃발로 참여하는 페스티벌")
+          .festiCoreFont(.baseBodyBold)
+          .festiCoreLineBox(.baseBodyBold)
+          .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
+          .accessibilityAddTraits(.isHeader)
+        helper("여러 개 추가할 수 있어요")
+      }
+      VStack(
+        alignment: .leading,
+        spacing: Metric.groupSpacing
+      ) {
+        if store.festivals.isEmpty {
+          BearerZoneButton(
+            name: store.festivalDisplayTitle,
+            isSelected: true
+          ) {}
+          .festivalStyle()
+          .allowsHitTesting(false)
+        } else {
+          ForEach(store.festivals) { festival in
+            BearerZoneButton(
+              name: festival.title,
+              isSelected: true
+            ) {
+              AnalyticsScreen.bearerProfile.trackAction(.delete) { send(.festivalChipTapped(festival.festivalID)) }
+            }
+            .festivalStyle()
+            .allowsHitTesting(store.canManageFestivals && store.festivals.count > 1)
+            .accessibilityHint(store.canManageFestivals && store.festivals.count > 1 ? "누르면 이 페스티벌에서 빼요" : "")
+          }
+        }
+      }
+      if store.canManageFestivals {
+        FCButton("+ 페스티벌 추가") { AnalyticsScreen.bearerProfile.trackAction(.add) { send(.addFestivalTapped) } }
+          .style(.secondary)
+          .size(.medium)
+          .isFullWidth(true)
+      }
+      helper("깃발 이름·사진이 다르면 마이 > 새 깃발 등록하기에서 따로 만들어요.")
     }
   }
 
@@ -471,11 +531,12 @@ extension BearerProfileView {
 
   private enum Metric {
     /// Figma S10 Contents 섹션 사이
-    static let sectionSpacing: CGFloat = 28
+    static let sectionDividerHeight: CGFloat = 8
+    static let sectionSpacing: CGFloat = 24
     /// 라벨·내용·안내 사이(성향 태그·주로 있는 존·오늘 계획)
     static let groupSpacing: CGFloat = 12
     /// Figma S10-E 히어로와 미리보기 사이
-    static let doneSectionSpacing: CGFloat = 40
+    static let doneSectionSpacing: CGFloat = 24
   }
 }
 

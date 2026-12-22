@@ -22,7 +22,7 @@ struct BearerZonePickerFeatureTests {
     }
 
     await store.send(.view(.labelChanged("   "))) { $0.label = "   " }
-    await store.send(.view(.labelSubmitted))
+    await store.send(.view(.submitTapped))
   }
 
   @Test("직접 쓴 위치는 앞뒤 공백을 지워 부모에게 넘긴다")
@@ -35,7 +35,7 @@ struct BearerZonePickerFeatureTests {
     }
 
     await store.send(.view(.labelChanged(" 2층 매점 앞 "))) { $0.label = " 2층 매점 앞 " }
-    await store.send(.view(.labelSubmitted))
+    await store.send(.view(.submitTapped))
     await store.receive(.delegate(.picked(.label("2층 매점 앞"))))
   }
 
@@ -57,7 +57,7 @@ struct BearerZonePickerFeatureTests {
     }
   }
 
-  @Test("존을 누르면 존 ID로 넘긴다")
+  @Test("존은 고르기만 하고 올리기를 눌러야 넘긴다")
   func picksZone() async {
     let store = TestStore(initialState: BearerZonePickerFeature.State(
       zones: [
@@ -71,7 +71,9 @@ struct BearerZonePickerFeatureTests {
       BearerZonePickerFeature()
     }
 
-    await store.send(.view(.zoneTapped("zone_a")))
+    #expect(store.state.spot == nil)
+    await store.send(.view(.zoneTapped("zone_a"))) { $0.selectedZoneID = "zone_a" }
+    await store.send(.view(.submitTapped))
     await store.receive(.delegate(.picked(.zone("zone_a"))))
   }
 }

@@ -377,18 +377,16 @@ struct ProfileFeatureTests {
         return [hidden, flag]
       })
     }
-    #expect(store.state.myFlag == nil)
+    #expect(store.state.myFlags.isEmpty)
 
     await store.send(.view(.onAppear)) { $0.bearerFlags = .loading }
     await store.receive(\.async.fetchBearerFlags)
     await store.receive(\.inner.bearerFlagsLoaded) { $0.bearerFlags = .loaded([flag]) }
-    #expect(store.state.myFlag == flag)
-    #expect(store.state.myFlagMeta == "원더리벳 2026 · 팔로워 128 · 예정")
+    #expect(store.state.myFlags == [flag])
+    #expect(ProfileFeature.myFlagMeta(flag) == "팔로워 128 · 예정")
 
-    await store.send(.view(.myFlagTapped))
-    await store.receive(\.delegate.bearerProfileRequested)
-    await store.send(.view(.bearerBoardTapped))
-    await store.receive(\.delegate.bearerBoardRequested)
+    await store.send(.view(.myFlagTapped(flag.id)))
+    await store.receive(\.delegate.flagDetailRequested)
     await store.send(.view(.otherFestivalFlagTapped))
     await store.receive(\.delegate.bearerRequested)
   }
@@ -406,7 +404,7 @@ struct ProfileFeatureTests {
     await store.send(.view(.bearerFlagsRefreshRequested)) { $0.bearerFlags = .loading }
     await store.receive(\.async.fetchBearerFlags)
     await store.receive(\.inner.bearerFlagsFailed) { $0.bearerFlags = .failed }
-    #expect(store.state.myFlag == nil)
+    #expect(store.state.myFlags.isEmpty)
 
     await store.send(.view(.accountChanged(
       profile: nil,
@@ -450,8 +448,8 @@ struct ProfileFeatureTests {
     // 깃발을 아직 읽지 못했으면 계정 값을 따른다.
     #expect(roleState(bearerMode: true).isBearerMode)
 
-    #expect(bearer.myFlag == ownedFlag())
-    #expect(paused.myFlag == nil)
+    #expect(bearer.myFlags == [ownedFlag()])
+    #expect(paused.myFlags.isEmpty)
   }
 
   @Test("내 소유 깃발이 없을 때 기수 모드를 켜면 API 없이 코드 없는 깃발 등록을 요청한다")
@@ -532,7 +530,7 @@ struct ProfileFeatureTests {
     await store.receive(\.delegate.bearerModeUpdated)
     #expect(requested.value == [false])
     #expect(!store.state.isBearerMode)
-    #expect(store.state.myFlag == nil)
+    #expect(store.state.myFlags.isEmpty)
     #expect(analytics.value == [.uiAction(
       action: .changePreference,
       screen: .profile
@@ -819,6 +817,73 @@ struct ProfileFeatureTests {
     state.profile = profile(bearerMode: bearerMode)
     if let flags { state.bearerFlags = .loaded(flags) }
     return state
+  }
+
+  @Test("마이 내 깃발 묶음은 운영 중 행을, 없으면 끝나지 않은 가장 가까운 페스티벌 행을 대표로 보인다")
+  func myFlagGroupRepresentative() {
+    func row(
+      _ id: String,
+      start: String,
+      end: String,
+      lifecycle: BearerFlagLifecycle?
+    ) -> BearerOwnedFlag {
+      return BearerOwnedFlag(
+        festivalID: "fst_\(id)",
+        isOwner: true,
+        joinedAt: nil,
+        profile: BearerFlagProfile(
+          id: id,
+          name: "호락호락"
+        ),
+        lifecycle: lifecycle,
+        isHidden: false,
+        groupID: "grp_1",
+        festivals: [
+          BearerFlagFestival(
+            festivalID: "fst_\(id)",
+            flagID: id,
+            name: id,
+            startDate: start,
+            endDate: end
+          ),
+        ]
+      )
+    }
+    let past = row(
+      "past",
+      start: "2026-11-01",
+      end: "2026-11-02",
+      lifecycle: .ended
+    )
+    let far = row(
+      "far",
+      start: "2027-03-01",
+      end: "2027-03-02",
+      lifecycle: .scheduled
+    )
+    let near = row(
+      "near",
+      start: "2027-01-10",
+      end: "2027-01-11",
+      lifecycle: .scheduled
+    )
+    let running = row(
+      "running",
+      start: "2027-05-01",
+      end: "2027-05-02",
+      lifecycle: .active
+    )
+
+    withDependencies {
+      $0.date.now = Date(timeIntervalSince1970: 1_797_930_000)
+    } operation: {
+      var state = ProfileFeature.State()
+      state.hasSession = true
+      state.bearerFlags = .loaded([past, far, near])
+      #expect(state.myFlags.map(\.id) == ["near"])
+      state.bearerFlags = .loaded([past, near, running])
+      #expect(state.myFlags.map(\.id) == ["running"])
+    }
   }
 
   private func ownedFlag(isOwner: Bool = true) -> BearerOwnedFlag {

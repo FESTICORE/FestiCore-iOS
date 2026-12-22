@@ -1,3 +1,4 @@
+import FestiCoreStorageInterface
 import Foundation
 import Testing
 
@@ -49,6 +50,21 @@ struct PushRegistrationServiceTests {
 
     #expect(metadata?.apnsToken == nil)
     #expect(metadata?.liveActivityPushToStartToken == nil)
+  }
+
+  @Test("잠금화면에서 끈 날에는 원격 시작 토큰을 빼고, 다음 날이나 다시 켠 뒤에는 보낸다")
+  func liveActivityStartTokenOnDismissedDay() {
+    let now = Date(timeIntervalSince1970: 1_792_475_400)
+    let token = { (day: String) in
+      PushRegistrationService.liveActivityStartToken(
+        "token",
+        dismissedDay: day,
+        now: now
+      )
+    }
+    #expect(token(now.liveActivityDay) == nil)
+    #expect(token(now.addingTimeInterval(-86_400).liveActivityDay) == "token")
+    #expect(token("") == "token")
   }
 
   @Test("APNs 환경 설정이 잘못되면 등록하지 않는다")

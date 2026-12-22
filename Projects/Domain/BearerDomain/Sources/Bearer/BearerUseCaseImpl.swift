@@ -185,4 +185,26 @@ public struct BearerUseCaseImpl: BearerUseCaseInterface {
   public func deleteFlag(flagID: String) async throws {
     try await repository.deleteFlag(flagID: flagID)
   }
+
+  public func addFestivals(
+    flagID: String,
+    festivalIDs: [String],
+    idempotencyKey: String
+  ) async throws -> [BearerFlagFestival] {
+    return try await repository.addFestivals(
+      flagID: flagID,
+      festivalIDs: festivalIDs,
+      idempotencyKey: idempotencyKey
+    )
+  }
+
+  public func removeFestival(
+    flagID: String,
+    festivalID: String
+  ) async throws {
+    try await repository.removeFestival(
+      flagID: flagID,
+      festivalID: festivalID
+    )
+  }
 }

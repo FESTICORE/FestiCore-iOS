@@ -12,16 +12,10 @@ import AuthDomainInterface
 @CasePathable
 public enum ProfileDelegate: Equatable, Sendable {
   case bearerRequested
-  /// More D 내 깃발 줄. 그 깃발의 프로필 수정(S10)을 연다.
-  case bearerProfileRequested(
-    festivalID: String,
+  /// More D 내 깃발 줄. 그 깃발의 상세(S05 J)를 연다.
+  case flagDetailRequested(
     flagID: String,
-    isOwner: Bool
-  )
-  /// More D '기수 보드 열기'. 그 깃발의 기수 보드(S09)를 연다.
-  case bearerBoardRequested(
-    festivalID: String,
-    flagID: String
+    festivalID: String
   )
   case searchRequested
   case blocksChanged(unblockedCrewMemberID: String?)

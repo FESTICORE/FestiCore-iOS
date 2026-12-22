@@ -81,7 +81,9 @@ extension BearerBoardDataDTO {
       followerCount: followerCount ?? profile.followerCount,
       coBearers: (coBearers ?? []).map { BearerCoBearer(userID: $0.userId, nickname: $0.nickname ?? "") },
       hidden: hidden ?? false,
-      restartUsedToday: restartUsedToday ?? false
+      restartUsedToday: restartUsedToday ?? false,
+      festivals: (festivals ?? []).map { $0.toDomain() },
+      groupFollowerCount: groupFollowerCount
     )
   }
 }
@@ -108,6 +110,18 @@ extension BearerFestivalTransferDataDTO {
   }
 }
 
+extension BearerFlagFestivalDTO {
+  func toDomain() -> BearerFlagFestival {
+    return BearerFlagFestival(
+      festivalID: festivalId,
+      flagID: flagId,
+      name: name,
+      startDate: startDate,
+      endDate: endDate
+    )
+  }
+}
+
 extension BearerFlagsDataDTO.Item {
   /// 모르는 상태 값은 버리지 않고 nil로 두어 목록에서 깃발을 잃지 않는다.
   func toDomain(baseURL: URL?) -> BearerOwnedFlag {
@@ -117,7 +131,10 @@ extension BearerFlagsDataDTO.Item {
       joinedAt: joinedAt.flatMap(BearerDateFormat.date(from:)),
       profile: flag.toDomain(baseURL: baseURL),
       lifecycle: status.flatMap { BearerFlagLifecycle(rawValue: $0.status) },
-      isHidden: hidden ?? false
+      isHidden: hidden ?? false,
+      groupID: flag.groupId,
+      groupFollowerCount: flag.groupFollowerCount,
+      festivals: (flag.festivals ?? []).map { $0.toDomain() }
     )
   }
 }

@@ -335,24 +335,21 @@ struct BearerEntryRoutingTests {
     await store.receive(\.profileCoordinator.profile.view.bearerFlagsRefreshRequested)
   }
 
-  @Test("마이 내 깃발 줄은 프로필 수정, 기수 보드 열기는 보드를 바로 연다")
-  func myFlagOpensProfileOrBoard() async {
+  @Test("마이 내 깃발 줄은 깃발 탭에서 그 깃발 상세를 연다")
+  func myFlagOpensDetail() async {
     let store = TestStore(initialState: loggedInState()) { MainTabCoordinator() }
     store.exhaustivity = .off
 
-    await store.send(.profileCoordinator(.profile(.delegate(.bearerProfileRequested(
-      festivalID: "fst_1",
+    await store.send(.profileCoordinator(.profile(.delegate(.flagDetailRequested(
       flagID: "flg_1",
-      isOwner: true
+      festivalID: "fst_other"
     )))))
-    #expect(store.state.profileCoordinatorState.bearer?.festivalID == "fst_1")
-    #expect(store.state.profileCoordinatorState.bearer?.routes.first?.screen.profile?.flagID == "flg_1")
-
-    await store.send(.profileCoordinator(.profile(.delegate(.bearerBoardRequested(
-      festivalID: "fst_1",
-      flagID: "flg_1"
-    )))))
-    #expect(store.state.profileCoordinatorState.bearer?.routes.first?.screen.board?.flagID == "flg_1")
+    await store.skipReceivedActions()
+    #expect(store.state.selectedTab == .flag)
+    #expect(store.state.flagCoordinatorState.isDetailOpen)
+    // 고른 페스티벌이 아니라 깃발의 페스티벌로 그린다.
+    let detail = store.state.flagCoordinatorState.routes.compactMap(\.screen.detail).last
+    #expect(detail?.context.festivalID == "fst_other")
   }
 
   @Test("가입 직후 기수 여부에서 기수를 고르면 등록 화면, 관객이면 흐름을 닫는다")

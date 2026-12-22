@@ -53,6 +53,17 @@ struct BearerUseCaseStub: BearerUseCaseInterface {
   var retryPendingStatus: @Sendable () async -> Void = { Issue.record("retryPendingStatus 미주입") }
   var inviteCoBearer: @Sendable (String) async throws -> BearerInvite = { _ in try unexpected() }
   var removeCoBearer: @Sendable (String, String) async throws -> Void = { _, _ in try unexpected() }
+  var addFestivalsHandler: @Sendable (
+    String,
+    [String],
+    String
+  ) async throws -> [BearerFlagFestival] = { _, _, _ in
+    try unexpected()
+  }
+  var removeFestivalHandler: @Sendable (
+    String,
+    String
+  ) async throws -> Void = { _, _ in try unexpected() }
   var deleteFlag: @Sendable (String) async throws -> Void = { _ in try unexpected() }
   var makeFestivalTransferRequestHandler: @Sendable (
     String,
@@ -119,6 +130,26 @@ struct BearerUseCaseStub: BearerUseCaseInterface {
   func retryPendingStatus() async { await retryPendingStatus() }
   func inviteCoBearer(flagID: String) async throws -> BearerInvite { try await inviteCoBearer(flagID) }
   func removeCoBearer(flagID: String, userID: String) async throws { try await removeCoBearer(flagID, userID) }
+  func addFestivals(
+    flagID: String,
+    festivalIDs: [String],
+    idempotencyKey: String
+  ) async throws -> [BearerFlagFestival] {
+    return try await addFestivalsHandler(
+      flagID,
+      festivalIDs,
+      idempotencyKey
+    )
+  }
+  func removeFestival(
+    flagID: String,
+    festivalID: String
+  ) async throws {
+    try await removeFestivalHandler(
+      flagID,
+      festivalID
+    )
+  }
   func deleteFlag(flagID: String) async throws { try await deleteFlag(flagID) }
 }
 

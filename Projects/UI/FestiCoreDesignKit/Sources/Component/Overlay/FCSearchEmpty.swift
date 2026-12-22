@@ -57,7 +57,7 @@ public extension FCSearchEmpty {
 private extension FCSearchEmpty {
   enum Metric {
     static let iconSize: CGFloat = 36
-    static let verticalPadding: CGFloat = 48
+    static let verticalPadding: CGFloat = 24
   }
 }
 

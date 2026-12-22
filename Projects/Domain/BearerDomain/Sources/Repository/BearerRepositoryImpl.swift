@@ -59,7 +59,7 @@ public struct BearerRepositoryImpl: BearerRepositoryInterface {
 
   public func register(_ request: BearerRegisterRequest) async throws -> BearerClaim {
     let sessionID = try await authenticatedSessionID()
-    let response = try await send(
+    let response = try await sendReadingFestival(
       FlagRequest.register(
         body: request.body,
         idempotencyKey: request.idempotencyKey,
@@ -68,6 +68,42 @@ public struct BearerRepositoryImpl: BearerRepositoryInterface {
       as: BearerClaimResponseDTO.self
     )
     return response.data.toDomain(baseURL: baseURL)
+  }
+
+  public func addFestivals(
+    flagID: String,
+    festivalIDs: [String],
+    idempotencyKey: String
+  ) async throws -> [BearerFlagFestival] {
+    let sessionID = try await authenticatedSessionID()
+    let response = try await sendReadingFestival(
+      FlagRequest.addFestivals(
+        flagID: flagID,
+        body: FlagFestivalsBody(festivalIds: festivalIDs),
+        idempotencyKey: idempotencyKey,
+        sessionID: sessionID
+      ),
+      as: BearerFestivalsResponseDTO.self
+    )
+    return response.data.festivals.map { $0.toDomain() }
+  }
+
+  public func removeFestival(
+    flagID: String,
+    festivalID: String
+  ) async throws {
+    let sessionID = try await authenticatedSessionID()
+    let response: FestiCoreHTTPResponse
+    do {
+      response = try await client.sendResponse(FlagRequest.removeFestival(
+        flagID: flagID,
+        festivalID: festivalID,
+        sessionID: sessionID
+      ))
+    } catch {
+      throw Self.map(error)
+    }
+    guard (200 ..< 300).contains(response.statusCode) else { throw Self.failure(response) }
   }
 
   public func fetchBearerFlags(festivalID: String?) async throws -> [BearerOwnedFlag] {
@@ -241,6 +277,46 @@ private extension BearerRepositoryImpl {
     }
   }
 
+  /// 실패 본문의 `data.festivalId`를 읽어야 하는 요청은 원시 응답을 직접 해석한다.
+  func sendReadingFestival<T: Decodable & Sendable>(
+    _ request: FlagRequest,
+    as type: T.Type
+  ) async throws -> T {
+    let response: FestiCoreHTTPResponse
+    do {
+      response = try await client.sendResponse(request)
+    } catch {
+      throw Self.map(error)
+    }
+    guard (200 ..< 300).contains(response.statusCode) else { throw Self.failure(response) }
+    guard let decoded = try? JSONDecoder().decode(
+      type,
+      from: response.data
+    ) else {
+      throw BearerError.invalidResponse
+    }
+    return decoded
+  }
+
+  static func failure(_ response: FestiCoreHTTPResponse) -> BearerError {
+    let body = try? JSONDecoder().decode(
+      BearerErrorBodyDTO.self,
+      from: response.data
+    )
+    let error = map(
+      ResponseError(
+        httpStatus: response.statusCode,
+        code: body?.code
+      ),
+      detail: body?.data
+    )
+    guard let festivalID = body?.data?.festivalId else { return error }
+    return .atFestival(
+      error,
+      festivalID: festivalID
+    )
+  }
+
   func send<T: Decodable & Sendable>(_ request: FlagRequest, as type: T.Type) async throws -> T {
     do {
       return try await client.send(request, as: type)
@@ -288,7 +364,13 @@ extension BearerRepositoryImpl {
       return .hasCoBearers
     case (409, "BEARER_MODE_OFF"):
       return .bearerModeOff
+    case (409, "LAST_FLAG_FESTIVAL"):
+      return .lastFestival
+    case (409, "FLAG_HIDDEN"):
+      return .flagHidden
     case (409, _): return .conflict
+    case (410, _):
+      return .festivalEnded
     case (413, _): return .photoTooLarge
     case (415, _): return .unsupportedPhoto
     case (422, _): return .invalidCode(remainingAttempts: detail?.remainingAttempts)

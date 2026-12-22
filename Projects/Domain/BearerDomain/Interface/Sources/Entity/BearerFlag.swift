@@ -120,6 +120,9 @@ public struct BearerBoard: Sendable, Equatable {
   public let coBearers: [BearerCoBearer]
   public let hidden: Bool
   public let restartUsedToday: Bool
+  /// 이 깃발이 참여하는 페스티벌. 비면 지금 페스티벌 하나다.
+  public let festivals: [BearerFlagFestival]
+  public let groupFollowerCount: Int
 
   public init(
     profile: BearerFlagProfile,
@@ -127,7 +130,9 @@ public struct BearerBoard: Sendable, Equatable {
     followerCount: Int,
     coBearers: [BearerCoBearer] = [],
     hidden: Bool = false,
-    restartUsedToday: Bool = false
+    restartUsedToday: Bool = false,
+    festivals: [BearerFlagFestival] = [],
+    groupFollowerCount: Int? = nil
   ) {
     self.profile = profile
     self.status = status
@@ -135,5 +140,7 @@ public struct BearerBoard: Sendable, Equatable {
     self.coBearers = coBearers
     self.hidden = hidden
     self.restartUsedToday = restartUsedToday
+    self.festivals = festivals
+    self.groupFollowerCount = groupFollowerCount ?? followerCount
   }
 }

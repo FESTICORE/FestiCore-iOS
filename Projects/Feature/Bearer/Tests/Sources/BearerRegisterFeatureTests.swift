@@ -93,6 +93,33 @@ struct BearerRegisterFeatureTests {
     #expect(options.upcoming.last?.dateText == "1/10")
   }
 
+  @Test(
+    "받은 팩은 자정을 넘기는 공연을 위해 다음 날까지 남기고 그 뒤에는 뺀다. 날짜를 모르는 팩은 남긴다",
+    arguments: [
+      ("2026-11-23", ["fst_wonder", "fst_unknown"]),
+      ("2026-11-24", ["fst_unknown"]),
+    ]
+  )
+  func endedPackIsExcluded(
+    today: String,
+    expected: [String]
+  ) {
+    let options = BearerRegisterFeature.options(
+      packs: ["fst_past", "fst_wonder", "fst_unknown"].map { id in
+        return FestivalReceivedPack(
+          id: id,
+          name: id,
+          packVersion: 1
+        )
+      },
+      catalog: Self.catalog,
+      today: today
+    )
+
+    #expect(options.received.map(\.id) == expected)
+    #expect(!options.upcoming.map(\.id).contains("fst_past"))
+  }
+
   @Test("케이스 1: 받은 팩이 없으면 앞으로 열리는 페스티벌 3개를 보이고 라이브에서 연 페스티벌을 먼저 고른다")
   func loadsUpcomingAndSelectsPreferred() async {
     let store = makeStore(

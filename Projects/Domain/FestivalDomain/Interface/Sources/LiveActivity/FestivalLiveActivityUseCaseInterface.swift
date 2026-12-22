@@ -8,6 +8,11 @@
 import Dependencies
 import Foundation
 
+public enum FestivalLiveActivityError: Error, Equatable {
+  /// iOS 설정에서 실시간 현황이 꺼져 있어 앱에서 켤 수 없다.
+  case disabled
+}
+
 /// 축제 Live Activity를 켜고 끄고 단계를 맞춘다.
 public protocol FestivalLiveActivityUseCaseInterface: Sendable {
   /// 현재 기기에서 실행 중인 축제 Live Activity를 읽는다.

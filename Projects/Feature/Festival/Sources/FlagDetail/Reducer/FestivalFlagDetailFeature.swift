@@ -80,6 +80,12 @@ public struct FestivalFlagDetailFeature {
     public var transferFestivalID: String?
     /// 내가 원래 기수·공동 기수인 깃발의 페스티벌. 있으면 '기수 보드'를 보인다.
     public var boardFestivalID: String?
+    /// 내 깃발의 ⋯ 메뉴가 열려 있다.
+    public var isOverflowPresented = false
+    /// 내 깃발이 참여하는 페스티벌(Figma S05 J)
+    public var festivals: [BearerFlagFestival] = []
+    /// 묶음 전체의 팔로워 수. 내 깃발이 아니면 nil이다.
+    var groupFollowerCount: Int?
     public var toast: Toast?
     public var now: Date
     @Presents public var destination: Destination.State?
@@ -122,6 +128,11 @@ public struct FestivalFlagDetailFeature {
   public enum View: Equatable {
     case onAppear
     case onDisappear
+    /// 열린 상세를 다른 깃발로 바꾼다. 같은 자리라 화면의 onAppear가 다시 불리지 않는다.
+    case replaced(
+      flagID: String,
+      context: FestivalFlagDetailContext
+    )
     case retryTapped
     case followTapped
     case backTapped
@@ -133,8 +144,16 @@ public struct FestivalFlagDetailFeature {
     case deleteTapped
     case inviteTapped
     case bearerBoardTapped
+    /// 내 깃발 지금 카드의 "지금 위치 올리기"
+    case postPositionTapped
+    case overflowTapped
+    case overflowDismissed
+    case editProfileTapped
+    case festivalRowTapped(String)
     /// 부모가 이동 완료를 알린다. 새 페스티벌 값으로 다시 불러온다.
     case festivalTransferred
+    /// 부모가 기수 보드를 닫았음을 알린다.
+    case bearerBoardClosed
     /// 부모가 축제 팩·내 일정·계정이 바뀌었을 때 보내는 새 표시 입력.
     case contextChanged(FestivalFlagDetailContext)
   }
@@ -164,7 +183,9 @@ public struct FestivalFlagDetailFeature {
       at: Date,
       isOwner: Bool,
       transferFestivalID: String?,
-      boardFestivalID: String? = nil
+      boardFestivalID: String? = nil,
+      festivals: [BearerFlagFestival] = [],
+      groupFollowerCount: Int? = nil
     )
     case loadFailed(
       generation: Int,
@@ -345,6 +366,28 @@ extension FestivalFlagDetailFeature {
         .send(.async(.startClock))
       )
 
+    case let .replaced(
+      flagID,
+      context
+    ):
+      let generation = state.loadGeneration
+      state = State(
+        flagID: flagID,
+        context: context,
+        now: date.now
+      )
+      // 이전 깃발의 늦은 응답은 버린다.
+      state.loadGeneration = generation
+      return .merge(
+        .cancel(id: CancelID.follow),
+        .cancel(id: CancelID.pin),
+        .cancel(id: CancelID.report),
+        .cancel(id: CancelID.block),
+        .cancel(id: CancelID.delete),
+        .cancel(id: CancelID.invite),
+        .send(.view(.onAppear))
+      )
+
     case .onDisappear:
       // 닫은 화면에 늦은 조회·팔로우·신고·대표 결과나 로그인 요청이 오지 않게 모두 멈춘다.
       state.loadGeneration += 1
@@ -418,15 +461,57 @@ extension FestivalFlagDetailFeature {
         flagID: state.flagID
       )))
 
+    case .postPositionTapped:
+      guard state.showsBearerBoardButton, let festivalID = state.boardFestivalID else { return .none }
+      return .send(.delegate(.bearerBoardRequested(
+        festivalID: festivalID,
+        flagID: state.flagID,
+        opensZonePicker: true
+      )))
+
+    case .overflowTapped:
+      state.isOverflowPresented.toggle()
+      return .none
+
+    case .overflowDismissed:
+      state.isOverflowPresented = false
+      return .none
+
+    case let .festivalRowTapped(festivalID):
+      guard let festival = state.festivals.first(where: { $0.festivalID == festivalID }),
+            festival.flagID != state.flagID else { return .none }
+      return .send(.delegate(.festivalFlagRequested(
+        flagID: festival.flagID,
+        festivalID: festivalID
+      )))
+
+    case .editProfileTapped:
+      state.isOverflowPresented = false
+      // 원래 기수와 공동 기수 모두 연다. 고칠 수 있는 항목은 수정 화면이 정한다.
+      guard state.showsBearerBoardButton, let festivalID = state.boardFestivalID else { return .none }
+      return .send(.delegate(.profileEditRequested(
+        festivalID: festivalID,
+        flagID: state.flagID,
+        isOwner: state.isOwner
+      )))
+
     case .deleteTapped:
+      state.isOverflowPresented = false
       guard state.showsDeleteMenu, !state.isDeletePending else { return .none }
-      state.deleteAlert = .deleteOwnFlag()
+      state.deleteAlert = .deleteOwnFlag(
+        name: state.detail?.name ?? "",
+        followerCount: state.groupFollowerCount ?? state.followerCount
+      )
       return .none
 
     case .inviteTapped:
       guard state.showsInviteMenu, !state.isInvitePending else { return .none }
       state.isInvitePending = true
       return .send(.async(.invite))
+
+    case .bearerBoardClosed:
+      state.loadGeneration += 1
+      return .send(.async(.load(generation: state.loadGeneration)))
 
     case .festivalTransferred:
       // 옮긴 페스티벌 기준 메뉴 노출은 다시 받은 값으로 정한다.
@@ -504,7 +589,9 @@ extension FestivalFlagDetailFeature {
             at: date.now,
             isOwner: ownership.isOwner,
             transferFestivalID: ownership.transferFestivalID,
-            boardFestivalID: ownership.boardFestivalID
+            boardFestivalID: ownership.boardFestivalID,
+            festivals: ownership.festivals,
+            groupFollowerCount: ownership.groupFollowerCount
           )))
         } catch let error as FestivalFlagDetailError {
           await send(.inner(.loadFailed(
@@ -679,13 +766,17 @@ extension FestivalFlagDetailFeature {
       at,
       isOwner,
       transferFestivalID,
-      boardFestivalID
+      boardFestivalID,
+      festivals,
+      groupFollowerCount
     ):
       guard generation == state.loadGeneration else { return .none }
       state.content = .loaded(detail)
       state.isOwner = isOwner
       state.transferFestivalID = transferFestivalID
       state.boardFestivalID = boardFestivalID
+      state.festivals = festivals
+      state.groupFollowerCount = groupFollowerCount
       state.lastLoadedAt = at
       state.now = at
       state.isOffline = false
@@ -961,6 +1052,58 @@ extension FestivalFlagDetailFeature.State {
     return detail != nil && transferFestivalID != nil && !isOffline
   }
 
+  /// Figma S05 J: 원래 기수·공동 기수가 보는 내 깃발. 신고·차단·잠금화면 표시를 숨긴다.
+  public var isMine: Bool {
+    return detail != nil && boardFestivalID != nil
+  }
+
+  /// 내 깃발 지금 카드의 상태별 문구(Figma S05 J)
+  public var mineCard: MineCard? {
+    guard let detail, detail.status != .ended else { return nil }
+    let followers = followerCount.formatted()
+    let minutes = Int(max(
+      0,
+      now.timeIntervalSince(detail.statusUpdatedAt)
+    ) / 60)
+    let ago: String
+    switch minutes {
+    case 0: ago = "방금"
+    case 1..<60: ago = "\(minutes)분 전"
+    default: ago = "\(minutes / 60)시간 전"
+    }
+    switch detail.status {
+    case .scheduled:
+      return MineCard(
+        label: "시작 전",
+        title: "오늘 깃발을 올려볼까요?",
+        detail: "아직 올리지 않았어요 · 팔로워 \(followers)명이 기다려요",
+        buttonTitle: "깃발 올리기"
+      )
+    case .resting:
+      return MineCard(
+        label: "지금 위치",
+        title: mineZoneText ?? "",
+        detail: "쉬는 중 · \(ago) · 팔로워에게 쉬는 중으로 보여요",
+        buttonTitle: "지금 위치 올리기"
+      )
+    case .active, .ended:
+      let time = minutes == 0 ? ago : "\(ago)에"
+      return MineCard(
+        label: "지금 위치",
+        title: mineZoneText ?? "",
+        detail: "\(time) 올렸어요 · 팔로워 \(followers)명에게 보여요",
+        buttonTitle: "지금 위치 올리기"
+      )
+    }
+  }
+
+  public struct MineCard: Equatable {
+    public let label: String
+    public let title: String
+    public let detail: String
+    public let buttonTitle: String
+  }
+
   /// '기수 보드'는 내가 원래 기수·공동 기수인 깃발을 연결된 상태에서 볼 때만 보인다.
   public var showsBearerBoardButton: Bool {
     return detail != nil && boardFestivalID != nil && !isOffline
@@ -1003,6 +1146,15 @@ extension FestivalFlagDetailFeature.State {
       receivedAt: lastLoadedAt,
       now: now
     )
+  }
+
+  var mineZoneText: String? {
+    switch nowCard {
+    case let .located(zone, _, _, _):
+      return zone
+    case .ended, nil:
+      return nil
+    }
   }
 
   var nowCard: FestivalFlagDetailNow? {
@@ -1092,18 +1244,28 @@ extension FestivalFlagDetailFeature {
   ) async -> Ownership {
     guard let owned = try? await bearerUseCase.fetchBearerFlags(festivalID: nil)
       .first(where: { $0.id == flagID }) else { return Ownership() }
-    guard owned.isOwner else { return Ownership(boardFestivalID: owned.festivalID) }
+    guard owned.isOwner else {
+      return Ownership(
+        boardFestivalID: owned.festivalID,
+        festivals: owned.festivals,
+        groupFollowerCount: owned.groupFollowerCount
+      )
+    }
     guard let board = try? await bearerUseCase.fetchBoard(flagID: flagID),
           board.coBearers.isEmpty else {
       return Ownership(
         isOwner: true,
-        boardFestivalID: owned.festivalID
+        boardFestivalID: owned.festivalID,
+        festivals: owned.festivals,
+        groupFollowerCount: owned.groupFollowerCount
       )
     }
     return Ownership(
       isOwner: true,
       transferFestivalID: owned.festivalID,
-      boardFestivalID: owned.festivalID
+      boardFestivalID: owned.festivalID,
+      festivals: owned.festivals,
+      groupFollowerCount: owned.groupFollowerCount
     )
   }
 
@@ -1111,6 +1273,8 @@ extension FestivalFlagDetailFeature {
     var isOwner = false
     var transferFestivalID: String?
     var boardFestivalID: String?
+    var festivals: [BearerFlagFestival] = []
+    var groupFollowerCount: Int?
   }
 }
 
@@ -1153,10 +1317,13 @@ extension FCAlertState where Action == FCAlertAction {
     )
   }
 
-  static func deleteOwnFlag() -> Self {
+  static func deleteOwnFlag(
+    name: String,
+    followerCount: Int
+  ) -> Self {
     return .alert(
-      title: "깃발을 삭제할까요?",
-      message: "팔로워와 공동 기수 연결이 모두 지워지고 되돌릴 수 없어요.",
+      title: "\(name) 깃발을 삭제할까요?",
+      message: "팔로워 \(followerCount.formatted())명과 오늘 계획이 함께 사라지고\n되돌릴 수 없어요.",
       confirmTitle: "삭제",
       style: .destructiveConfirmation
     )

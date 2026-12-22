@@ -27,7 +27,10 @@ public struct FCPlanPrivate: View {
         .frame(width: 20, height: 20)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
         .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: FestiCoreSpacing.marginM2) {
+      VStack(
+        alignment: .leading,
+        spacing: FestiCoreSpacing.marginM4
+      ) {
         Text(title)
           .festiCoreFont(.baseCalloutMedium)
           .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
@@ -148,7 +151,10 @@ private extension FCLastRideCard {
     _ label: String,
     time: String
   ) -> some View {
-    VStack(alignment: .leading, spacing: FestiCoreSpacing.marginM2) {
+    VStack(
+      alignment: .leading,
+      spacing: FestiCoreSpacing.marginM4
+    ) {
       Text(label)
         .festiCoreFont(.baseFootnoteMedium)
         .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)

@@ -62,15 +62,17 @@ extension BearerRegisterRequest {
   /// 프로필 본문과 같은 규칙으로 다듬고, 비운 소개·존·고르지 않은 계획은 보내지 않는다.
   var body: BearerRegisterBody {
     let profile = change.body
-    return BearerRegisterBody(
+    var result = BearerRegisterBody(
       festivalId: festivalID,
-      name: profile.name,
+      name: profile.name ?? change.name,
       bio: profile.bio,
-      tags: profile.tags,
+      tags: profile.tags ?? change.tags.map(\.rawValue),
       planVisible: profile.planVisible,
       homeZoneId: profile.homeZoneId,
       plan: profile.plan
     )
+    result.additionalFestivalIds = additionalFestivalIDs.isEmpty ? nil : additionalFestivalIDs
+    return result
   }
 }
 
@@ -88,9 +90,10 @@ extension BearerProfileChange {
   var body: FlagProfileBody {
     let trimmedBio = bio?.trimmingCharacters(in: .whitespacesAndNewlines)
     return FlagProfileBody(
-      name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+      name: includesSharedFields ? name.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
       bio: trimmedBio?.isEmpty == false ? trimmedBio : nil,
-      tags: tags.map(\.rawValue),
+      tags: includesSharedFields ? tags.map(\.rawValue) : nil,
+      includesBio: includesSharedFields,
       planVisible: planVisible,
       homeZoneId: homeZoneID,
       plan: plan

@@ -5,6 +5,8 @@
 //  Created by FestiCore on 10/29/26.
 //
 
+import Sharing
+import FestiCoreStorageInterface
 import UIKit
 import UserNotifications
 
@@ -32,6 +34,7 @@ extension AppDelegate {
     registerDeviceWithStoredAPNsToken()
     registerForRemoteNotificationsIfNeeded()
     observeLiveActivityStartToken()
+    observeLiveActivityDismissal()
     let deviceRegistrationService = deviceRegistrationService
     deviceRegistration.liveActivityTokenSync = LiveActivityTokenSync(
       authorization: { [weak self] in
@@ -102,6 +105,25 @@ extension AppDelegate {
     }
   }
 
+  /// '오늘 끔'이 바뀌거나 앱이 다시 앞으로 오면(날짜가 바뀐 경우) 원격 시작 토큰을 다시 맞춘다.
+  private func observeLiveActivityDismissal() {
+    deviceRegistration.liveActivityDismissalTasks.forEach { $0.cancel() }
+    @Shared(.liveActivityDismissedDay) var dismissedDay
+    let dismissedDays = $dismissedDay.publisher.values
+    deviceRegistration.liveActivityDismissalTasks = [
+      Task { @MainActor [weak self] in
+        for await _ in dismissedDays {
+          self?.registerDeviceWithStoredAPNsToken()
+        }
+      },
+      Task { @MainActor [weak self] in
+        for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification).map({ _ in () }) {
+          self?.registerDeviceWithStoredAPNsToken()
+        }
+      },
+    ]
+  }
+
   private func registerDeviceWithStoredAPNsToken() {
     let apnsToken: String?
     do {
@@ -114,10 +136,15 @@ extension AppDelegate {
   }
 
   func registerDevice(apnsToken: String?) {
+    @Shared(.liveActivityDismissedDay) var dismissedDay
     guard let metadata = PushRegistrationService.metadata(
       infoDictionary: Bundle.main.infoDictionary ?? [:],
       apnsToken: apnsToken,
-      liveActivityStartToken: deviceRegistration.liveActivityStartToken,
+      liveActivityStartToken: PushRegistrationService.liveActivityStartToken(
+        deviceRegistration.liveActivityStartToken,
+        dismissedDay: dismissedDay,
+        now: .now
+      ),
       osVersion: UIDevice.current.systemVersion,
       locale: Locale.current.identifier(.bcp47),
       timezone: TimeZone.current.identifier

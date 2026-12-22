@@ -26,14 +26,24 @@ public struct BearerZonePickerView: View {
       spacing: FestiCoreSpacing.paddingP16
     ) {
       header
-      if store.zones.isEmpty {
-        Text("직접 입력으로 지금 있는 곳을 적어 주세요")
-          .festiCoreFont(.baseFootnoteRegular)
-          .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
-      } else {
-        zoneGrid
+      if !store.zones.isEmpty {
+        FCSegmented(
+          selection: tabBinding,
+          items: ["존 고르기", "직접 입력"]
+        )
       }
-      labelSection
+      switch store.tab {
+      case .zone:
+        zoneGrid
+      case .input:
+        labelField
+      }
+      FCPrimaryButton(
+        "이 위치로 올리기",
+        isEnabled: store.spot != nil
+      ) {
+        AnalyticsScreen.bearerZonePicker.trackAction(.submit) { send(.submitTapped) }
+      }
     }
     // 시트가 손잡이 아래 16pt를 두므로 위 여백은 넣지 않는다.
     .padding(
@@ -58,41 +68,44 @@ private extension BearerZonePickerView {
         .festiCoreFont(.baseTitle2Bold)
         .festiCoreLineBox(.baseTitle2Bold)
         .foregroundStyle(FestiCoreSemanticColor.labelStrong.color)
-      Text("누르면 장소 정보가 바로 바뀌고 팔로워에게 알림이 가요")
+      Text("고른 뒤 '이 위치로 올리기'를 누르면 팔로워에게 알림이 가요")
         .festiCoreFont(.baseFootnoteRegular)
         .festiCoreLineBox(.baseFootnoteRegular)
-        .foregroundStyle(FestiCoreSemanticColor.labelAssistive.color)
+        .foregroundStyle(FestiCoreSemanticColor.labelNeutral.color)
     }
   }
 
-  var labelSection: some View {
-    return VStack(
-      alignment: .leading,
-      spacing: FestiCoreSpacing.marginM12
-    ) {
-      FCTextField(
-        text: Binding(
-          get: { store.label },
-          set: { send(.labelChanged($0)) }
-        ),
-        placeholder: "예) 2층 매점 앞"
-      )
-      .label("직접 입력")
-      .maxLength(BearerZonePickerFeature.labelLimit)
-      FCPrimaryButton(
-        "이 위치로 올리기",
-        isEnabled: store.canSubmitLabel
-      ) {
-        AnalyticsScreen.bearerZonePicker.trackAction(.submit) { send(.labelSubmitted) }
-      }
-    }
+  var tabBinding: Binding<Int> {
+    return Binding(
+      get: { store.tab.rawValue },
+      set: { send(.tabSelected(BearerZonePickerFeature.Tab(rawValue: $0) ?? .zone)) }
+    )
+  }
+
+  var labelField: some View {
+    return FCTextField(
+      text: Binding(
+        get: { store.label },
+        set: { send(.labelChanged($0)) }
+      ),
+      placeholder: "예) 2층 매점 앞"
+    )
+    .label("직접 입력")
+    .maxLength(BearerZonePickerFeature.labelLimit)
+    .helper("팔로워에게 이 문구 그대로 보여요")
   }
 
   // 시트는 내용 높이를 따르고, 존이 많으면 최대 높이 안에서 스크롤한다.
   var zoneGrid: some View {
     return ScrollView {
       LazyVGrid(
-        columns: [GridItem(.flexible()), GridItem(.flexible())],
+        columns: Array(
+          repeating: GridItem(
+            .flexible(),
+            spacing: FestiCoreSpacing.marginM12
+          ),
+          count: 2
+        ),
         spacing: FestiCoreSpacing.marginM12
       ) {
         ForEach(store.zones) { zone in
